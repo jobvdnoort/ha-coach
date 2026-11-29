@@ -29,6 +29,8 @@ HELP = """🏅 Your coaching staff
 
 After every training I'll ask how it went. Just reply in your own words: how it felt, what you ate and drank, any niggles.
 
+Busy weeks: sessions can be fixed (e.g. Friday run with colleagues), flexible within a group of days (e.g. Mon or Tue) or optional. If you skip a flexible session, I move it to the next day of its window in the morning. For optional sessions you get a go/skip advice that morning.
+
 Weekend: after your long session the staff meets and sends a review + plan. Tick the workouts you want and tap "Write to intervals.icu". Nothing goes on your calendar without your approval.
 
 First time: the head coach starts with an intake (goals, history, availability, health, nutrition), the staff reviews your last two months and 12-month history, and you get a baseline assessment + first plan.
@@ -103,7 +105,24 @@ class CoachBot:
             last_day = self.cfg.meeting_weekdays[-1]
             # python-telegram-bot numbers days 0=Sunday..6=Saturday
             jq.run_daily(self.fallback_meeting_job, time=dtime(hh, mm, tzinfo=self.tz), days=((last_day + 1) % 7,))
+        mh, mm2 = (int(x) for x in self.cfg.morning_time.split(":"))
+        jq.run_daily(self.morning_job, time=dtime(mh, mm2, tzinfo=self.tz))
         return app
+
+    async def morning_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        """Moves unfinished flexible sessions forward and gives go/skip advice for optional sessions."""
+        today = self.today()
+        messages = []
+        try:
+            messages += await self.staff.roll_flexible(today)
+        except Exception:
+            log.exception("Rolling flexible workouts failed")
+        try:
+            messages += await self.staff.optional_advice(today)
+        except Exception:
+            log.exception("Optional-session advice failed")
+        if messages:
+            await self.send(ctx.bot, "☀️ Good morning!\n\n" + "\n\n".join(messages))
 
     async def post_init(self, app: Application) -> None:
         if self.chat_id and not self.store.get("greeted"):
@@ -245,7 +264,11 @@ class CoachBot:
         lines = [f"📅 Proposed plan {fmt_day(plan['start_date'])} – {fmt_day(plan['end_date'])}",
                  f"Focus: {plan['week_focus']}", ""]
         for i, w in enumerate(self.store.workouts(plan_id), 1):
-            lines.append(f"{i}. {fmt_day(w['date'])} {SPORT_EMOJI.get(w['sport'], '💪')} {w['name']} · {w['duration_min']} min")
+            tags = (" · 🔀 flexible" if w["flex_until"] else "") + (" · ❔ optional" if w["optional"] else "")
+            lines.append(f"{i}. {Staff.window_label(w)} {SPORT_EMOJI.get(w['sport'], '💪')} {w['name']} · "
+                         f"{w['duration_min']} min{tags}")
+            if w["optional"] and w["condition"]:
+                lines.append(f"   Only if: {w['condition']}")
             lines.append(f"   {w['purpose']}")
             lines.append("   " + w["description"].strip().replace("\n", "\n   "))
             lines.append("")

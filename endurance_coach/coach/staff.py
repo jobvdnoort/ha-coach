@@ -6,7 +6,7 @@ import logging
 from datetime import date, timedelta
 
 from . import prompts
-from .datapack import build_pack, history_overview, pack_json, summarize_activity
+from .datapack import SPORT_GROUP, build_pack, history_overview, pack_json, summarize_activity, summarize_wellness
 from .intervals import Intervals
 from .llm import LLM
 from .storage import Store
@@ -85,7 +85,7 @@ class Staff:
         staff_txt = "\n\n".join(f"### {prompts.ROLES[r][0]}\n{t}" for r, t in minutes.items())
         task = prompts.HEAD_COACH_TASK.format(
             start=start.isoformat(), start_day=start.strftime("%A"), end=end.isoformat(), end_day=end.strftime("%A"),
-            syntax=prompts.WORKOUT_SYNTAX,
+            syntax=prompts.WORKOUT_SYNTAX, slots=prompts.SLOT_RULES,
         )
         if initial:
             task = f"{prompts.FIRST_MEETING_NOTE}\n\n{task}\n\n{prompts.FIRST_REPORT_RULES}"
@@ -112,20 +112,36 @@ class Staff:
             except ValueError:
                 log.warning("Dropping workout with bad date: %s", w)
                 continue
-            if start <= d <= end and w.get("duration_minutes", 0) > 0:
-                ok.append(w)
+            if not (start <= d <= end and w.get("duration_minutes", 0) > 0):
+                continue
+            try:
+                until = date.fromisoformat(w.get("flexible_until") or "")
+                w["flexible_until"] = min(until, end).isoformat() if until > d else ""
+            except ValueError:
+                w["flexible_until"] = ""
+            if not w.get("optional"):
+                w["optional_condition"] = ""
+            ok.append(w)
         return sorted(ok, key=lambda w: w["date"])
+
+    @staticmethod
+    def window_label(w) -> str:
+        """'Mon 30 Nov' or 'Mon 30 Nov – Tue 01 Dec' for a workout row or dict."""
+        first = date.fromisoformat(w["date"]).strftime("%a %d %b")
+        until = w["flex_until"] if "flex_until" in w.keys() else w.get("flexible_until")
+        return f"{first} – {date.fromisoformat(until).strftime('%a %d %b')}" if until else first
 
     async def revise_plan(self, plan_id: int, feedback: str, today: date) -> int:
         old = self.store.plan(plan_id)
         previous = [
             {k: w[k] for k in ("date", "sport", "name", "duration_min", "purpose", "description")}
-            | {"approved_by_athlete": bool(w["approved"])}
+            | {"flexible_until": w["flex_until"] or "", "optional": bool(w["optional"]),
+               "optional_condition": w["condition"] or "", "approved_by_athlete": bool(w["approved"])}
             for w in self.store.workouts(plan_id)
         ]
         pack_block = {"type": "text", "text": f"Data pack (JSON):\n{old['pack_json']}"}
         task = prompts.REVISE_TASK.format(
-            start=old["start_date"], end=old["end_date"], syntax=prompts.WORKOUT_SYNTAX,
+            start=old["start_date"], end=old["end_date"], syntax=prompts.WORKOUT_SYNTAX, slots=prompts.SLOT_RULES,
             previous=json.dumps({"report": old["report"], "workouts": previous}, ensure_ascii=False),
             feedback=feedback,
         )
@@ -144,9 +160,16 @@ class Staff:
         for w in self.store.workouts(plan_id):
             if not w["approved"] or w["event_id"]:
                 continue
-            desc = f"{w['purpose']}\n\n{w['description']}"
+            head, name = [], w["name"]
+            if w["flex_until"]:
+                head.append(f"Flexible: any day {self.window_label(w)}. If you don't do it today, "
+                            "the coach moves it to the next day of the window.")
+            if w["optional"]:
+                name = f"(optional) {name}"
+                head.append(f"Optional: {w['condition'] or 'only if recovery allows'}. You get a go/skip advice that morning.")
+            desc = "\n".join(head + [w["purpose"], "", w["description"]])
             try:
-                ev = await self.iv.create_workout_event(w["date"], w["sport"], w["name"], desc, w["duration_min"])
+                ev = await self.iv.create_workout_event(w["date"], w["sport"], name, desc, w["duration_min"])
                 self.store.set_event_id(w["id"], str(ev.get("id", "?")))
                 written += 1
             except Exception as e:  # keep going; report per workout
@@ -155,6 +178,61 @@ class Staff:
         if not errors:
             self.store.set_plan_status(plan_id, "written")
         return written, errors
+
+    # --- day-to-day: flexible and optional sessions ---------------------------------
+    async def roll_flexible(self, today: date) -> list[str]:
+        """Moves flexible workouts that were not done yesterday to today, if their window allows."""
+        yesterday = (today - timedelta(days=1)).isoformat()
+        rows = self.store.flexible_on(yesterday, today.isoformat())
+        if not rows:
+            return []
+        group = lambda t: SPORT_GROUP.get(t or "", t)  # noqa: E731
+        # Per sport: how many sessions were done yesterday vs. how many were on the calendar.
+        done: dict[str, int] = {}
+        for a in await self.iv.activities(yesterday, yesterday):
+            done[group(a.get("type"))] = done.get(group(a.get("type")), 0) + 1
+        planned: dict[str, int] = {}
+        for w in self.store.scheduled_on(yesterday):
+            planned[group(w["sport"])] = planned.get(group(w["sport"]), 0) + 1
+        notes = []
+        for w in rows:
+            g = group(w["sport"])
+            missed = planned.get(g, 0) - done.get(g, 0)
+            if missed <= 0:
+                continue
+            planned[g] -= 1
+            try:
+                await self.iv.move_event(w["event_id"], today.isoformat())
+            except Exception:
+                log.exception("Moving workout %s failed", w["id"])
+                continue
+            self.store.move_workout(w["id"], today.isoformat())
+            last = " (last day of its window)" if w["flex_until"] == today.isoformat() else ""
+            notes.append(f"↪️ {w['name']} ({w['duration_min']} min) moved to today{last}.")
+        return notes
+
+    async def optional_advice(self, today: date) -> list[str]:
+        rows = self.store.optional_to_advise(today.isoformat())
+        if not rows:
+            return []
+        three = (today - timedelta(days=3)).isoformat()
+        acts = await self.iv.activities(three, today.isoformat())
+        checkins = self.store.checkins_since(three)
+        data = {
+            "wellness": summarize_wellness(await self.iv.wellness(three, today.isoformat())),
+            "activities": [summarize_activity(a, checkins.get(str(a.get("id")))) for a in acts],
+        }
+        out = []
+        for w in rows:
+            workout = {"name": w["name"], "sport": w["sport"], "duration_min": w["duration_min"],
+                       "purpose": w["purpose"], "condition": w["condition"]}
+            task = prompts.OPTIONAL_CHECK_TASK.format(language=self.language, workout=json.dumps(workout, ensure_ascii=False),
+                                                      data=json.dumps(data, ensure_ascii=False))
+            result = await self.llm.json(self.system(), [{"role": "user", "content": task}],
+                                         prompts.OPTIONAL_CHECK_SCHEMA, effort="low", max_tokens=3000)
+            self.store.mark_advised(w["id"], today.isoformat())
+            out.append(f"Optional today: {w['name']} ({w['duration_min']} min)\n{result['message']}")
+        return out
 
     # --- check-ins -------------------------------------------------------------
     async def handle_checkin(self, act_id: str, message: str, is_followup: bool) -> tuple[str, bool]:

@@ -55,5 +55,10 @@ class Intervals:
         r.raise_for_status()
         return r.json()
 
+    async def move_event(self, event_id: str, date: str) -> dict:
+        r = await self.http.put(f"/athlete/{self.athlete}/events/{event_id}", json={"start_date_local": f"{date}T00:00:00"})
+        r.raise_for_status()
+        return r.json()
+
     async def close(self) -> None:
         await self.http.aclose()

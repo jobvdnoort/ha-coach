@@ -64,6 +64,18 @@ Cooldown
 - 10m 50%
 """
 
+SLOT_RULES = """Weekly structure (busy lives):
+- Build the week around the athlete's weekly template from the profile. A session can be
+  * fixed: always on a set day (e.g. the Friday run with colleagues). Plan it on that day and give it a role in the week
+    (easy, steady or the tempo session) instead of adding something extra; the purpose says how to run it in a group.
+  * flexible: may happen on any day in a group of days (e.g. "Monday or Tuesday"). Set date = the FIRST day of the group and
+    flexible_until = the LAST day. Make sure two flexible sessions never need the same day and hard sessions stay apart
+    whichever day is chosen.
+  * optional: only if load and recovery allow it (e.g. an extra easy run at the weekend). Set optional = true and write the
+    condition in optional_condition (e.g. "only if form (TSB) is above -20, HRV normal and the long run felt good").
+- For a normal session leave flexible_until empty, optional false and optional_condition empty.
+- If the profile has no weekly template, plan normal fixed dates and ask about it in the review."""
+
 HEAD_COACH_TASK = """You are the head coach. Below are the data pack and the reports from your staff.
 Write the weekly review for the athlete and the training plan for {start} ({start_day}) up to and including {end} ({end_day}).
 
@@ -74,6 +86,8 @@ Rules for the plan:
 - Leave rest days out of the workouts list (mention them in the review).
 - sport must be one of: Swim, Ride, VirtualRide, Run, WeightTraining, Workout. A brick is two workouts on the same date.
 - Include fuelling advice from the nutrition coach in the purpose of long or hard sessions.
+
+{slots}
 
 {syntax}
 
@@ -90,6 +104,8 @@ REVISE_TASK = """You are the head coach. You proposed the plan below and the ath
 Adjust the plan to the feedback while keeping the training goals intact. If a request is unwise, adjust as
 much as is sensible and explain why in the report. Keep the same date window ({start} to {end}).
 The report should now briefly say what changed and why (max 150 words).
+
+{slots}
 
 {syntax}
 
@@ -115,8 +131,12 @@ PLAN_SCHEMA = {
                     "duration_minutes": {"type": "integer"},
                     "purpose": {"type": "string"},
                     "description": {"type": "string"},
+                    "flexible_until": {"type": "string", "description": "YYYY-MM-DD last allowed day, or empty"},
+                    "optional": {"type": "boolean"},
+                    "optional_condition": {"type": "string"},
                 },
-                "required": ["date", "sport", "name", "duration_minutes", "purpose", "description"],
+                "required": ["date", "sport", "name", "duration_minutes", "purpose", "description",
+                             "flexible_until", "optional", "optional_condition"],
                 "additionalProperties": False,
             },
         },
@@ -177,7 +197,9 @@ Cover, over several messages:
 1. Goals: races (date, distance, target time), why they matter, what success looks like this season.
 2. History: how many years in each sport, earlier races and results, PBs, the best period they ever had and why.
 3. The last months: how they feel training is going, what they enjoy, what they struggle with.
-4. Availability: hours per week, fixed days, long-session days, pool/open water access, indoor trainer, work/family.
+4. Availability and weekly template: hours per week, work/family. Which sessions are fixed on a day (group runs,
+   club swims), which can float within a group of days (e.g. "one session Monday or Tuesday"), long-session days,
+   sessions that are optional if recovery allows, pool/open water access, indoor trainer.
 5. Health: current and past injuries, illness, sleep, stress.
 6. Nutrition: diet, how they fuel training now, GI issues, weight goals (only if they bring it up).
 7. Coaching style: how much structure they want, how direct the feedback should be.
@@ -189,13 +211,32 @@ Rules:
   set done=true, write the profile, and make the reply a short thank-you that says the staff will now review the
   last two months and send a first assessment and plan.
 - profile (only when done, else empty): structured with these headings: Goals & races, History & level,
-  Recent training (athlete's view), Availability, Health & injuries, Nutrition & preferences, Coaching style.
+  Recent training (athlete's view), Availability, Weekly template (one line per session slot, e.g.
+  "Mon or Tue: 1 session (flexible)", "Fri: run with colleagues (fixed)", "Sat or Sun: long run", "Weekend: easy run
+  (optional, if load allows)"), Health & injuries, Nutrition & preferences, Coaching style.
 
 Profile so far:
 {profile}
 
 Training history overview:
 {overview}"""
+
+OPTIONAL_CHECK_TASK = """You are the recovery coach. Today the athlete has an OPTIONAL session planned. Decide go or skip
+based on the condition, today's wellness, form (TSB) and the last days of training and check-ins. When data is missing,
+judge from what is there and say so. Reply in {language}, max 60 words, plain text, start with ✅ for go or ⏸️ for skip.
+
+Optional session:
+{workout}
+
+Recent data:
+{data}"""
+
+OPTIONAL_CHECK_SCHEMA = {
+    "type": "object",
+    "properties": {"go": {"type": "boolean"}, "message": {"type": "string"}},
+    "required": ["go", "message"],
+    "additionalProperties": False,
+}
 
 INTAKE_SCHEMA = {
     "type": "object",
@@ -223,9 +264,10 @@ FIRST_REPORT_RULES = """Because this is the first meeting, the report is a basel
 6. Focus for the first week.
 Max 500 words."""
 
-PROFILE_TASK ="""Update the athlete profile with the new information. Keep everything that is still valid, replace what changed,
-and keep it structured with these headings: Goals & races, Availability, Background & level, Health & injuries,
-Nutrition & preferences, Other. Write it in {language}. Return only the profile text.
+PROFILE_TASK = """Update the athlete profile with the new information. Keep everything that is still valid, replace what changed,
+and keep it structured with these headings: Goals & races, History & level, Availability, Weekly template (one line per
+session slot, marked fixed / flexible with its group of days / optional), Health & injuries, Nutrition & preferences,
+Coaching style, Other. Write it in {language}. Return only the profile text.
 
 Current profile:
 {profile}

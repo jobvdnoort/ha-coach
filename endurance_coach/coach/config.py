@@ -24,6 +24,7 @@ class Config:
     meeting_days: list[str] = field(default_factory=lambda: ["sat", "sun"])
     long_session_minutes: int = 90
     fallback_meeting_time: str = "19:00"
+    morning_time: str = "06:30"
     write_notes_to_intervals: bool = True
     ignore_types: list[str] = field(default_factory=lambda: ["Walk"])
 

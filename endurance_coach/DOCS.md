@@ -37,6 +37,21 @@ When the intake is done, the whole staff reviews your **last two months against 
 
 You can redo the intake anytime with `/intake`, or add details later with `/profile <text>`.
 
+### Busy weeks: fixed, flexible and optional sessions
+Tell the coach your weekly template in the intake, or later with `/profile`. For example:
+
+```
+Mon or Tue: 1 session (flexible)
+Wed or Thu: 1 session (flexible)
+Fri: run with colleagues (fixed)
+Sat or Sun: long run
+Weekend: easy run, only if the load allows it (optional)
+```
+
+- **Fixed** sessions are always planned on their day and get a role in the week (e.g. the Friday group run becomes your easy or tempo run, not an extra session).
+- **Flexible** sessions appear in the plan as e.g. *Mon 30 Nov – Tue 01 Dec 🔀*. They go on the calendar on the first day. If you didn't do it, the coach moves it to the next day of its window at `morning_time` (default 06:30) and tells you. Hard sessions are planned so they stay apart whichever day you pick.
+- **Optional** sessions are marked *❔ optional* with their condition. That morning the recovery coach looks at your form, HRV, sleep and recent sessions and sends ✅ go or ⏸️ skip.
+
 ### Updates
 When a new version is pushed to the repository, Home Assistant shows an update for the add-on. Your data and settings are kept.
 
@@ -51,6 +66,7 @@ When a new version is pushed to the repository, Home Assistant shows an update f
 | `meeting_days` | Days on which a long session triggers the staff meeting. |
 | `long_session_minutes` | Minimum duration that counts as the long session. |
 | `fallback_meeting_time` | If no meeting was held yet, it happens at this time on the last meeting day. |
+| `morning_time` | When flexible sessions are moved forward and optional sessions get their go/skip advice. |
 | `write_notes_to_intervals` | Save your check-in answers in the activity description in intervals.icu. |
 | `ignore_types` | Activity types that don't get a check-in (e.g. `Walk`). |
 

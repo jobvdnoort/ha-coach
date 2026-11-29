@@ -47,6 +47,12 @@ class Store:
         self.db = sqlite3.connect(os.path.join(data_dir, "coach.db"), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        # v0.3: flexible / optional sessions
+        cols = {r["name"] for r in self.db.execute("PRAGMA table_info(workouts)")}
+        for col, ddl in [("flex_until", "TEXT"), ("optional", "INTEGER DEFAULT 0"), ("condition", "TEXT"),
+                         ("advised_on", "TEXT")]:
+            if col not in cols:
+                self.db.execute(f"ALTER TABLE workouts ADD COLUMN {col} {ddl}")
         self.db.commit()
 
     # --- key/value -------------------------------------------------------
@@ -124,8 +130,10 @@ class Store:
         plan_id = cur.lastrowid
         for w in workouts:
             self.db.execute(
-                "INSERT INTO workouts(plan_id, date, sport, name, duration_min, description, purpose) VALUES(?,?,?,?,?,?,?)",
-                (plan_id, w["date"], w["sport"], w["name"], w["duration_minutes"], w["description"], w["purpose"]),
+                "INSERT INTO workouts(plan_id, date, sport, name, duration_min, description, purpose, flex_until, "
+                "optional, condition) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (plan_id, w["date"], w["sport"], w["name"], w["duration_minutes"], w["description"], w["purpose"],
+                 w.get("flexible_until") or None, int(bool(w.get("optional"))), w.get("optional_condition") or None),
             )
         self.db.commit()
         return plan_id
@@ -150,6 +158,30 @@ class Store:
 
     def set_event_id(self, workout_id: int, event_id: str) -> None:
         self.db.execute("UPDATE workouts SET event_id=? WHERE id=?", (event_id, workout_id))
+        self.db.commit()
+
+    def flexible_on(self, day: str, until_at_least: str) -> list[sqlite3.Row]:
+        """Calendar workouts scheduled on `day` whose window runs until `until_at_least` or later."""
+        return self.db.execute(
+            "SELECT * FROM workouts WHERE event_id IS NOT NULL AND date=? AND flex_until IS NOT NULL AND flex_until>=?",
+            (day, until_at_least),
+        ).fetchall()
+
+    def scheduled_on(self, day: str) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM workouts WHERE event_id IS NOT NULL AND date=?", (day,)).fetchall()
+
+    def move_workout(self, workout_id: int, day: str) -> None:
+        self.db.execute("UPDATE workouts SET date=? WHERE id=?", (day, workout_id))
+        self.db.commit()
+
+    def optional_to_advise(self, day: str) -> list[sqlite3.Row]:
+        return self.db.execute(
+            "SELECT * FROM workouts WHERE event_id IS NOT NULL AND optional=1 AND date=? "
+            "AND (advised_on IS NULL OR advised_on<>?)", (day, day),
+        ).fetchall()
+
+    def mark_advised(self, workout_id: int, day: str) -> None:
+        self.db.execute("UPDATE workouts SET advised_on=? WHERE id=?", (day, workout_id))
         self.db.commit()
 
     # --- meetings --------------------------------------------------------
