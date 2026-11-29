@@ -46,6 +46,65 @@ class Staff:
             memory=memory_txt,
         )
 
+    # --- fixed sessions ----------------------------------------------------------
+    DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+    def fixed_sessions(self) -> list[dict]:
+        return self.store.get("fixed_sessions", [])
+
+    def fixed_text(self) -> str:
+        items = self.fixed_sessions()
+        if not items:
+            return "(none)"
+        return "\n".join(f"- {f['weekday'].capitalize()}: {f['sport']} '{f['name']}', {f['duration_minutes']} min, "
+                         f"{f['description'].strip()} {('(' + f['notes'] + ')') if f.get('notes') else ''}".rstrip()
+                         for f in items)
+
+    def slots(self) -> str:
+        return prompts.SLOT_RULES.format(fixed=self.fixed_text())
+
+    async def add_fixed(self, text: str) -> dict:
+        f = await self.llm.json(self.system(), [{"role": "user", "content": prompts.FIXED_TASK.format(
+            language=self.language, text=text)}], prompts.FIXED_SESSION, effort="low", max_tokens=3000)
+        self._store_fixed([f])
+        return f
+
+    def _store_fixed(self, new: list[dict]) -> None:
+        items = self.fixed_sessions()
+        for f in new:
+            # A new session on the same day and sport replaces the old one.
+            items = [i for i in items if (i["weekday"], i["sport"]) != (f["weekday"], f["sport"])] + [f]
+        items.sort(key=lambda i: self.DAYS.index(i["weekday"]))
+        self.store.set("fixed_sessions", items)
+
+    def remove_fixed(self, index: int) -> dict | None:
+        items = self.fixed_sessions()
+        if not 0 <= index < len(items):
+            return None
+        removed = items.pop(index)
+        self.store.set("fixed_sessions", items)
+        return removed
+
+    def _with_fixed(self, workouts: list[dict], start: date, end: date, on_calendar: list[dict]) -> list[dict]:
+        """Adds the fixed sessions to the plan exactly as set, replacing anything the coach put in their place."""
+        fixed = self.fixed_sessions()
+        out = list(workouts)
+        d = start
+        while d <= end:
+            for f in fixed:
+                if self.DAYS.index(f["weekday"]) != d.weekday():
+                    continue
+                iso = d.isoformat()
+                if any(e.get("date") == iso and (e.get("name") or "").lower() == f["name"].lower() for e in on_calendar):
+                    continue  # already on the calendar
+                out = [w for w in out if not (w["date"] == iso and w["sport"] == f["sport"])]
+                out.append({"date": iso, "sport": f["sport"], "name": f["name"], "duration_minutes": f["duration_minutes"],
+                            "purpose": "Fixed session" + (f": {f['notes']}" if f.get("notes") else ""),
+                            "description": f["description"], "flexible_until": "", "optional": False,
+                            "optional_condition": "", "fixed": True})
+            d += timedelta(days=1)
+        return sorted(out, key=lambda w: w["date"])
+
     def _remember(self, note: str, today: date) -> None:
         if not note.strip():
             return
@@ -85,7 +144,7 @@ class Staff:
         staff_txt = "\n\n".join(f"### {prompts.ROLES[r][0]}\n{t}" for r, t in minutes.items())
         task = prompts.HEAD_COACH_TASK.format(
             start=start.isoformat(), start_day=start.strftime("%A"), end=end.isoformat(), end_day=end.strftime("%A"),
-            syntax=prompts.WORKOUT_SYNTAX, slots=prompts.SLOT_RULES,
+            syntax=prompts.WORKOUT_SYNTAX, slots=self.slots(),
         )
         if initial:
             task = f"{prompts.FIRST_MEETING_NOTE}\n\n{task}\n\n{prompts.FIRST_REPORT_RULES}"
@@ -97,6 +156,7 @@ class Staff:
             max_tokens=16000,
         )
         workouts = self._clean_workouts(result["workouts"], start, end)
+        workouts = self._with_fixed(workouts, start, end, pack.get("already_on_calendar_in_plan_window", []))
         plan_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
                                          pj, minutes, workouts)
         self._remember(result["memory_notes"], today)
@@ -141,14 +201,16 @@ class Staff:
         ]
         pack_block = {"type": "text", "text": f"Data pack (JSON):\n{old['pack_json']}"}
         task = prompts.REVISE_TASK.format(
-            start=old["start_date"], end=old["end_date"], syntax=prompts.WORKOUT_SYNTAX, slots=prompts.SLOT_RULES,
+            start=old["start_date"], end=old["end_date"], syntax=prompts.WORKOUT_SYNTAX, slots=self.slots(),
             previous=json.dumps({"report": old["report"], "workouts": previous}, ensure_ascii=False),
             feedback=feedback,
         )
         result = await self.llm.json(self.system(), [{"role": "user", "content": [pack_block, {"type": "text", "text": task}]}],
                                      prompts.PLAN_SCHEMA, effort="high")
-        workouts = self._clean_workouts(result["workouts"], date.fromisoformat(old["start_date"]),
-                                        date.fromisoformat(old["end_date"]))
+        start, end = date.fromisoformat(old["start_date"]), date.fromisoformat(old["end_date"])
+        workouts = self._clean_workouts(result["workouts"], start, end)
+        workouts = self._with_fixed(workouts, start, end,
+                                    json.loads(old["pack_json"]).get("already_on_calendar_in_plan_window", []))
         new_id = self.store.create_plan(old["start_date"], old["end_date"], result["report"], result["week_focus"],
                                         old["pack_json"], json.loads(old["minutes_json"] or "{}"), workouts)
         self.store.set_plan_status(plan_id, "superseded")
@@ -305,12 +367,14 @@ class Staff:
             language=self.language,
             profile=self.store.get("profile") or "(empty)",
             overview=self.store.get("intake_overview") or "{}",
+            fixed=self.fixed_text(),
         )
         messages = history + [{"role": "user", "content": message}]
         result = await self.llm.json(system, messages, prompts.INTAKE_SCHEMA, effort="medium", max_tokens=6000)
         history = messages + [{"role": "assistant", "content": result["reply"]}]
         if result["done"] and result["profile"].strip():
             self.store.set("profile", result["profile"].strip())
+            self._store_fixed(result.get("fixed_sessions") or [])
             self.store.set("intake_active", False)
             self.store.delete("intake_history")
         else:

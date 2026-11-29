@@ -50,7 +50,7 @@ class Store:
         # v0.3: flexible / optional sessions
         cols = {r["name"] for r in self.db.execute("PRAGMA table_info(workouts)")}
         for col, ddl in [("flex_until", "TEXT"), ("optional", "INTEGER DEFAULT 0"), ("condition", "TEXT"),
-                         ("advised_on", "TEXT")]:
+                         ("advised_on", "TEXT"), ("fixed", "INTEGER DEFAULT 0")]:
             if col not in cols:
                 self.db.execute(f"ALTER TABLE workouts ADD COLUMN {col} {ddl}")
         self.db.commit()
@@ -131,9 +131,10 @@ class Store:
         for w in workouts:
             self.db.execute(
                 "INSERT INTO workouts(plan_id, date, sport, name, duration_min, description, purpose, flex_until, "
-                "optional, condition) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "optional, condition, fixed) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 (plan_id, w["date"], w["sport"], w["name"], w["duration_minutes"], w["description"], w["purpose"],
-                 w.get("flexible_until") or None, int(bool(w.get("optional"))), w.get("optional_condition") or None),
+                 w.get("flexible_until") or None, int(bool(w.get("optional"))), w.get("optional_condition") or None,
+                 int(bool(w.get("fixed")))),
             )
         self.db.commit()
         return plan_id

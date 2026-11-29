@@ -66,15 +66,41 @@ Cooldown
 
 SLOT_RULES = """Weekly structure (busy lives):
 - Build the week around the athlete's weekly template from the profile. A session can be
-  * fixed: always on a set day (e.g. the Friday run with colleagues). Plan it on that day and give it a role in the week
-    (easy, steady or the tempo session) instead of adding something extra; the purpose says how to run it in a group.
+  * fixed: the athlete's fixed sessions are listed below. They are added to the plan AUTOMATICALLY, exactly as the
+    athlete set them. Do NOT put them in the workouts list and never change them. Do count their duration and load in
+    the week and plan around them (e.g. keep a hard session away from the day before a long run).
   * flexible: may happen on any day in a group of days (e.g. "Monday or Tuesday"). Set date = the FIRST day of the group and
     flexible_until = the LAST day. Make sure two flexible sessions never need the same day and hard sessions stay apart
     whichever day is chosen.
   * optional: only if load and recovery allow it (e.g. an extra easy run at the weekend). Set optional = true and write the
     condition in optional_condition (e.g. "only if form (TSB) is above -20, HRV normal and the long run felt good").
 - For a normal session leave flexible_until empty, optional false and optional_condition empty.
-- If the profile has no weekly template, plan normal fixed dates and ask about it in the review."""
+- If the profile has no weekly template, plan normal fixed dates and ask about it in the review.
+
+Fixed sessions (added automatically, do not include):
+{fixed}"""
+
+FIXED_TASK = """Turn the athlete's description of a fixed weekly session into a structured session. Use their exact numbers
+(duration, pace, distance); never make it harder or longer. The description is a structured workout in intervals.icu
+text, e.g. "- 35m 6:15/km Pace" for a steady run at 6:15 per km, or "- 35m Z1-Z2 HR" if only an effort was given.
+name: short, e.g. "Social run with colleagues". notes: anything else they said (group, place, why), in {language}.
+
+Athlete's description:
+{text}"""
+
+FIXED_SESSION = {
+    "type": "object",
+    "properties": {
+        "weekday": {"type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
+        "sport": {"type": "string", "enum": ["Swim", "Ride", "VirtualRide", "Run", "WeightTraining", "Workout"]},
+        "name": {"type": "string"},
+        "duration_minutes": {"type": "integer"},
+        "description": {"type": "string"},
+        "notes": {"type": "string"},
+    },
+    "required": ["weekday", "sport", "name", "duration_minutes", "description", "notes"],
+    "additionalProperties": False,
+}
 
 HEAD_COACH_TASK = """You are the head coach. Below are the data pack and the reports from your staff.
 Write the weekly review for the athlete and the training plan for {start} ({start_day}) up to and including {end} ({end_day}).
@@ -214,6 +240,12 @@ Rules:
   Recent training (athlete's view), Availability, Weekly template (one line per session slot, e.g.
   "Mon or Tue: 1 session (flexible)", "Fri: run with colleagues (fixed)", "Sat or Sun: long run", "Weekend: easy run
   (optional, if load allows)"), Health & injuries, Nutrition & preferences, Coaching style.
+- fixed_sessions (only when done): sessions the athlete says are always the same on the same day, with their exact
+  duration and pace (e.g. Friday 35 min social run at 6:15/km). Description in intervals.icu text ("- 35m 6:15/km Pace").
+  Ask for duration and pace when the athlete mentions such a session without them. Empty list if there are none.
+
+Fixed sessions already set:
+{fixed}
 
 Profile so far:
 {profile}
@@ -244,8 +276,9 @@ INTAKE_SCHEMA = {
         "reply": {"type": "string"},
         "done": {"type": "boolean"},
         "profile": {"type": "string"},
+        "fixed_sessions": {"type": "array", "items": FIXED_SESSION},
     },
-    "required": ["reply", "done", "profile"],
+    "required": ["reply", "done", "profile", "fixed_sessions"],
     "additionalProperties": False,
 }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+- Fixed sessions (/fixed): set once, added to every plan exactly as set (e.g. Friday 35 min social run at 6:15/km)
+- The intake picks up fixed sessions
+
 ## 0.3.0
 - Weekly template with fixed, flexible (group of days) and optional sessions
 - Morning job: unfinished flexible sessions move to the next day of their window

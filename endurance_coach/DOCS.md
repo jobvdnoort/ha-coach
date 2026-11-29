@@ -48,7 +48,7 @@ Sat or Sun: long run
 Weekend: easy run, only if the load allows it (optional)
 ```
 
-- **Fixed** sessions are always planned on their day and get a role in the week (e.g. the Friday group run becomes your easy or tempo run, not an extra session).
+- **Fixed** sessions never change. Set them with `/fixed`, e.g. `/fixed Friday social run with colleagues, 35 min at 6:15/km`. They are added to every plan exactly like that (marked 📌), and the staff counts their load and plans around them. `/fixed` lists them and `/fixed remove 1` removes one. The intake also picks them up when you mention them. To skip one in a particular week, untick it in that week's plan.
 - **Flexible** sessions appear in the plan as e.g. *Mon 30 Nov – Tue 01 Dec 🔀*. They go on the calendar on the first day. If you didn't do it, the coach moves it to the next day of its window at `morning_time` (default 06:30) and tells you. Hard sessions are planned so they stay apart whichever day you pick.
 - **Optional** sessions are marked *❔ optional* with their condition. That morning the recovery coach looks at your form, HRV, sleep and recent sessions and sends ✅ go or ⏸️ skip.
 
@@ -72,7 +72,7 @@ When a new version is pushed to the repository, Home Assistant shows an update f
 
 ## Commands
 
-`/profile`, `/meeting`, `/plan`, `/status`, `/checkin`, `/skip`, `/help`
+`/fixed`, `/intake`, `/profile`, `/meeting`, `/plan`, `/status`, `/checkin`, `/skip`, `/help`
 
 ## Notes
 - Data is stored in the add-on's `/data` folder and is included in Home Assistant backups.

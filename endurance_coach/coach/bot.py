@@ -37,6 +37,7 @@ First time: the head coach starts with an intake (goals, history, availability, 
 
 Commands
 /intake – (re)do the intake conversation
+/fixed – your fixed weekly sessions, e.g. "/fixed Friday social run with colleagues, 35 min at 6:15/km"
 /profile – show your profile, or "/profile <text>" to add goals, races, availability, injuries…
 /meeting – hold the staff meeting now
 /plan – show the current plan
@@ -92,7 +93,8 @@ class CoachBot:
         me = filters.Chat(chat_id=self.chat_id)
         for name, fn in [("start", self.cmd_help), ("help", self.cmd_help), ("meeting", self.cmd_meeting),
                          ("plan", self.cmd_plan), ("status", self.cmd_status), ("profile", self.cmd_profile),
-                         ("skip", self.cmd_skip), ("checkin", self.cmd_checkin), ("intake", self.cmd_intake)]:
+                         ("skip", self.cmd_skip), ("checkin", self.cmd_checkin), ("intake", self.cmd_intake),
+                         ("fixed", self.cmd_fixed)]:
             app.add_handler(CommandHandler(name, fn, filters=me))
         app.add_handler(CallbackQueryHandler(self.on_button))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & me, self.on_text))
@@ -264,7 +266,8 @@ class CoachBot:
         lines = [f"📅 Proposed plan {fmt_day(plan['start_date'])} – {fmt_day(plan['end_date'])}",
                  f"Focus: {plan['week_focus']}", ""]
         for i, w in enumerate(self.store.workouts(plan_id), 1):
-            tags = (" · 🔀 flexible" if w["flex_until"] else "") + (" · ❔ optional" if w["optional"] else "")
+            tags = ((" · 📌 fixed" if w["fixed"] else "") + (" · 🔀 flexible" if w["flex_until"] else "")
+                    + (" · ❔ optional" if w["optional"] else ""))
             lines.append(f"{i}. {Staff.window_label(w)} {SPORT_EMOJI.get(w['sport'], '💪')} {w['name']} · "
                          f"{w['duration_min']} min{tags}")
             if w["optional"] and w["condition"]:
@@ -380,6 +383,35 @@ class CoachBot:
         except Exception as e:
             log.exception("Handling message failed")
             await self.send(bot, f"⚠️ Something went wrong: {e}")
+
+    async def cmd_fixed(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        arg = update.message.text.partition(" ")[2].strip()
+        bot = ctx.bot
+        if arg.lower().startswith("remove"):
+            num = arg[6:].strip()
+            removed = self.staff.remove_fixed(int(num) - 1) if num.isdigit() else None
+            await self.send(bot, f"🗑️ Removed: {removed['name']}" if removed else "Use /fixed remove <number> (see /fixed).")
+            return
+        if arg:
+            await bot.send_chat_action(self.chat_id, "typing")
+            try:
+                f = await self.staff.add_fixed(arg)
+            except LLMError as e:
+                await self.send(bot, f"⚠️ {e}")
+                return
+            await self.send(bot, f"📌 Fixed every {f['weekday'].capitalize()}: {f['name']} · {f['duration_minutes']} min\n"
+                                 f"{f['description'].strip()}\n\nIt's added to every plan exactly like this; the staff counts "
+                                 "its load and plans around it.")
+            return
+        items = self.staff.fixed_sessions()
+        if not items:
+            await self.send(bot, "No fixed sessions yet. Example:\n/fixed Friday social run with colleagues, 35 min at 6:15/km")
+            return
+        lines = ["📌 Fixed sessions"] + [
+            f"{i}. {f['weekday'].capitalize()}: {SPORT_EMOJI.get(f['sport'], '💪')} {f['name']} · {f['duration_minutes']} min · "
+            f"{f['description'].strip()}" for i, f in enumerate(items, 1)]
+        lines.append("\nAdd or replace: /fixed <description>\nRemove: /fixed remove <number>")
+        await self.send(bot, "\n".join(lines))
 
     async def cmd_intake(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         await self.begin_intake(ctx.bot)
