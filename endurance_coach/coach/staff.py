@@ -1,0 +1,267 @@
+"""The coaching staff: weekly meeting, plan revisions, check-ins, chat and profile."""
+
+import asyncio
+import json
+import logging
+from datetime import date, timedelta
+
+from . import prompts
+from .datapack import build_pack, history_overview, pack_json, summarize_activity
+from .intervals import Intervals
+from .llm import LLM
+from .storage import Store
+
+log = logging.getLogger(__name__)
+
+NOTE_MARKER = "— Coach log —"
+NO_PROFILE = "(No profile yet. Ask the athlete for goals, races, availability and background when relevant.)"
+
+
+def plan_window(today: date) -> tuple[date, date]:
+    """From tomorrow up to and including the next Sunday that is at least 6 days away."""
+    start = today + timedelta(days=1)
+    end = start + timedelta(days=(6 - start.weekday()) % 7)
+    if (end - start).days < 6:
+        end += timedelta(days=7)
+    return start, end
+
+
+def week_key(d: date) -> str:
+    y, w, _ = d.isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+class Staff:
+    def __init__(self, llm: LLM, iv: Intervals, store: Store, language: str, write_notes: bool = True):
+        self.llm, self.iv, self.store, self.language = llm, iv, store, language
+        self.write_notes = write_notes
+
+    # --- shared context ------------------------------------------------------
+    def system(self) -> str:
+        memory = self.store.get("memory", [])
+        memory_txt = "\n".join(f"- {m['date']}: {m['note']}" for m in memory[-6:]) or "(none yet)"
+        return prompts.STAFF_CONTEXT.format(
+            language=self.language,
+            profile=self.store.get("profile") or NO_PROFILE,
+            memory=memory_txt,
+        )
+
+    def _remember(self, note: str, today: date) -> None:
+        if not note.strip():
+            return
+        memory = self.store.get("memory", [])
+        memory.append({"date": today.isoformat(), "note": note.strip()})
+        self.store.set("memory", memory[-12:])
+
+    # --- weekly meeting --------------------------------------------------------
+    async def _coach_report(self, role: str, pack_block: dict, analyst: str | None, initial: bool = False) -> str:
+        title, _, task = prompts.ROLES[role]
+        content = [pack_block]
+        if analyst:
+            content.append({"type": "text", "text": f"Data analyst report:\n{analyst}"})
+        note = f"{prompts.FIRST_MEETING_NOTE}\n\n" if initial else ""
+        content.append({"type": "text", "text": f"{note}You are the {title}. {task}"})
+        return await self.llm.text(self.system(), [{"role": "user", "content": content}], effort="medium", max_tokens=6000)
+
+    async def hold_meeting(self, today: date, progress=None, initial: bool = False) -> int:
+        start, end = plan_window(today)
+        pack = await build_pack(self.iv, self.store, today, start, end, trend_days=63 if initial else 42)
+        pj = pack_json(pack)
+        # The data pack is identical for every coach, so cache it after the first call.
+        pack_block = {"type": "text", "text": f"Data pack (JSON):\n{pj}", "cache_control": {"type": "ephemeral"}}
+
+        if progress:
+            await progress("📊 The data analyst is going through your numbers…")
+        analyst = await self._coach_report("analyst", pack_block, None, initial)
+
+        if progress:
+            await progress("🗣️ Recovery, nutrition, swim, bike, run and triathlon coaches are giving their input…")
+        roles = ["recovery", "nutrition", "swim", "bike", "run", "triathlon"]
+        reports = await asyncio.gather(*(self._coach_report(r, pack_block, analyst, initial) for r in roles))
+        minutes = {"analyst": analyst, **dict(zip(roles, reports))}
+
+        if progress:
+            await progress("🧠 The head coach is putting the plan together…")
+        staff_txt = "\n\n".join(f"### {prompts.ROLES[r][0]}\n{t}" for r, t in minutes.items())
+        task = prompts.HEAD_COACH_TASK.format(
+            start=start.isoformat(), start_day=start.strftime("%A"), end=end.isoformat(), end_day=end.strftime("%A"),
+            syntax=prompts.WORKOUT_SYNTAX,
+        )
+        if initial:
+            task = f"{prompts.FIRST_MEETING_NOTE}\n\n{task}\n\n{prompts.FIRST_REPORT_RULES}"
+        result = await self.llm.json(
+            self.system(),
+            [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}],
+            prompts.PLAN_SCHEMA,
+            effort="high",
+            max_tokens=16000,
+        )
+        workouts = self._clean_workouts(result["workouts"], start, end)
+        plan_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
+                                         pj, minutes, workouts)
+        self._remember(result["memory_notes"], today)
+        self.store.record_meeting(week_key(today), plan_id)
+        return plan_id
+
+    @staticmethod
+    def _clean_workouts(workouts: list[dict], start: date, end: date) -> list[dict]:
+        ok = []
+        for w in workouts:
+            try:
+                d = date.fromisoformat(w["date"])
+            except ValueError:
+                log.warning("Dropping workout with bad date: %s", w)
+                continue
+            if start <= d <= end and w.get("duration_minutes", 0) > 0:
+                ok.append(w)
+        return sorted(ok, key=lambda w: w["date"])
+
+    async def revise_plan(self, plan_id: int, feedback: str, today: date) -> int:
+        old = self.store.plan(plan_id)
+        previous = [
+            {k: w[k] for k in ("date", "sport", "name", "duration_min", "purpose", "description")}
+            | {"approved_by_athlete": bool(w["approved"])}
+            for w in self.store.workouts(plan_id)
+        ]
+        pack_block = {"type": "text", "text": f"Data pack (JSON):\n{old['pack_json']}"}
+        task = prompts.REVISE_TASK.format(
+            start=old["start_date"], end=old["end_date"], syntax=prompts.WORKOUT_SYNTAX,
+            previous=json.dumps({"report": old["report"], "workouts": previous}, ensure_ascii=False),
+            feedback=feedback,
+        )
+        result = await self.llm.json(self.system(), [{"role": "user", "content": [pack_block, {"type": "text", "text": task}]}],
+                                     prompts.PLAN_SCHEMA, effort="high")
+        workouts = self._clean_workouts(result["workouts"], date.fromisoformat(old["start_date"]),
+                                        date.fromisoformat(old["end_date"]))
+        new_id = self.store.create_plan(old["start_date"], old["end_date"], result["report"], result["week_focus"],
+                                        old["pack_json"], json.loads(old["minutes_json"] or "{}"), workouts)
+        self.store.set_plan_status(plan_id, "superseded")
+        self._remember(result["memory_notes"], today)
+        return new_id
+
+    async def write_plan(self, plan_id: int) -> tuple[int, list[str]]:
+        written, errors = 0, []
+        for w in self.store.workouts(plan_id):
+            if not w["approved"] or w["event_id"]:
+                continue
+            desc = f"{w['purpose']}\n\n{w['description']}"
+            try:
+                ev = await self.iv.create_workout_event(w["date"], w["sport"], w["name"], desc, w["duration_min"])
+                self.store.set_event_id(w["id"], str(ev.get("id", "?")))
+                written += 1
+            except Exception as e:  # keep going; report per workout
+                log.exception("Writing workout %s failed", w["id"])
+                errors.append(f"{w['date']} {w['name']}: {e}")
+        if not errors:
+            self.store.set_plan_status(plan_id, "written")
+        return written, errors
+
+    # --- check-ins -------------------------------------------------------------
+    async def handle_checkin(self, act_id: str, message: str, is_followup: bool) -> tuple[str, bool]:
+        """Returns (reply text, done)."""
+        row = self.store.activity(act_id)
+        a = await self.iv.activity(act_id)
+        session = summarize_activity(a)
+        if session.get("notes"):
+            session["notes"] = session["notes"].split(NOTE_MARKER)[0].strip() or None
+        earlier = row["checkin_json"] or "(nothing yet)"
+        if is_followup and row["followup_question"]:
+            earlier += f"\nCoach asked: {row['followup_question']}"
+        task = prompts.CHECKIN_TASK.format(
+            session=json.dumps(session, ensure_ascii=False), earlier=earlier, language=self.language,
+            followup_rule="You already asked a follow-up, so this must be empty." if is_followup else "",
+        )
+        result = await self.llm.json(
+            self.system(),
+            [{"role": "user", "content": f"{task}\n\nAthlete's message:\n{message}"}],
+            prompts.CHECKIN_SCHEMA, effort="low", max_tokens=4000,
+        )
+        if is_followup and row["checkin_json"]:
+            merged = json.loads(row["checkin_json"])
+            for k, v in result.items():
+                if v not in (None, "") and k not in ("reply", "follow_up_question"):
+                    merged[k] = v if not merged.get(k) or k in ("carbs_g", "fluid_ml") else f"{merged[k]}; {v}"
+            result = {**merged, "reply": result["reply"], "follow_up_question": ""}
+
+        stored = {k: v for k, v in result.items() if k not in ("reply", "follow_up_question") and v not in (None, "")}
+        followup = "" if is_followup else result["follow_up_question"].strip()
+        done = not followup
+        self.store.set_activity_state(act_id, "done" if done else "followup",
+                                      checkin_json=json.dumps(stored, ensure_ascii=False), followup_question=followup)
+        if done:
+            await self._write_note(a, stored)
+        return result["reply"], done
+
+    async def _write_note(self, a: dict, checkin: dict) -> None:
+        if not self.write_notes:
+            return
+        labels = {"how_it_went": "How it went", "pre_session_food": "Before", "fuel_during": "Fuel",
+                  "carbs_g": "Carbs (g)", "fluid_ml": "Fluid (ml)", "body_issues": "Body", "context": "Context"}
+        lines = [f"{labels[k]}: {checkin[k]}" for k in labels if checkin.get(k) not in (None, "")]
+        if not lines:
+            return
+        existing = (a.get("description") or "").split(NOTE_MARKER)[0].rstrip()
+        desc = (existing + "\n\n" if existing else "") + NOTE_MARKER + "\n" + "\n".join(lines)
+        try:
+            await self.iv.update_activity(str(a["id"]), {"description": desc})
+        except Exception:
+            log.exception("Could not write note to activity %s", a.get("id"))
+
+    # --- intake ------------------------------------------------------------------
+    def intake_active(self) -> bool:
+        return bool(self.store.get("intake_active"))
+
+    async def start_intake(self, today: date) -> str:
+        overview = await history_overview(self.iv, today)
+        self.store.set("intake_overview", pack_json(overview))
+        self.store.set("intake_history", [])
+        self.store.set("intake_active", True)
+        return await self.intake_turn("(The athlete just connected. Start the intake: introduce the staff in one or "
+                                      "two sentences, mention briefly what you noticed in their data, and ask your "
+                                      "first questions.)")
+
+    async def intake_turn(self, message: str) -> str:
+        """One exchange of the intake. Returns the reply; ends the intake when the coach has enough."""
+        history = self.store.get("intake_history", [])
+        system = self.system() + "\n\n" + prompts.INTAKE_TASK.format(
+            language=self.language,
+            profile=self.store.get("profile") or "(empty)",
+            overview=self.store.get("intake_overview") or "{}",
+        )
+        messages = history + [{"role": "user", "content": message}]
+        result = await self.llm.json(system, messages, prompts.INTAKE_SCHEMA, effort="medium", max_tokens=6000)
+        history = messages + [{"role": "assistant", "content": result["reply"]}]
+        if result["done"] and result["profile"].strip():
+            self.store.set("profile", result["profile"].strip())
+            self.store.set("intake_active", False)
+            self.store.delete("intake_history")
+        else:
+            self.store.set("intake_history", history)
+        return result["reply"]
+
+    # --- chat & profile ----------------------------------------------------------
+    async def chat(self, message: str, today: date) -> str:
+        pack = await build_pack(self.iv, self.store, today, detail_days=7, trend_days=28)
+        plan = self.store.latest_plan()
+        plan_txt = "(no plan yet)"
+        if plan:
+            ws = [f"{w['date']} {w['sport']} {w['name']} {w['duration_min']}min" for w in self.store.workouts(plan["id"])]
+            plan_txt = f"{plan['start_date']}..{plan['end_date']} ({plan['status']}), focus: {plan['week_focus']}\n" + "\n".join(ws)
+        system = self.system() + "\n\n" + prompts.CHAT_TASK.format(pack=pack_json(pack), plan=plan_txt)
+        history = self.store.recent_chat(16)
+        messages = history + [{"role": "user", "content": message}]
+        # The API requires the first message to be from the user.
+        while messages and messages[0]["role"] != "user":
+            messages.pop(0)
+        reply = await self.llm.text(system, messages, effort="medium", max_tokens=4000)
+        self.store.add_chat("user", message)
+        self.store.add_chat("assistant", reply)
+        return reply
+
+    async def update_profile(self, update: str) -> str:
+        current = self.store.get("profile") or "(empty)"
+        task = prompts.PROFILE_TASK.format(language=self.language, profile=current, update=update)
+        profile = await self.llm.text("You maintain an athlete profile for a coaching staff.",
+                                      [{"role": "user", "content": task}], effort="low", max_tokens=4000)
+        self.store.set("profile", profile)
+        return profile

@@ -1,0 +1,66 @@
+# Endurance Coach
+
+Your AI coaching staff (head coach, data analyst, recovery, nutrition, swim, bike, run and triathlon coach) on Telegram, working from your intervals.icu data.
+
+- **After every training**: a Telegram message with the session stats asks how it went and what you ate and drank. Your answer is saved to the activity in intervals.icu (under "— Coach log —") and used by the staff.
+- **Weekend meeting**: after your long session on a meeting day (or at the fallback time on the last meeting day) the staff meets. You get a weekly review plus a proposed plan.
+- **You approve**: tick the workouts you want and tap *Write ✅ to intervals.icu*. Nothing goes on your calendar without that tap. Use *Request changes* to tell the head coach what to adjust.
+- **Chat**: any other message goes to the head coach, who sees your recent data and plan.
+
+## Setup
+
+### 1. Create the Telegram bot
+1. In Telegram, open **@BotFather** and send `/newbot`.
+2. Choose a name and a username. BotFather gives you a **bot token**.
+3. Use a new bot for this add-on, not one Home Assistant already uses.
+
+### 2. intervals.icu API key
+1. intervals.icu → **Settings** → **Developer Settings**.
+2. Generate an **API key**. Your athlete id (e.g. `i123456`) is shown there too. You can also leave the athlete id as `0`, which means "the owner of this key".
+3. Optional: under Settings → Garmin Connect, turn on wellness/sleep/HRV import so the recovery coach gets that data.
+
+### 3. Claude API key
+1. Go to console.anthropic.com, add credit, and create an API key.
+2. Expected cost: roughly €5–10 a month (about €0.50–1 per weekend meeting, a few cents per check-in or chat message).
+
+### 4. Install the add-on
+1. **Settings → Add-ons → Add-on Store** → ⋮ (top right) → **Repositories**, and add `https://github.com/OWNER/ha-endurance-coach`.
+2. Open **Endurance Coach** in the store and click **Install**. Home Assistant builds it on your machine, which takes a few minutes.
+3. On the **Configuration** tab, fill in the bot token, intervals.icu API key and athlete id, and the Claude API key. Leave `telegram_chat_id` at `0` for now.
+4. **Start** the add-on and send any message to your bot. It replies with your **chat id**.
+5. Put that chat id in `telegram_chat_id`, save and **restart** the add-on. From then on the bot only talks to you.
+
+### 5. Intake
+On first start the head coach opens an **intake conversation**: your goals and races, your history in each sport, how the last months went, availability, health, nutrition and how you like to be coached. It has already looked at your last 12 months in intervals.icu and asks about what it sees.
+
+When the intake is done, the whole staff reviews your **last two months against your 12-month history** and sends a **baseline assessment**: where you stand, what's going well (and should stay), limiters, whether your goals are realistic, and your first plan. If you're already training well, they'll say so and keep what works.
+
+You can redo the intake anytime with `/intake`, or add details later with `/profile <text>`.
+
+### Updates
+When a new version is pushed to the repository, Home Assistant shows an update for the add-on. Your data and settings are kept.
+
+## Options
+
+| Option | Meaning |
+|---|---|
+| `model` | Claude model used by the staff (default `claude-opus-5-5`). |
+| `language` | Language the coaches write in, e.g. `English` or `Nederlands`. |
+| `timezone` | Your timezone. |
+| `poll_minutes` | How often to check intervals.icu for new activities. |
+| `meeting_days` | Days on which a long session triggers the staff meeting. |
+| `long_session_minutes` | Minimum duration that counts as the long session. |
+| `fallback_meeting_time` | If no meeting was held yet, it happens at this time on the last meeting day. |
+| `write_notes_to_intervals` | Save your check-in answers in the activity description in intervals.icu. |
+| `ignore_types` | Activity types that don't get a check-in (e.g. `Walk`). |
+
+## Commands
+
+`/profile`, `/meeting`, `/plan`, `/status`, `/checkin`, `/skip`, `/help`
+
+## Notes
+- Data is stored in the add-on's `/data` folder and is included in Home Assistant backups.
+- Activities that reach intervals.icu only through Strava are not available via its API. Sync Garmin directly to intervals.icu.
+- When the bot starts for the first time, it skips activities that already exist and only checks in on new ones.
+- While a check-in is open, your next message is treated as the answer. Use `/skip` to chat about something else.
+- After the first plan is written, check one workout in intervals.icu to make sure the structured steps look right.

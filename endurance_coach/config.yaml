@@ -1,0 +1,45 @@
+name: Endurance Coach
+version: "0.2.0"
+slug: endurance_coach
+description: AI triathlon coaching staff on Telegram, powered by your intervals.icu data
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+options:
+  telegram_bot_token: ""
+  telegram_chat_id: 0
+  intervals_api_key: ""
+  intervals_athlete_id: "0"
+  anthropic_api_key: ""
+  model: claude-opus-5-5
+  language: English
+  timezone: Europe/Amsterdam
+  poll_minutes: 10
+  meeting_days:
+    - sat
+    - sun
+  long_session_minutes: 90
+  fallback_meeting_time: "19:00"
+  write_notes_to_intervals: true
+  ignore_types:
+    - Walk
+schema:
+  telegram_bot_token: password
+  telegram_chat_id: int
+  intervals_api_key: password
+  intervals_athlete_id: str
+  anthropic_api_key: password
+  model: str
+  language: str
+  timezone: str
+  poll_minutes: int(2,120)
+  meeting_days:
+    - list(mon|tue|wed|thu|fri|sat|sun)
+  long_session_minutes: int(10,600)
+  fallback_meeting_time: match(^\d{2}:\d{2}$)
+  write_notes_to_intervals: bool
+  ignore_types:
+    - str

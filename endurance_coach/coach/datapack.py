@@ -1,0 +1,197 @@
+"""Turns raw intervals.icu data into a compact data pack the coaches read."""
+
+import json
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+
+from .intervals import Intervals
+from .storage import Store
+
+FEEL_LABELS = {1: "Strong", 2: "Good", 3: "Normal", 4: "Poor", 5: "Weak"}
+SPORT_GROUP = {
+    "Ride": "bike", "VirtualRide": "bike", "GravelRide": "bike", "MountainBikeRide": "bike", "EBikeRide": "bike",
+    "Run": "run", "VirtualRun": "run", "TrailRun": "run",
+    "Swim": "swim", "OpenWaterSwim": "swim",
+    "WeightTraining": "strength", "Workout": "strength", "Yoga": "mobility",
+}
+
+
+def _r(x, n=1):
+    return round(x, n) if isinstance(x, (int, float)) else None
+
+
+def pace_str(a: dict) -> str | None:
+    speed = a.get("average_speed") or (a["distance"] / a["moving_time"] if a.get("distance") and a.get("moving_time") else None)
+    if not speed:
+        return None
+    group = SPORT_GROUP.get(a.get("type", ""), "")
+    if group == "run":
+        s = 1000 / speed
+        return f"{int(s // 60)}:{int(s % 60):02d}/km"
+    if group == "swim":
+        s = 100 / speed
+        return f"{int(s // 60)}:{int(s % 60):02d}/100m"
+    return f"{speed * 3.6:.1f} km/h"
+
+
+def summarize_activity(a: dict, checkin: dict | None = None) -> dict:
+    out = {
+        "id": str(a.get("id")),
+        "date": (a.get("start_date_local") or "")[:16],
+        "type": a.get("type"),
+        "name": a.get("name"),
+        "duration_min": _r((a.get("moving_time") or 0) / 60, 0),
+        "distance_km": _r((a.get("distance") or 0) / 1000, 2),
+        "pace_or_speed": pace_str(a),
+        "load": a.get("icu_training_load"),
+        "intensity": _r(a.get("icu_intensity")),
+        "avg_hr": a.get("average_heartrate"),
+        "max_hr": a.get("max_heartrate"),
+        "avg_power": a.get("icu_average_watts"),
+        "norm_power": a.get("icu_weighted_avg_watts"),
+        "elevation_m": a.get("total_elevation_gain"),
+        "indoor": a.get("trainer"),
+        "feel": FEEL_LABELS.get(a.get("feel"), a.get("feel")),
+        "rpe": a.get("icu_rpe") or a.get("perceived_exertion"),
+        "notes": (a.get("description") or "")[:600] or None,
+        "athlete_checkin": checkin,
+    }
+    return {k: v for k, v in out.items() if v not in (None, "", 0) or k == "athlete_checkin" and v}
+
+
+def weekly_totals(activities: list[dict]) -> list[dict]:
+    weeks: dict[str, dict] = defaultdict(lambda: defaultdict(lambda: {"sessions": 0, "hours": 0.0, "km": 0.0, "load": 0}))
+    for a in activities:
+        d = datetime.fromisoformat(a["start_date_local"][:19]).date()
+        monday = (d - timedelta(days=d.weekday())).isoformat()
+        g = SPORT_GROUP.get(a.get("type", ""), "other")
+        w = weeks[monday][g]
+        w["sessions"] += 1
+        w["hours"] += (a.get("moving_time") or 0) / 3600
+        w["km"] += (a.get("distance") or 0) / 1000
+        w["load"] += a.get("icu_training_load") or 0
+    result = []
+    for monday in sorted(weeks):
+        sports = {g: {k: _r(v, 1) for k, v in vals.items()} for g, vals in weeks[monday].items()}
+        result.append({
+            "week_starting": monday,
+            "total_hours": _r(sum(v["hours"] for v in weeks[monday].values())),
+            "total_load": sum(v["load"] for v in weeks[monday].values()),
+            "by_sport": sports,
+        })
+    return result
+
+
+def monthly_totals(activities: list[dict]) -> list[dict]:
+    months: dict[str, dict] = defaultdict(lambda: defaultdict(lambda: {"sessions": 0, "hours": 0.0, "km": 0.0}))
+    for a in activities:
+        g = SPORT_GROUP.get(a.get("type", ""), "other")
+        m = months[a["start_date_local"][:7]][g]
+        m["sessions"] += 1
+        m["hours"] += (a.get("moving_time") or 0) / 3600
+        m["km"] += (a.get("distance") or 0) / 1000
+    return [
+        {"month": k, "total_hours": _r(sum(v["hours"] for v in months[k].values())),
+         "by_sport": {g: {kk: _r(vv, 1) for kk, vv in v.items()} for g, v in months[k].items()}}
+        for k in sorted(months)
+    ]
+
+
+async def history_overview(iv: Intervals, today: date) -> dict:
+    """Long-term picture for the intake: 12 months by month, the last 9 weeks by week, fitness trend."""
+    acts = await iv.activities((today - timedelta(days=365)).isoformat(), today.isoformat())
+    oldest_weeks = (today - timedelta(days=63)).isoformat()
+    wellness = await iv.wellness(oldest_weeks, today.isoformat())
+    fitness = [{"date": w.get("id"), "ctl": _r(w.get("ctl")), "atl": _r(w.get("atl"))}
+               for w in wellness[::7] + wellness[-1:] if w.get("ctl") is not None]
+    profile = await iv.athlete_profile()
+    return {
+        "today": today.isoformat(),
+        "athlete_thresholds": summarize_thresholds(profile),
+        "monthly_totals_last_12_months": monthly_totals(acts),
+        "weekly_totals_last_9_weeks": weekly_totals([a for a in acts if a["start_date_local"][:10] >= oldest_weeks]),
+        "fitness_trend_weekly": fitness,
+        "activity_count_last_12_months": len(acts),
+    }
+
+
+def summarize_wellness(rows: list[dict]) -> list[dict]:
+    keep = ["ctl", "atl", "rampRate", "weight", "restingHR", "hrv", "sleepScore", "sleepQuality", "avgSleepingHR",
+            "soreness", "fatigue", "stress", "mood", "motivation", "injury", "readiness", "spO2", "kcalConsumed", "comments"]
+    out = []
+    for w in rows:
+        row = {"date": w.get("id")}
+        for k in keep:
+            if w.get(k) not in (None, ""):
+                row[k] = _r(w[k]) if isinstance(w[k], float) else w[k]
+        if w.get("ctl") is not None and w.get("atl") is not None:
+            row["form_tsb"] = _r(w["ctl"] - w["atl"])
+        if w.get("sleepSecs"):
+            row["sleep_h"] = _r(w["sleepSecs"] / 3600)
+        out.append(row)
+    return out
+
+
+def summarize_thresholds(profile: dict) -> list[dict]:
+    out = []
+    for s in profile.get("sportSettings") or []:
+        item = {"types": s.get("types")}
+        for k in ("ftp", "indoor_ftp", "lthr", "max_hr", "threshold_pace", "pace_units"):
+            if s.get(k):
+                item[k] = s[k]
+        out.append(item)
+    return out
+
+
+def summarize_events(events: list[dict]) -> list[dict]:
+    return [
+        {
+            "date": (e.get("start_date_local") or "")[:10],
+            "category": e.get("category"),
+            "type": e.get("type"),
+            "name": e.get("name"),
+            "planned_min": _r((e.get("moving_time") or 0) / 60, 0) or None,
+            "planned_load": e.get("icu_training_load"),
+        }
+        for e in events
+    ]
+
+
+async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date | None = None,
+                     plan_end: date | None = None, detail_days: int = 14, trend_days: int = 42) -> dict:
+    oldest_trend = (today - timedelta(days=trend_days)).isoformat()
+    oldest_detail = (today - timedelta(days=detail_days)).isoformat()
+    acts = await iv.activities(oldest_trend, today.isoformat())
+    wellness = await iv.wellness(oldest_detail, today.isoformat())
+    profile = await iv.athlete_profile()
+    events_past = await iv.events(oldest_detail, today.isoformat())
+    events_next = await iv.events(
+        (plan_start or today).isoformat(), (plan_end or today + timedelta(days=8)).isoformat()
+    )
+    checkins = store.checkins_since(oldest_detail)
+
+    recent = [a for a in acts if (a.get("start_date_local") or "") >= oldest_detail]
+    if trend_days > 42:
+        # First meeting: weekly totals over the longer window plus the 12-month picture.
+        return {
+            **(await history_overview(iv, today)),
+            "weekday": today.strftime("%A"),
+            "activities_last_14_days": [summarize_activity(a, checkins.get(str(a.get("id")))) for a in recent],
+            "wellness_last_14_days": summarize_wellness(wellness),
+            "calendar_last_14_days": summarize_events(events_past),
+            "already_on_calendar_in_plan_window": summarize_events(events_next),
+        }
+    return {
+        "today": today.isoformat(),
+        "weekday": today.strftime("%A"),
+        "athlete_thresholds": summarize_thresholds(profile),
+        "weekly_totals_last_6_weeks": weekly_totals(acts),
+        "activities_last_14_days": [summarize_activity(a, checkins.get(str(a.get("id")))) for a in recent],
+        "wellness_last_14_days": summarize_wellness(wellness),
+        "calendar_last_14_days": summarize_events(events_past),
+        "already_on_calendar_in_plan_window": summarize_events(events_next),
+    }
+
+
+def pack_json(pack: dict) -> str:
+    return json.dumps(pack, ensure_ascii=False, separators=(",", ":"))

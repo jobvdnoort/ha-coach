@@ -1,0 +1,59 @@
+"""Minimal async client for the intervals.icu REST API."""
+
+import httpx
+
+BASE = "https://intervals.icu/api/v1"
+
+
+class Intervals:
+    def __init__(self, api_key: str, athlete_id: str):
+        self.athlete = athlete_id or "0"  # "0" = the athlete that owns the API key
+        self.http = httpx.AsyncClient(
+            base_url=BASE,
+            auth=httpx.BasicAuth("API_KEY", api_key),
+            timeout=httpx.Timeout(30.0),
+            headers={"User-Agent": "endurance-coach-addon"},
+        )
+
+    async def _get(self, path: str, **params) -> object:
+        r = await self.http.get(path, params=params)
+        r.raise_for_status()
+        return r.json()
+
+    async def athlete_profile(self) -> dict:
+        return await self._get(f"/athlete/{self.athlete}")
+
+    async def activities(self, oldest: str, newest: str) -> list[dict]:
+        data = await self._get(f"/athlete/{self.athlete}/activities", oldest=oldest, newest=newest)
+        # Activities synced from Strava are not exposed via the API and come back as stubs.
+        return [a for a in data if a.get("type")]
+
+    async def activity(self, act_id: str) -> dict:
+        return await self._get(f"/activity/{act_id}")
+
+    async def update_activity(self, act_id: str, fields: dict) -> dict:
+        r = await self.http.put(f"/activity/{act_id}", json=fields)
+        r.raise_for_status()
+        return r.json()
+
+    async def wellness(self, oldest: str, newest: str) -> list[dict]:
+        return await self._get(f"/athlete/{self.athlete}/wellness", oldest=oldest, newest=newest)
+
+    async def events(self, oldest: str, newest: str) -> list[dict]:
+        return await self._get(f"/athlete/{self.athlete}/events", oldest=oldest, newest=newest)
+
+    async def create_workout_event(self, date: str, sport: str, name: str, description: str, duration_min: int) -> dict:
+        payload = {
+            "category": "WORKOUT",
+            "start_date_local": f"{date}T00:00:00",
+            "type": sport,
+            "name": name,
+            "description": description,
+            "moving_time": int(duration_min) * 60,
+        }
+        r = await self.http.post(f"/athlete/{self.athlete}/events", json=payload)
+        r.raise_for_status()
+        return r.json()
+
+    async def close(self) -> None:
+        await self.http.aclose()

@@ -1,0 +1,163 @@
+"""SQLite storage in /data (included in Home Assistant backups)."""
+
+import json
+import os
+import sqlite3
+import time
+from typing import Any
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS activities (
+    id TEXT PRIMARY KEY,
+    start_local TEXT,
+    type TEXT,
+    name TEXT,
+    moving_time INTEGER,
+    state TEXT,              -- seen | queued | asked | followup | done | skipped
+    asked_at REAL,
+    checkin_json TEXT,
+    followup_question TEXT
+);
+CREATE TABLE IF NOT EXISTS chat (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    role TEXT, content TEXT, ts REAL
+);
+CREATE TABLE IF NOT EXISTS plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at REAL,
+    start_date TEXT, end_date TEXT,
+    report TEXT, week_focus TEXT,
+    pack_json TEXT, minutes_json TEXT,
+    status TEXT              -- draft | written | discarded | superseded
+);
+CREATE TABLE IF NOT EXISTS workouts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plan_id INTEGER, date TEXT, sport TEXT, name TEXT,
+    duration_min INTEGER, description TEXT, purpose TEXT,
+    approved INTEGER DEFAULT 1, event_id TEXT
+);
+CREATE TABLE IF NOT EXISTS meetings (week_key TEXT PRIMARY KEY, held_at REAL, plan_id INTEGER);
+"""
+
+
+class Store:
+    def __init__(self, data_dir: str):
+        os.makedirs(data_dir, exist_ok=True)
+        self.db = sqlite3.connect(os.path.join(data_dir, "coach.db"), check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(SCHEMA)
+        self.db.commit()
+
+    # --- key/value -------------------------------------------------------
+    def get(self, key: str, default: Any = None) -> Any:
+        row = self.db.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
+        return json.loads(row["value"]) if row else default
+
+    def set(self, key: str, value: Any) -> None:
+        self.db.execute(
+            "INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, json.dumps(value)),
+        )
+        self.db.commit()
+
+    def delete(self, key: str) -> None:
+        self.db.execute("DELETE FROM kv WHERE key=?", (key,))
+        self.db.commit()
+
+    # --- activities / check-ins -----------------------------------------
+    def has_activity(self, act_id: str) -> bool:
+        return self.db.execute("SELECT 1 FROM activities WHERE id=?", (act_id,)).fetchone() is not None
+
+    def add_activity(self, a: dict, state: str) -> None:
+        self.db.execute(
+            "INSERT OR IGNORE INTO activities(id, start_local, type, name, moving_time, state) VALUES(?,?,?,?,?,?)",
+            (str(a["id"]), a.get("start_date_local"), a.get("type"), a.get("name"), a.get("moving_time") or 0, state),
+        )
+        self.db.commit()
+
+    def activity(self, act_id: str) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM activities WHERE id=?", (act_id,)).fetchone()
+
+    def set_activity_state(self, act_id: str, state: str, **fields: Any) -> None:
+        sets = ["state=?"] + [f"{k}=?" for k in fields]
+        self.db.execute(f"UPDATE activities SET {', '.join(sets)} WHERE id=?", (state, *fields.values(), act_id))
+        self.db.commit()
+
+    def pending_checkin(self) -> sqlite3.Row | None:
+        return self.db.execute(
+            "SELECT * FROM activities WHERE state IN ('asked','followup') ORDER BY start_local LIMIT 1"
+        ).fetchone()
+
+    def next_queued(self) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM activities WHERE state='queued' ORDER BY start_local LIMIT 1").fetchone()
+
+    def checkins_since(self, start_local: str) -> dict[str, dict]:
+        rows = self.db.execute(
+            "SELECT id, checkin_json FROM activities WHERE checkin_json IS NOT NULL AND start_local >= ?",
+            (start_local,),
+        ).fetchall()
+        return {r["id"]: json.loads(r["checkin_json"]) for r in rows}
+
+    def latest_activity(self) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM activities ORDER BY start_local DESC LIMIT 1").fetchone()
+
+    # --- chat history ----------------------------------------------------
+    def add_chat(self, role: str, content: str) -> None:
+        self.db.execute("INSERT INTO chat(role, content, ts) VALUES(?,?,?)", (role, content, time.time()))
+        self.db.execute("DELETE FROM chat WHERE id NOT IN (SELECT id FROM chat ORDER BY id DESC LIMIT 200)")
+        self.db.commit()
+
+    def recent_chat(self, n: int = 16) -> list[dict]:
+        rows = self.db.execute("SELECT role, content FROM chat ORDER BY id DESC LIMIT ?", (n,)).fetchall()
+        return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
+
+    # --- plans -----------------------------------------------------------
+    def create_plan(self, start: str, end: str, report: str, focus: str, pack: str, minutes: dict, workouts: list[dict]) -> int:
+        # Only one draft at a time: a newer plan replaces any unapproved one.
+        self.db.execute("UPDATE plans SET status='superseded' WHERE status='draft'")
+        cur = self.db.execute(
+            "INSERT INTO plans(created_at, start_date, end_date, report, week_focus, pack_json, minutes_json, status) "
+            "VALUES(?,?,?,?,?,?,?, 'draft')",
+            (time.time(), start, end, report, focus, pack, json.dumps(minutes)),
+        )
+        plan_id = cur.lastrowid
+        for w in workouts:
+            self.db.execute(
+                "INSERT INTO workouts(plan_id, date, sport, name, duration_min, description, purpose) VALUES(?,?,?,?,?,?,?)",
+                (plan_id, w["date"], w["sport"], w["name"], w["duration_minutes"], w["description"], w["purpose"]),
+            )
+        self.db.commit()
+        return plan_id
+
+    def plan(self, plan_id: int) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM plans WHERE id=?", (plan_id,)).fetchone()
+
+    def latest_plan(self, statuses: tuple[str, ...] = ("draft", "written")) -> sqlite3.Row | None:
+        q = f"SELECT * FROM plans WHERE status IN ({','.join('?' * len(statuses))}) ORDER BY id DESC LIMIT 1"
+        return self.db.execute(q, statuses).fetchone()
+
+    def set_plan_status(self, plan_id: int, status: str) -> None:
+        self.db.execute("UPDATE plans SET status=? WHERE id=?", (status, plan_id))
+        self.db.commit()
+
+    def workouts(self, plan_id: int) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM workouts WHERE plan_id=? ORDER BY date, id", (plan_id,)).fetchall()
+
+    def toggle_workout(self, workout_id: int) -> None:
+        self.db.execute("UPDATE workouts SET approved = 1 - approved WHERE id=? AND event_id IS NULL", (workout_id,))
+        self.db.commit()
+
+    def set_event_id(self, workout_id: int, event_id: str) -> None:
+        self.db.execute("UPDATE workouts SET event_id=? WHERE id=?", (event_id, workout_id))
+        self.db.commit()
+
+    # --- meetings --------------------------------------------------------
+    def meeting_held(self, week_key: str) -> bool:
+        return self.db.execute("SELECT 1 FROM meetings WHERE week_key=?", (week_key,)).fetchone() is not None
+
+    def record_meeting(self, week_key: str, plan_id: int) -> None:
+        self.db.execute(
+            "INSERT OR REPLACE INTO meetings(week_key, held_at, plan_id) VALUES(?,?,?)", (week_key, time.time(), plan_id)
+        )
+        self.db.commit()
