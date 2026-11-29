@@ -10,5 +10,5 @@ An AI triathlon coaching staff on Telegram (head coach, data analyst, recovery, 
 ## Install
 
 1. In Home Assistant, go to **Settings → Add-ons → Add-on Store → ⋮ → Repositories**.
-2. Add `https://github.com/OWNER/ha-endurance-coach`.
+2. Add `https://github.com/jobvdnoort/ha-coach`.
 3. Install **Endurance Coach** and follow the Documentation tab (also in [endurance_coach/DOCS.md](endurance_coach/DOCS.md)).

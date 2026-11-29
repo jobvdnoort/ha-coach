@@ -24,7 +24,7 @@ Your AI coaching staff (head coach, data analyst, recovery, nutrition, swim, bik
 2. Expected cost: roughly €5–10 a month (about €0.50–1 per weekend meeting, a few cents per check-in or chat message).
 
 ### 4. Install the add-on
-1. **Settings → Add-ons → Add-on Store** → ⋮ (top right) → **Repositories**, and add `https://github.com/OWNER/ha-endurance-coach`.
+1. **Settings → Add-ons → Add-on Store** → ⋮ (top right) → **Repositories**, and add `https://github.com/jobvdnoort/ha-coach`.
 2. Open **Endurance Coach** in the store and click **Install**. Home Assistant builds it on your machine, which takes a few minutes.
 3. On the **Configuration** tab, fill in the bot token, intervals.icu API key and athlete id, and the Claude API key. Leave `telegram_chat_id` at `0` for now.
 4. **Start** the add-on and send any message to your bot. It replies with your **chat id**.
