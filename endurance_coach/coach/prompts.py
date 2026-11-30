@@ -49,10 +49,11 @@ WORKOUT_SYNTAX = """Write each workout description in intervals.icu workout text
 - Optional section headers on their own line: "Warmup", "Main Set", "Cooldown". Put a repeat count in the header line: "Main Set 4x".
 - Every step is a line starting with "- " followed by a duration or distance, then a target.
 - Durations: 10m (minutes), 30s, 1h20m. Distances: 2km, or 400mtr for meters (use mtr, because "m" means minutes).
-- Targets: power as % of FTP ("75%", "88-94%"), heart rate zone ("Z2 HR"), pace zone ("Z2 Pace"), or "Z1-Z2 HR".
+- Targets: power as % of FTP ("75%", "88-94%"), heart rate zone ("Z2 HR"), pace range ("4:45-5:00/km Pace"),
+  or pace zone ("Z1 Pace").
 - Leave an empty line after a repeated block.
 - Swims: use distances with mtr and pace zones, and put drills as a short text after the target.
-Example:
+- Bike example:
 Warmup
 - 15m 55-65%
 
@@ -62,7 +63,29 @@ Main Set 4x
 
 Cooldown
 - 10m 50%
+
+RUN TARGETS (the athlete's explicit preference, always follow it):
+{run_rule}
 """
+
+RUN_RULES = {
+    "pace": """Every run step gets an absolute pace range in min/km, never heart rate or % LTHR. Prefer distances for the
+work steps. Recoveries between reps may use time with "Z1 Pace". Heart-rate limits (e.g. "slow down above 145 bpm") go
+in the purpose text only, never as a step target. Base the paces on the threshold pace in athlete_thresholds and on recent
+runs. Exactly this style:
+Warmup
+- 5km 6:00-6:30/km Pace
+
+Main Set 3x
+- 2km 4:45-5:00/km Pace
+- 2m Z1 Pace
+
+Cooldown
+- 2km 6:30-7:00/km Pace
+
+An easy run is a single line: "- 6km 6:00-6:30/km Pace".""",
+    "heart_rate": """Every run step gets a heart-rate target ("Z2 HR" or "70-80% LTHR"). Mention the expected pace in the purpose.""",
+}
 
 SLOT_RULES = """Weekly structure (busy lives):
 - Build the week around the athlete's weekly template from the profile. A session can be
@@ -207,13 +230,33 @@ CHECKIN_SCHEMA = {
 CHAT_TASK = """You are the head coach, chatting with the athlete on Telegram. You can speak for the whole staff
 (say e.g. "our recovery coach would say..." when useful). Answer questions about training, recovery, nutrition and the
 plan, using the data below. Keep replies short (max ~150 words), plain text, no markdown tables.
-If the athlete wants to change the plan, explain they can tap "Request changes" under the plan or use /plan.
+
+Changing the plan: you cannot edit the calendar yourself, but the system can. When the athlete asks (or clearly
+agrees) to change the current plan, e.g. other targets, other days, fewer or other sessions, put a complete,
+precise instruction for the head coach in change_request (in English, include all numbers the athlete gave or you
+agreed on). The system then makes a new version and sends it with approve buttons; on approval it replaces the
+workouts in the calendar. In that case keep the reply to one or two sentences saying the new version is coming.
+Never tell the athlete to edit workouts by hand. Leave change_request empty for questions and normal chat.
+
+profile_note: a lasting preference or fact the athlete states (e.g. "always give run targets in pace", a new
+injury, a new race), as one sentence in English; otherwise empty. It is saved to their profile.
 
 Current data:
 {pack}
 
 Current plan:
 {plan}"""
+
+CHAT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "reply": {"type": "string"},
+        "change_request": {"type": "string"},
+        "profile_note": {"type": "string"},
+    },
+    "required": ["reply", "change_request", "profile_note"],
+    "additionalProperties": False,
+}
 
 INTAKE_TASK = """You are the head coach, holding the intake conversation with a new athlete on Telegram, like a good
 human coach in a first meeting. You have already looked at their training history (below), so refer to it and

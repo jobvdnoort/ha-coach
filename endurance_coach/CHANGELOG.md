@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+- Run workouts use absolute pace ranges (e.g. `- 2km 4:45-5:00/km Pace`); new option run_target (pace | heart_rate)
+- Threshold pace from intervals.icu is converted from m/s to min/km for the coaches
+- Plans can be changed after they are written: the new version replaces the old workouts in the calendar on approval
+- Asking for a change in normal chat now actually creates a new version of the plan
+- /change command, and a hint for unknown commands
+- Lasting preferences from chat are saved to the profile
+
 ## 0.4.0
 - Fixed sessions (/fixed): set once, added to every plan exactly as set (e.g. Friday 35 min social run at 6:15/km)
 - The intake picks up fixed sessions

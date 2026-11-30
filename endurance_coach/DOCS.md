@@ -52,6 +52,13 @@ Weekend: easy run, only if the load allows it (optional)
 - **Flexible** sessions appear in the plan as e.g. *Mon 30 Nov – Tue 01 Dec 🔀*. They go on the calendar on the first day. If you didn't do it, the coach moves it to the next day of its window at `morning_time` (default 06:30) and tells you. Hard sessions are planned so they stay apart whichever day you pick.
 - **Optional** sessions are marked *❔ optional* with their condition. That morning the recovery coach looks at your form, HRV, sleep and recent sessions and sends ✅ go or ⏸️ skip.
 
+### Changing a plan
+You can change a plan before **and after** it is written to your calendar:
+- Just tell the coach in a normal message, e.g. "put all runs in pace" or "I can't train on Wednesday".
+- Or use `/change <what you want>`, or tap **✏️ Change this plan** under the plan (`/plan` shows it).
+
+The head coach makes a new version and sends it for approval. When you tap **Write**, the workouts of the old version from today onwards are removed from your intervals.icu calendar and replaced. Days that are already past, and a session you already did today, are left alone.
+
 ### Updates
 When a new version is pushed to the repository, Home Assistant shows an update for the add-on. Your data and settings are kept.
 
@@ -66,6 +73,7 @@ When a new version is pushed to the repository, Home Assistant shows an update f
 | `meeting_days` | Days on which a long session triggers the staff meeting. |
 | `long_session_minutes` | Minimum duration that counts as the long session. |
 | `fallback_meeting_time` | If no meeting was held yet, it happens at this time on the last meeting day. |
+| `run_target` | `pace` (default): every run step gets a pace range like `- 2km 4:45-5:00/km Pace`. `heart_rate`: HR zones instead. |
 | `morning_time` | When flexible sessions are moved forward and optional sessions get their go/skip advice. |
 | `write_notes_to_intervals` | Save your check-in answers in the activity description in intervals.icu. |
 | `ignore_types` | Activity types that don't get a check-in (e.g. `Walk`). |

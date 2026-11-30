@@ -136,9 +136,15 @@ def summarize_thresholds(profile: dict) -> list[dict]:
     out = []
     for s in profile.get("sportSettings") or []:
         item = {"types": s.get("types")}
-        for k in ("ftp", "indoor_ftp", "lthr", "max_hr", "threshold_pace", "pace_units"):
+        for k in ("ftp", "indoor_ftp", "lthr", "max_hr"):
             if s.get(k):
                 item[k] = s[k]
+        v = s.get("threshold_pace")  # intervals.icu stores this in metres per second
+        if v:
+            types = " ".join(s.get("types") or [])
+            per = 100 if "Swim" in types else 1000
+            sec = per / v
+            item["threshold_pace"] = f"{int(sec // 60)}:{int(round(sec % 60)):02d}/{'100m' if per == 100 else 'km'}"
         out.append(item)
     return out
 
@@ -146,6 +152,7 @@ def summarize_thresholds(profile: dict) -> list[dict]:
 def summarize_events(events: list[dict]) -> list[dict]:
     return [
         {
+            "id": e.get("id"),
             "date": (e.get("start_date_local") or "")[:10],
             "category": e.get("category"),
             "type": e.get("type"),

@@ -32,9 +32,11 @@ def week_key(d: date) -> str:
 
 
 class Staff:
-    def __init__(self, llm: LLM, iv: Intervals, store: Store, language: str, write_notes: bool = True):
+    def __init__(self, llm: LLM, iv: Intervals, store: Store, language: str, write_notes: bool = True,
+                 run_target: str = "pace"):
         self.llm, self.iv, self.store, self.language = llm, iv, store, language
         self.write_notes = write_notes
+        self.run_target = run_target
 
     # --- shared context ------------------------------------------------------
     def system(self) -> str:
@@ -144,7 +146,7 @@ class Staff:
         staff_txt = "\n\n".join(f"### {prompts.ROLES[r][0]}\n{t}" for r, t in minutes.items())
         task = prompts.HEAD_COACH_TASK.format(
             start=start.isoformat(), start_day=start.strftime("%A"), end=end.isoformat(), end_day=end.strftime("%A"),
-            syntax=prompts.WORKOUT_SYNTAX, slots=self.slots(),
+            syntax=self.syntax(), slots=self.slots(),
         )
         if initial:
             task = f"{prompts.FIRST_MEETING_NOTE}\n\n{task}\n\n{prompts.FIRST_REPORT_RULES}"
@@ -191,34 +193,72 @@ class Staff:
         until = w["flex_until"] if "flex_until" in w.keys() else w.get("flexible_until")
         return f"{first} – {date.fromisoformat(until).strftime('%a %d %b')}" if until else first
 
+    def syntax(self) -> str:
+        return prompts.WORKOUT_SYNTAX.format(run_rule=prompts.RUN_RULES.get(self.run_target, prompts.RUN_RULES["pace"]))
+
     async def revise_plan(self, plan_id: int, feedback: str, today: date) -> int:
+        """Makes a new version of a plan (draft or already written). Days before today are left alone."""
         old = self.store.plan(plan_id)
+        start = max(date.fromisoformat(old["start_date"]), today)
+        end = date.fromisoformat(old["end_date"])
+        old_ws = [w for w in self.store.workouts(plan_id) if w["date"] >= start.isoformat()]
         previous = [
             {k: w[k] for k in ("date", "sport", "name", "duration_min", "purpose", "description")}
             | {"flexible_until": w["flex_until"] or "", "optional": bool(w["optional"]),
                "optional_condition": w["condition"] or "", "approved_by_athlete": bool(w["approved"])}
-            for w in self.store.workouts(plan_id)
+            for w in old_ws
         ]
-        pack_block = {"type": "text", "text": f"Data pack (JSON):\n{old['pack_json']}"}
+        # Fresh data (thresholds may have changed). The old version's own calendar events will be replaced,
+        # so they don't count as "already on the calendar".
+        pack = await build_pack(self.iv, self.store, today, start, end)
+        replaced = {w["event_id"] for w in old_ws if w["event_id"]}
+        pack["already_on_calendar_in_plan_window"] = [
+            e for e in pack["already_on_calendar_in_plan_window"] if str(e.get("id")) not in replaced]
+        pj = pack_json(pack)
         task = prompts.REVISE_TASK.format(
-            start=old["start_date"], end=old["end_date"], syntax=prompts.WORKOUT_SYNTAX, slots=self.slots(),
+            start=start.isoformat(), end=end.isoformat(), syntax=self.syntax(), slots=self.slots(),
             previous=json.dumps({"report": old["report"], "workouts": previous}, ensure_ascii=False),
             feedback=feedback,
         )
-        result = await self.llm.json(self.system(), [{"role": "user", "content": [pack_block, {"type": "text", "text": task}]}],
-                                     prompts.PLAN_SCHEMA, effort="high")
-        start, end = date.fromisoformat(old["start_date"]), date.fromisoformat(old["end_date"])
+        content = [{"type": "text", "text": f"Data pack (JSON):\n{pj}"}, {"type": "text", "text": task}]
+        result = await self.llm.json(self.system(), [{"role": "user", "content": content}], prompts.PLAN_SCHEMA, effort="high")
         workouts = self._clean_workouts(result["workouts"], start, end)
-        workouts = self._with_fixed(workouts, start, end,
-                                    json.loads(old["pack_json"]).get("already_on_calendar_in_plan_window", []))
-        new_id = self.store.create_plan(old["start_date"], old["end_date"], result["report"], result["week_focus"],
-                                        old["pack_json"], json.loads(old["minutes_json"] or "{}"), workouts)
-        self.store.set_plan_status(plan_id, "superseded")
+        workouts = self._with_fixed(workouts, start, end, pack["already_on_calendar_in_plan_window"])
+        new_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
+                                        pj, json.loads(old["minutes_json"] or "{}"), workouts)
         self._remember(result["memory_notes"], today)
         return new_id
 
-    async def write_plan(self, plan_id: int) -> tuple[int, list[str]]:
+    def replaces_calendar(self, plan_id: int, today: date) -> bool:
+        plan = self.store.plan(plan_id)
+        return self.store.db.execute(
+            "SELECT 1 FROM workouts WHERE event_id IS NOT NULL AND plan_id<>? AND date>=? AND date<=? LIMIT 1",
+            (plan_id, max(plan["start_date"], today.isoformat()), plan["end_date"])).fetchone() is not None
+
+    async def write_plan(self, plan_id: int, today: date) -> tuple[int, list[str]]:
+        """Writes the approved workouts. Workouts from earlier versions in the same days are removed first."""
         written, errors = 0, []
+        plan = self.store.plan(plan_id)
+        from_day = max(plan["start_date"], today.isoformat())
+        old = self.store.db.execute(
+            "SELECT * FROM workouts WHERE event_id IS NOT NULL AND plan_id<>? AND date>=? AND date<=?",
+            (plan_id, from_day, plan["end_date"])).fetchall()
+        if old:
+            done_today = {SPORT_GROUP.get(a.get("type", ""), a.get("type"))
+                          for a in await self.iv.activities(today.isoformat(), today.isoformat())}
+            for w in old:
+                if w["date"] == today.isoformat() and SPORT_GROUP.get(w["sport"], w["sport"]) in done_today:
+                    continue  # already trained today: keep it as the record
+                try:
+                    await self.iv.delete_event(w["event_id"])
+                except Exception as e:
+                    if "404" not in str(e):  # already deleted by hand is fine
+                        log.exception("Deleting old workout %s failed", w["id"])
+                        errors.append(f"remove old {w['date']} {w['name']}: {e}")
+                        continue
+                self.store.set_event_id(w["id"], None)
+            for pid in {w["plan_id"] for w in old}:
+                self.store.set_plan_status(pid, "superseded")
         for w in self.store.workouts(plan_id):
             if not w["approved"] or w["event_id"]:
                 continue
@@ -382,12 +422,14 @@ class Staff:
         return result["reply"]
 
     # --- chat & profile ----------------------------------------------------------
-    async def chat(self, message: str, today: date) -> str:
+    async def chat(self, message: str, today: date) -> dict:
+        """Returns {reply, change_request, profile_note}."""
         pack = await build_pack(self.iv, self.store, today, detail_days=7, trend_days=28)
         plan = self.store.latest_plan()
         plan_txt = "(no plan yet)"
         if plan:
-            ws = [f"{w['date']} {w['sport']} {w['name']} {w['duration_min']}min" for w in self.store.workouts(plan["id"])]
+            ws = [f"{w['date']} {w['sport']} {w['name']} {w['duration_min']}min: {' | '.join(w['description'].split(chr(10)))}"
+                  for w in self.store.workouts(plan["id"])]
             plan_txt = f"{plan['start_date']}..{plan['end_date']} ({plan['status']}), focus: {plan['week_focus']}\n" + "\n".join(ws)
         system = self.system() + "\n\n" + prompts.CHAT_TASK.format(pack=pack_json(pack), plan=plan_txt)
         history = self.store.recent_chat(16)
@@ -395,10 +437,13 @@ class Staff:
         # The API requires the first message to be from the user.
         while messages and messages[0]["role"] != "user":
             messages.pop(0)
-        reply = await self.llm.text(system, messages, effort="medium", max_tokens=4000)
+        result = await self.llm.json(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=4000)
         self.store.add_chat("user", message)
-        self.store.add_chat("assistant", reply)
-        return reply
+        self.store.add_chat("assistant", result["reply"])
+        if result["profile_note"].strip():
+            profile = self.store.get("profile") or ""
+            self.store.set("profile", f"{profile}\n- {result['profile_note'].strip()} (noted {today.isoformat()})".strip())
+        return result
 
     async def update_profile(self, update: str) -> str:
         current = self.store.get("profile") or "(empty)"

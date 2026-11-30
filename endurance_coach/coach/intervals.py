@@ -60,5 +60,9 @@ class Intervals:
         r.raise_for_status()
         return r.json()
 
+    async def delete_event(self, event_id: str) -> None:
+        r = await self.http.delete(f"/athlete/{self.athlete}/events/{event_id}")
+        r.raise_for_status()
+
     async def close(self) -> None:
         await self.http.aclose()

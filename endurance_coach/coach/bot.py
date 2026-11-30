@@ -41,6 +41,7 @@ Commands
 /profile – show your profile, or "/profile <text>" to add goals, races, availability, injuries…
 /meeting – hold the staff meeting now
 /plan – show the current plan
+/change – change the current plan, e.g. "/change all runs with pace targets" (or just ask in a normal message)
 /status – fitness, fatigue, form and this week's volume
 /checkin – check in on your latest activity again
 /skip – skip the current check-in
@@ -71,7 +72,8 @@ class CoachBot:
         self.store = store
         self.tz = ZoneInfo(cfg.timezone)
         self.iv = Intervals(cfg.intervals_api_key, cfg.intervals_athlete_id)
-        self.staff = Staff(LLM(cfg.anthropic_api_key, cfg.model), self.iv, store, cfg.language, cfg.write_notes_to_intervals)
+        self.staff = Staff(LLM(cfg.anthropic_api_key, cfg.model), self.iv, store, cfg.language,
+                           cfg.write_notes_to_intervals, cfg.run_target)
         self.meeting_lock = asyncio.Lock()
         self.chat_id = cfg.telegram_chat_id
 
@@ -94,10 +96,11 @@ class CoachBot:
         for name, fn in [("start", self.cmd_help), ("help", self.cmd_help), ("meeting", self.cmd_meeting),
                          ("plan", self.cmd_plan), ("status", self.cmd_status), ("profile", self.cmd_profile),
                          ("skip", self.cmd_skip), ("checkin", self.cmd_checkin), ("intake", self.cmd_intake),
-                         ("fixed", self.cmd_fixed)]:
+                         ("fixed", self.cmd_fixed), ("change", self.cmd_change)]:
             app.add_handler(CommandHandler(name, fn, filters=me))
         app.add_handler(CallbackQueryHandler(self.on_button))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & me, self.on_text))
+        app.add_handler(MessageHandler(filters.COMMAND & me, self.unknown_command))
         app.add_error_handler(self.on_error)
 
         jq = app.job_queue
@@ -247,6 +250,8 @@ class CoachBot:
 
     def plan_markup(self, plan_id: int) -> InlineKeyboardMarkup | None:
         plan = self.store.plan(plan_id)
+        if plan and plan["status"] == "written" and plan["end_date"] >= self.today().isoformat():
+            return InlineKeyboardMarkup([[InlineKeyboardButton("✏️ Change this plan", callback_data=f"c:{plan_id}")]])
         if not plan or plan["status"] != "draft":
             return None
         ws = self.store.workouts(plan_id)
@@ -263,7 +268,8 @@ class CoachBot:
         if with_report:
             await self.send(bot, plan["report"], InlineKeyboardMarkup(
                 [[InlineKeyboardButton("🗒️ Staff notes", callback_data=f"n:{plan_id}")]]))
-        lines = [f"📅 Proposed plan {fmt_day(plan['start_date'])} – {fmt_day(plan['end_date'])}",
+        title = "Your plan (in your calendar)" if plan["status"] == "written" else "Proposed plan"
+        lines = [f"📅 {title} {fmt_day(plan['start_date'])} – {fmt_day(plan['end_date'])}",
                  f"Focus: {plan['week_focus']}", ""]
         for i, w in enumerate(self.store.workouts(plan_id), 1):
             tags = ((" · 📌 fixed" if w["fixed"] else "") + (" · 🔀 flexible" if w["flex_until"] else "")
@@ -276,8 +282,12 @@ class CoachBot:
             lines.append("   " + w["description"].strip().replace("\n", "\n   "))
             lines.append("")
         markup = self.plan_markup(plan_id)
-        if markup:
+        if plan["status"] == "draft":
             lines.append("Tap a number to include/exclude it, then write the ✅ workouts to your calendar.")
+            if self.staff.replaces_calendar(plan_id, self.today()):
+                lines.append("Writing replaces the workouts of the previous version in these days.")
+        elif plan["status"] == "written" and markup:
+            lines.append("Want something different? Tap \"Change this plan\", use /change <what>, or just tell me.")
         else:
             lines.append(f"Status: {plan['status']}")
         await self.send(bot, "\n".join(lines), markup)
@@ -307,18 +317,18 @@ class CoachBot:
                 await q.answer("This plan is not open anymore.")
                 return
             await q.answer("Writing to intervals.icu…")
-            written, errors = await self.staff.write_plan(plan_id)
+            written, errors = await self.staff.write_plan(plan_id, self.today())
             msg = f"📅 Added {written} workout(s) to your intervals.icu calendar."
             if errors:
                 msg += "\n\n⚠️ Some failed (tap the button again to retry):\n" + "\n".join(errors)
             else:
-                await q.edit_message_reply_markup(None)
+                await q.edit_message_reply_markup(self.plan_markup(plan_id))
             await self.send(bot, msg)
 
         elif kind == "c":
             plan = self.store.plan(int(arg))
-            if not plan or plan["status"] != "draft":
-                await q.answer("This plan is not open anymore. Ask the head coach in chat instead.")
+            if not plan or plan["status"] not in ("draft", "written") or plan["end_date"] < self.today().isoformat():
+                await q.answer("This plan is not open anymore.")
                 return
             self.store.set("awaiting_feedback", int(arg))
             await q.answer()
@@ -364,9 +374,7 @@ class CoachBot:
             plan_id = self.store.get("awaiting_feedback")
             if plan_id:
                 self.store.delete("awaiting_feedback")
-                await self.send(bot, "🧠 The head coach is adjusting the plan…")
-                new_id = await self.staff.revise_plan(plan_id, text, self.today())
-                await self.send_plan(bot, new_id, with_report=True)
+                await self.revise_and_send(bot, plan_id, text)
                 return
 
             pending = self.store.pending_checkin()
@@ -377,12 +385,44 @@ class CoachBot:
                     await self.after_checkin(bot, pending)
                 return
 
-            await self.send(bot, await self.staff.chat(text, self.today()))
+            result = await self.staff.chat(text, self.today())
+            await self.send(bot, result["reply"])
+            change = result["change_request"].strip()
+            if change:
+                plan = self.store.latest_plan()
+                if plan and plan["end_date"] >= self.today().isoformat():
+                    await self.revise_and_send(bot, plan["id"], change)
+                else:
+                    await self.send(bot, "There's no current plan to change. Use /meeting to make one.")
         except LLMError as e:
             await self.send(bot, f"⚠️ {e}")
         except Exception as e:
             log.exception("Handling message failed")
             await self.send(bot, f"⚠️ Something went wrong: {e}")
+
+    async def revise_and_send(self, bot, plan_id: int, feedback: str) -> None:
+        await self.send(bot, "🧠 The head coach is making a new version of the plan…")
+        new_id = await self.staff.revise_plan(plan_id, feedback, self.today())
+        await self.send_plan(bot, new_id, with_report=True)
+
+    async def cmd_change(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        text = update.message.text.partition(" ")[2].strip()
+        plan = self.store.latest_plan()
+        if not plan or plan["end_date"] < self.today().isoformat():
+            await self.send(ctx.bot, "There's no current plan to change. Use /meeting to make one.")
+            return
+        if not text:
+            self.store.set("awaiting_feedback", plan["id"])
+            await self.send(ctx.bot, "✏️ What should change?")
+            return
+        try:
+            await self.revise_and_send(ctx.bot, plan["id"], text)
+        except LLMError as e:
+            await self.send(ctx.bot, f"⚠️ {e}")
+
+    async def unknown_command(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        await self.send(ctx.bot, "I don't know that command. To change the plan: /change <what you want>, "
+                                 "or just tell me in a normal message. /help shows all commands.")
 
     async def cmd_fixed(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         arg = update.message.text.partition(" ")[2].strip()
