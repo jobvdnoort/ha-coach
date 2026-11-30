@@ -160,6 +160,12 @@ NL = {
     "✅ The rest is fine too": "✅ De rest ook akkoord",
     "✅ Done: {n} sessions are in your calendar. Have a good training week!":
         "✅ Klaar: {n} trainingen staan in je kalender. Fijne trainingsweek!",
+    "Just checking in about your {name} 🙂 How did it go?": "Nog even over je {name} 🙂 Hoe ging het?",
+    "Still curious about the missed session. All good with you?": "Nog even over de gemiste training: alles goed met je?",
+    "Curious how you're doing 🙂 Got a moment to let me know?": "Ben benieuwd hoe het met je gaat 🙂 Laat je even iets weten?",
+    "I see {names} from today isn't done (or hasn't come in yet). Everything OK?":
+        "Ik zie dat je {names} van vandaag nog niet gedaan hebt (of hij is nog niet binnengekomen). Alles oké?",
+    " and ": " en ",
     "Fitness": "Fitheid", "Fatigue": "Vermoeidheid", "Form": "Vorm", "sleep": "slaap",
 }
 

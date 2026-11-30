@@ -54,6 +54,11 @@ class Store:
                          ("review_state", "TEXT")]:
             if col not in cols:
                 self.db.execute(f"ALTER TABLE workouts ADD COLUMN {col} {ddl}")
+        if "missed_asked" not in cols:
+            self.db.execute("ALTER TABLE workouts ADD COLUMN missed_asked INTEGER DEFAULT 0")
+        # v0.9: one reminder for an unanswered training check-in
+        if "reminded_at" not in {r["name"] for r in self.db.execute("PRAGMA table_info(activities)")}:
+            self.db.execute("ALTER TABLE activities ADD COLUMN reminded_at REAL")
         self.db.commit()
 
     # --- key/value -------------------------------------------------------

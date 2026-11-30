@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+- One reminder for unanswered check-ins (training, morning, missed session) after reminder_hours, never at night
+- Evening missed-session check (missed_check_time): "I see your session from today isn't done. Everything OK?"
+
 ## 0.8.0
 - Choose your team (option team), incl. new strength & mobility coach and mental coach; the data analyst is now the sports scientist
 - Morning wellbeing check-ins (wellbeing_days, wellbeing_time); what you share becomes a team note all coaches see

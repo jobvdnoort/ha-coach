@@ -64,6 +64,10 @@ The head coach makes a new version and sends it for approval. When you tap **Wri
 - **Morning check-ins**: on `wellbeing_days` the head coach starts a short conversation ("how do the legs feel after Sunday?"). Just answer like you would to a person. Anything relevant (bad sleep, stress at work, a niggle, a cold) is passed on to the whole team and taken into account in the next plan and the go/skip advice.
 - **Going through the plan**: after the review the coach shows session 1. Say "ok" (or tap ✅ Akkoord) and it's in your calendar; ask a question or say what you want different ("10 minutes shorter", "can this be on Thursday?") and you get an adjusted version to agree on. Then session 2, and so on. "De rest ook akkoord" puts the remaining sessions in at once. Fixed sessions go in automatically.
 
+### Missed sessions and reminders
+- In the evening the coach looks at today's calendar. Was a planned session not done (or hasn't it come in yet)? Then you get "I see your tempo run from today isn't done. Everything OK?". Your answer goes into the normal conversation: the team hears about it, and if you say e.g. "move it to tomorrow" the coach makes an adjusted plan for you to approve. Flexible sessions whose window continues just move to the next day, and skipping an optional session is fine, so neither triggers the question.
+- Didn't answer a check-in? A few hours later you get one short reminder. Never at night, never more than once.
+
 ### Races
 Your races go into the intervals.icu calendar as real race events (A = main goal, B = important, C = training race), after you approve them:
 - The intake saves every race with its date, distance, priority and goal, and offers a button to add them.
@@ -96,6 +100,8 @@ When a new version is pushed to the repository, Home Assistant shows an update f
 | `run_target` | `pace` (default): every run step gets a pace range like `- 2km 4:45-5:00/km Pace`. `heart_rate`: HR zones instead. |
 | `team` | Which coaches are on your team: `analyst` (sports scientist), `recovery`, `nutrition`, `swim`, `bike`, `run`, `triathlon`, `strength` (strength & mobility), `mental` (mental coach). The head coach is always there. Fewer coaches = cheaper meetings. |
 | `wellbeing_days` / `wellbeing_time` | Mornings on which the head coach asks how you're doing (default Monday and Thursday at 07:30). Leave the list empty to turn it off. |
+| `reminder_hours` | If you don't answer a check-in, the coach asks once more after this many hours (default 3, never between 22:00 and 08:00). `0` turns reminders off. |
+| `missed_check_time` | At this time (default 21:30) the coach checks whether today's planned sessions were done. If not, it asks if everything is OK. Empty = off. |
 | `plan_review` | `one_by_one` (default): after the meeting the coach goes through the sessions with you one at a time; each one you approve goes into your calendar right away. `all_at_once`: the whole plan with tick boxes. |
 | `heart_rate_guidance` | `true`: the coaches may give heart-rate caps (e.g. on easy runs). `false`: no heart-rate targets, caps or advice in plans and messages; they still use HR/HRV silently as a fatigue or illness signal. |
 | `morning_time` | When flexible sessions are moved forward and optional sessions get their go/skip advice. |

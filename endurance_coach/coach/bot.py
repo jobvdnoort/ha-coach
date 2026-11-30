@@ -13,7 +13,7 @@ from telegram.ext import Application, CallbackQueryHandler, CommandHandler, Cont
 
 from . import prompts
 from .config import DAY_NAMES, Config
-from .datapack import FEEL_LABELS, pace_str, summarize_wellness, weekly_totals
+from .datapack import FEEL_LABELS, SPORT_GROUP, pace_str, summarize_wellness, weekly_totals
 from .intervals import Intervals
 from .llm import LLM, LLMError
 from .staff import Staff, week_key
@@ -24,7 +24,8 @@ log = logging.getLogger(__name__)
 
 SPORT_EMOJI = {"Swim": "🏊", "OpenWaterSwim": "🏊", "Ride": "🚴", "VirtualRide": "🚴", "GravelRide": "🚴",
                "Run": "🏃", "VirtualRun": "🏃", "TrailRun": "🏃", "WeightTraining": "🏋️", "Workout": "🤸"}
-CHECKIN_TIMEOUT_H = 20
+CHECKIN_TIMEOUT_H = 24
+QUIET_HOURS = (22, 8)  # no reminders between 22:00 and 08:00
 
 
 
@@ -92,6 +93,9 @@ class CoachBot:
             jq.run_daily(self.fallback_meeting_job, time=dtime(hh, mm, tzinfo=self.tz), days=((last_day + 1) % 7,))
         mh, mm2 = (int(x) for x in self.cfg.morning_time.split(":"))
         jq.run_daily(self.morning_job, time=dtime(mh, mm2, tzinfo=self.tz))
+        if self.cfg.missed_check_time:
+            xh, xm = (int(x) for x in self.cfg.missed_check_time.split(":"))
+            jq.run_daily(self.missed_job, time=dtime(xh, xm, tzinfo=self.tz))
         days = tuple((DAY_NAMES.index(d) + 1) % 7 for d in self.cfg.wellbeing_days if d in DAY_NAMES)
         if days:
             wh, wm = (int(x) for x in self.cfg.wellbeing_time.split(":"))
@@ -104,6 +108,7 @@ class CoachBot:
             return
         try:
             await self.send(ctx.bot, await self.staff.wellbeing_opener(self.today()))
+            self.open_question("wellbeing")
         except Exception:
             log.exception("Wellbeing check-in failed")
 
@@ -167,7 +172,84 @@ class CoachBot:
         pending = self.store.pending_checkin()
         if pending and pending["asked_at"] and time.time() - pending["asked_at"] > CHECKIN_TIMEOUT_H * 3600:
             self.store.set_activity_state(pending["id"], "skipped")
+        await self.remind(ctx.bot)
         await self.ask_next(ctx.bot)
+
+    # ---------------------------------------------------------------- reminders & open questions
+    def quiet_now(self) -> bool:
+        h = datetime.now(self.tz).hour
+        return h >= QUIET_HOURS[0] or h < QUIET_HOURS[1]
+
+    def open_question(self, kind: str, **extra) -> None:
+        """Remember that the coach asked something, so we can nudge once if there's no answer."""
+        self.store.set("open_question", {"kind": kind, "ts": time.time(), "reminded": False, **extra})
+
+    async def remind(self, bot) -> None:
+        """One friendly nudge, a few hours after an unanswered question. Never at night."""
+        hours = self.cfg.reminder_hours
+        if not hours or self.quiet_now() or self.staff.intake_active():
+            return
+        now = time.time()
+        pending = self.store.pending_checkin()
+        if pending and pending["asked_at"] and not pending["reminded_at"] and now - pending["asked_at"] > hours * 3600:
+            self.store.db.execute("UPDATE activities SET reminded_at=? WHERE id=?", (now, pending["id"]))
+            self.store.db.commit()
+            await self.send(bot, self.t("Just checking in about your {name} 🙂 How did it go?", name=pending["name"] or pending["type"]),
+                            InlineKeyboardMarkup([[InlineKeyboardButton(self.t("Skip"), callback_data=f"s:{pending['id']}")]]))
+            return
+        q = self.store.get("open_question")
+        if not q:
+            return
+        if now - q["ts"] > CHECKIN_TIMEOUT_H * 3600:
+            self.store.delete("open_question")
+        elif not q["reminded"] and now - q["ts"] > hours * 3600:
+            text = (self.t("Still curious about the missed session. All good with you?") if q["kind"] == "missed"
+                    else self.t("Curious how you're doing 🙂 Got a moment to let me know?"))
+            q["reminded"] = True
+            self.store.set("open_question", q)
+            self.store.add_chat("assistant", text)
+            await self.send(bot, text)
+
+    async def missed_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        """Evening check: was a planned session not done today? Then ask if everything is OK."""
+        if self.staff.intake_active() or self.reviewing():
+            return
+        today = self.today().isoformat()
+        planned = [w for w in self.store.scheduled_on(today)
+                   if not w["optional"] and not w["missed_asked"] and (not w["flex_until"] or w["flex_until"] <= today)]
+        if not planned:
+            return
+        try:
+            acts = await self.iv.activities(today, today)
+        except Exception:
+            log.exception("Missed-session check failed")
+            return
+        group = lambda t: SPORT_GROUP.get(t or "", t)  # noqa: E731
+        done: dict[str, int] = {}
+        for a in acts:
+            done[group(a.get("type"))] = done.get(group(a.get("type")), 0) + 1
+        # Count everything on the calendar today per sport, flexible ones still in their window included.
+        scheduled: dict[str, list] = {}
+        for w in self.store.scheduled_on(today):
+            scheduled.setdefault(group(w["sport"]), []).append(w)
+        planned_ids = {w["id"] for w in planned}
+        missed = []
+        for g, ws in scheduled.items():
+            n_missed = len(ws) - done.get(g, 0)
+            # Flexible sessions whose window continues just move to tomorrow: count those as the missed ones first.
+            n_missed -= len([w for w in ws if w["id"] not in planned_ids and not w["optional"]])
+            n_missed -= len([w for w in ws if w["optional"]])  # skipping an optional session is fine
+            if n_missed > 0:
+                missed += [w for w in ws if w["id"] in planned_ids][-n_missed:]
+        if not missed:
+            return
+        for w in missed:
+            self.store.update_workout(w["id"], missed_asked=1)
+        names = self.t(" and ").join(w["name"] for w in missed)
+        text = self.t("I see {names} from today isn't done (or hasn't come in yet). Everything OK?", names=names)
+        self.store.add_chat("assistant", text)
+        self.open_question("missed", workouts=[w["id"] for w in missed])
+        await self.send(ctx.bot, text)
 
     async def ask_next(self, bot) -> None:
         if self.store.pending_checkin() or self.staff.intake_active() or self.reviewing():
@@ -491,6 +573,7 @@ class CoachBot:
     async def on_text(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         text = update.message.text.strip()
         bot = ctx.bot
+        self.store.delete("open_question")  # the athlete answered
         await bot.send_chat_action(self.chat_id, "typing")
         try:
             if self.staff.intake_active():

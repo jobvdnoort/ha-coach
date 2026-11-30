@@ -31,6 +31,8 @@ class Config:
     wellbeing_days: list[str] = field(default_factory=lambda: ["mon", "thu"])
     wellbeing_time: str = "07:30"
     plan_review: str = "one_by_one"  # one_by_one | all_at_once
+    reminder_hours: int = 3  # 0 = no reminders
+    missed_check_time: str = "21:30"  # empty = off
     write_notes_to_intervals: bool = True
     ignore_types: list[str] = field(default_factory=lambda: ["Walk"])
 
