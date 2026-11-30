@@ -21,6 +21,7 @@ Commands
 /intake – (re)do the intake conversation
 /fixed – your fixed weekly sessions, e.g. "/fixed Friday social run with colleagues, 35 min at 6:15/km"
 /profile – show your profile, or "/profile <text>" to add goals, races, availability, injuries…
+/races – your races, e.g. "/races Bruggenloop 15 km on 13 December, goal 1:15, main goal"
 /meeting – hold the staff meeting now
 /plan – show the current plan
 /change – change the current plan, e.g. "/change easy runs a bit faster"
@@ -45,6 +46,7 @@ Commando's
 /intake – de intake (opnieuw) doen
 /fixed – je vaste wekelijkse trainingen, bijv. "/fixed vrijdag rustige run met collega's, 35 min op 6:15/km"
 /profile – je profiel bekijken, of "/profile <tekst>" om doelen, wedstrijden, beschikbaarheid, blessures toe te voegen
+/races – je wedstrijden, bijv. "/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel"
 /meeting – de stafvergadering nu houden
 /plan – het huidige plan tonen
 /change – het huidige plan aanpassen, bijv. "/change rustige runs iets sneller"
@@ -133,6 +135,18 @@ NL = {
         "🤝 We beginnen met een intake, zoals een eerste gesprek met een nieuwe coach. We hebben je laatste 12 maanden in intervals.icu al bekeken…",
     "👋 Your coaching staff is online.": "👋 Je coachingstaf is online.",
     "This week": "Deze week", "No training logged yet this week.": "Deze week nog geen trainingen gelogd.",
+    "Goal": "Doel", "goal": "doel",
+    "🏁 Races": "🏁 Wedstrijden",
+    "in calendar": "in kalender", "not in calendar yet": "nog niet in kalender",
+    "📅 Add races to intervals.icu": "📅 Zet wedstrijden in intervals.icu",
+    "📅 Added {n} race(s) to your intervals.icu calendar.": "📅 {n} wedstrijd(en) in je intervals.icu-kalender gezet.",
+    "No races yet. Example:\n/races Bruggenloop 15 km on 13 December, goal 1:15, main goal":
+        "Nog geen wedstrijden. Voorbeeld:\n/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel",
+    "Add or change: /races <description>\nRemove: /races remove <number>":
+        "Toevoegen of wijzigen: /races <omschrijving>\nVerwijderen: /races remove <nummer>",
+    "🗑️ Removed: {name}": "🗑️ Verwijderd: {name}",
+    "Use /races remove <number> (see /races).": "Gebruik /races remove <nummer> (zie /races).",
+    "🔎 Looking for races in your profile…": "🔎 Ik zoek de wedstrijden in je profiel…",
     "Fitness": "Fitheid", "Fatigue": "Vermoeidheid", "Form": "Vorm", "sleep": "slaap",
 }
 

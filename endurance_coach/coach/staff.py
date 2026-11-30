@@ -40,6 +40,7 @@ class Staff:
         self.run_target = run_target
         self.heart_rate_guidance = heart_rate_guidance
         self.t = Texts(language)
+        self.today = date.today  # the bot replaces this with its timezone-aware version
 
     # --- shared context ------------------------------------------------------
     def system(self) -> str:
@@ -49,6 +50,7 @@ class Staff:
             language=self.language,
             profile=self.store.get("profile") or NO_PROFILE,
             memory=memory_txt,
+            races=self.races_text(self.today()),
             hr_rule=prompts.HR_RULES[bool(self.heart_rate_guidance)],
         )
 
@@ -110,6 +112,107 @@ class Staff:
                             "optional_condition": "", "fixed": True})
             d += timedelta(days=1)
         return sorted(out, key=lambda w: w["date"])
+
+    # --- races -----------------------------------------------------------------
+    RACE_CATEGORY = {"A": "RACE_A", "B": "RACE_B", "C": "RACE_C"}
+    RACE_TYPE = {"Run": "Run", "Ride": "Ride", "Swim": "Swim", "Triathlon": "Workout", "Other": "Workout"}
+
+    def races(self) -> list[dict]:
+        return self.store.get("races", [])
+
+    def upcoming_races(self, today: date) -> list[dict]:
+        return [r for r in self.races() if r["date"] >= today.isoformat()]
+
+    def races_text(self, today: date) -> str:
+        items = self.upcoming_races(today)
+        if not items:
+            return "(none set)"
+        lines = []
+        for r in items:
+            days = (date.fromisoformat(r["date"]) - today).days
+            dist = f", {r['distance_km']:g} km" if r.get("distance_km") else ""
+            goal = f", goal: {r['goal']}" if r.get("goal") else ""
+            lines.append(f"- {r['date']} ({days} days to go): {r['name']} [{r['priority']}] {r['sport']}{dist}{goal}")
+        return "\n".join(lines)
+
+    def store_races(self, new: list[dict]) -> list[dict]:
+        """Adds or updates races (same date and name = same race). Returns the stored list."""
+        items = self.races()
+        for r in new:
+            try:
+                date.fromisoformat(r["date"])
+            except ValueError:
+                continue
+            old = next((i for i in items if i["date"] == r["date"] and i["name"].lower() == r["name"].lower()), None)
+            if old:
+                event_id = old.get("event_id")
+                old.update(r)
+                old["event_id"] = event_id
+                old["dirty"] = bool(event_id)
+            else:
+                items.append({**r, "event_id": None})
+        items.sort(key=lambda r: r["date"])
+        self.store.set("races", items)
+        return items
+
+    async def parse_races(self, text: str, today: date) -> list[dict]:
+        task = prompts.RACES_TASK.format(today=today.isoformat(), language=self.language, text=text)
+        result = await self.llm.json("You extract race data for a coaching staff.", [{"role": "user", "content": task}],
+                                     prompts.RACES_SCHEMA, effort="low", max_tokens=3000)
+        return result["races"]
+
+    async def remove_race(self, index: int, today: date) -> dict | None:
+        """Removes a race; also from the calendar if the bot put it there."""
+        upcoming = self.upcoming_races(today)
+        if not 0 <= index < len(upcoming):
+            return None
+        target = upcoming[index]
+        if target.get("own") and target.get("event_id"):
+            try:
+                await self.iv.delete_event(target["event_id"])
+            except Exception:
+                log.warning("Could not delete race event %s", target["event_id"])
+        self.store.set("races", [r for r in self.races() if r != target])
+        return target
+
+    def unwritten_races(self, today: date) -> list[dict]:
+        return [r for r in self.upcoming_races(today) if not r.get("event_id") or r.get("dirty")]
+
+    async def write_races(self, today: date) -> tuple[int, list[str]]:
+        items, written, errors = self.races(), 0, []
+        for r in items:
+            if r["date"] < today.isoformat() or (r.get("event_id") and not r.get("dirty")):
+                continue
+            desc = "\n".join(x for x in [
+                f"{r['distance_km']:g} km" if r.get("distance_km") else "",
+                f"{self.t('Goal')}: {r['goal']}" if r.get("goal") else "", r.get("notes") or ""] if x)
+            try:
+                if not r.get("event_id"):
+                    # A race you already put in intervals.icu yourself is linked instead of duplicated.
+                    same_day = await self.iv.events(r["date"], r["date"])
+                    existing = next((e for e in same_day if str(e.get("category", "")).startswith("RACE")), None)
+                    if existing:
+                        r["event_id"], r["dirty"] = str(existing.get("id")), False
+                        continue
+                if r.get("event_id"):
+                    try:
+                        await self.iv.delete_event(r["event_id"])
+                    except Exception:
+                        pass  # removed by hand already
+                ev = await self.iv.create_event({
+                    "category": self.RACE_CATEGORY.get(r["priority"], "RACE_B"),
+                    "start_date_local": f"{r['date']}T00:00:00",
+                    "type": self.RACE_TYPE.get(r["sport"], "Workout"),
+                    "name": f"🏁 {r['name']}",
+                    "description": desc,
+                })
+                r["event_id"], r["dirty"], r["own"] = str(ev.get("id", "?")), False, True
+                written += 1
+            except Exception as e:
+                log.exception("Writing race %s failed", r["name"])
+                errors.append(f"{r['date']} {r['name']}: {e}")
+        self.store.set("races", items)
+        return written, errors
 
     def _remember(self, note: str, today: date) -> None:
         if not note.strip():
@@ -420,6 +523,7 @@ class Staff:
         if result["done"] and result["profile"].strip():
             self.store.set("profile", result["profile"].strip())
             self._store_fixed(result.get("fixed_sessions") or [])
+            self.store_races(result.get("races") or [])
             self.store.set("intake_active", False)
             self.store.delete("intake_history")
         else:

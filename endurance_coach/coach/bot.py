@@ -55,6 +55,7 @@ class CoachBot:
         self.meeting_lock = asyncio.Lock()
         self.chat_id = cfg.telegram_chat_id
         self.t = Texts(cfg.language)
+        self.staff.today = self.today
 
     def today(self) -> date:
         return datetime.now(self.tz).date()
@@ -75,7 +76,7 @@ class CoachBot:
         for name, fn in [("start", self.cmd_help), ("help", self.cmd_help), ("meeting", self.cmd_meeting),
                          ("plan", self.cmd_plan), ("status", self.cmd_status), ("profile", self.cmd_profile),
                          ("skip", self.cmd_skip), ("checkin", self.cmd_checkin), ("intake", self.cmd_intake),
-                         ("fixed", self.cmd_fixed), ("change", self.cmd_change)]:
+                         ("fixed", self.cmd_fixed), ("change", self.cmd_change), ("races", self.cmd_races)]:
             app.add_handler(CommandHandler(name, fn, filters=me))
         app.add_handler(CallbackQueryHandler(self.on_button))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & me, self.on_text))
@@ -318,6 +319,16 @@ class CoachBot:
             await q.answer(self.t("Plan discarded"))
             await q.edit_message_reply_markup(None)
 
+        elif kind == "r":
+            await q.answer(self.t("Writing to intervals.icu…"))
+            written, errors = await self.staff.write_races(self.today())
+            msg = self.t("📅 Added {n} race(s) to your intervals.icu calendar.", n=written)
+            if errors:
+                msg += "\n\n" + self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors)
+            else:
+                await q.edit_message_reply_markup(None)
+            await self.send(bot, msg)
+
         elif kind == "n":
             plan = self.store.plan(int(arg))
             await q.answer()
@@ -344,6 +355,8 @@ class CoachBot:
             if self.staff.intake_active():
                 await self.send(bot, await self.staff.intake_turn(text))
                 if not self.staff.intake_active():
+                    if self.staff.upcoming_races(self.today()):
+                        await self.send_races(bot)
                     await self.run_meeting(bot, "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. "
                                                 "Your first assessment and plan follow in a few minutes.", initial=True)
                     await self.ask_next(bot)
@@ -401,6 +414,46 @@ class CoachBot:
     async def unknown_command(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         await self.send(ctx.bot, self.t("I don't know that command. To change the plan: /change <what you want>, "
                                         "or just tell me in a normal message. /help shows all commands."))
+
+    async def send_races(self, bot) -> None:
+        today = self.today()
+        items = self.staff.upcoming_races(today)
+        if not items:
+            await self.send(bot, self.t("No races yet. Example:\n/races Bruggenloop 15 km on 13 December, goal 1:15, main goal"))
+            return
+        lines = [self.t("🏁 Races")]
+        for i, r in enumerate(items, 1):
+            dist = f" · {r['distance_km']:g} km" if r.get("distance_km") else ""
+            goal = f" · {self.t('goal')} {r['goal']}" if r.get("goal") else ""
+            state = f"✅ {self.t('in calendar')}" if r.get("event_id") and not r.get("dirty") else f"⬜ {self.t('not in calendar yet')}"
+            days = (date.fromisoformat(r["date"]) - today).days
+            lines.append(f"{i}. {self.t.day(r['date'])} (+{days}) · {r['name']}{dist} · {r['priority']}{goal} · {state}")
+        lines.append("\n" + self.t("Add or change: /races <description>\nRemove: /races remove <number>"))
+        markup = None
+        if self.staff.unwritten_races(today):
+            markup = InlineKeyboardMarkup([[InlineKeyboardButton(self.t("📅 Add races to intervals.icu"), callback_data="r:w")]])
+        await self.send(bot, "\n".join(lines), markup)
+
+    async def cmd_races(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        arg = update.message.text.partition(" ")[2].strip()
+        bot, today = ctx.bot, self.today()
+        try:
+            if arg.lower().startswith("remove"):
+                num = arg[6:].strip()
+                removed = await self.staff.remove_race(int(num) - 1, today) if num.isdigit() else None
+                await self.send(bot, self.t("🗑️ Removed: {name}", name=removed["name"]) if removed
+                                else self.t("Use /races remove <number> (see /races)."))
+                return
+            if arg:
+                await bot.send_chat_action(self.chat_id, "typing")
+                self.staff.store_races(await self.staff.parse_races(arg, today))
+            elif not self.staff.races() and self.store.get("profile"):
+                await self.send(bot, self.t("🔎 Looking for races in your profile…"))
+                self.staff.store_races(await self.staff.parse_races(self.store.get("profile"), today))
+        except LLMError as e:
+            await self.send(bot, f"⚠️ {e}")
+            return
+        await self.send_races(bot)
 
     async def cmd_fixed(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         arg = update.message.text.partition(" ")[2].strip()

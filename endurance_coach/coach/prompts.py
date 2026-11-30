@@ -19,6 +19,9 @@ Ground rules:
 - {hr_rule}
 - Write everything the athlete sees in {language}: messages, workout names, purposes and section headers. Use metric units.
 
+Upcoming races (date, days to go, priority A = main goal, B = important, C = training race):
+{races}
+
 Athlete profile and goals (written by the athlete):
 {profile}
 
@@ -128,6 +131,37 @@ text, e.g. "- 35m 6:15/km Pace" for a steady run at 6:15 per km, or "- 35m Z1-Z2
 name: short, e.g. "Social run with colleagues". notes: anything else they said (group, place, why), in {language}.
 
 Athlete's description:
+{text}"""
+
+RACE = {
+    "type": "object",
+    "properties": {
+        "date": {"type": "string", "description": "YYYY-MM-DD"},
+        "name": {"type": "string"},
+        "sport": {"type": "string", "enum": ["Run", "Ride", "Swim", "Triathlon", "Other"]},
+        "distance_km": {"type": ["number", "null"]},
+        "priority": {"type": "string", "enum": ["A", "B", "C"]},
+        "goal": {"type": "string", "description": "target time or goal, or empty"},
+        "notes": {"type": "string"},
+    },
+    "required": ["date", "name", "sport", "distance_km", "priority", "goal", "notes"],
+    "additionalProperties": False,
+}
+
+RACES_SCHEMA = {
+    "type": "object",
+    "properties": {"races": {"type": "array", "items": RACE}},
+    "required": ["races"],
+    "additionalProperties": False,
+}
+
+RACES_TASK = """Extract the athlete's races from the text below as structured races. Only races with a known date
+(today is {today}; a date without a year is the next upcoming one). priority: A = the main goal of the season,
+B = important, C = training race or for fun; if the athlete didn't say, use A for the race they call their main goal
+and B for others. goal: target time or goal as they said it. name: the race name with distance, in {language}.
+Return an empty list if there are none.
+
+Text:
 {text}"""
 
 FIXED_SESSION = {
@@ -302,6 +336,8 @@ Rules:
   Recent training (athlete's view), Availability, Weekly template (one line per session slot, e.g.
   "Mon or Tue: 1 session (flexible)", "Fri: run with colleagues (fixed)", "Sat or Sun: long run", "Weekend: easy run
   (optional, if load allows)"), Health & injuries, Nutrition & preferences, Coaching style.
+- races (only when done): every race with a known date, with distance, priority (A/B/C) and goal. Ask for the date,
+  distance and goal time when the athlete mentions a race without them. Empty list if there are none.
 - fixed_sessions (only when done): sessions the athlete says are always the same on the same day, with their exact
   duration and pace (e.g. Friday 35 min social run at 6:15/km). Description in intervals.icu text ("- 35m 6:15/km Pace").
   Ask for duration and pace when the athlete mentions such a session without them. Empty list if there are none.
@@ -339,8 +375,9 @@ INTAKE_SCHEMA = {
         "done": {"type": "boolean"},
         "profile": {"type": "string"},
         "fixed_sessions": {"type": "array", "items": FIXED_SESSION},
+        "races": {"type": "array", "items": RACE},
     },
-    "required": ["reply", "done", "profile", "fixed_sessions"],
+    "required": ["reply", "done", "profile", "fixed_sessions", "races"],
     "additionalProperties": False,
 }
 

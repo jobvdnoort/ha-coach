@@ -59,6 +59,15 @@ You can change a plan before **and after** it is written to your calendar:
 
 The head coach makes a new version and sends it for approval. When you tap **Write**, the workouts of the old version from today onwards are removed from your intervals.icu calendar and replaced. Days that are already past, and a session you already did today, are left alone.
 
+### Races
+Your races go into the intervals.icu calendar as real race events (A = main goal, B = important, C = training race), after you approve them:
+- The intake saves every race with its date, distance, priority and goal, and offers a button to add them.
+- `/races` shows your races and how many days to go. If you did the intake before this version, it reads the races from your profile the first time.
+- `/races Bruggenloop 15 km on 13 December, goal 1:15, main goal` adds or changes a race; `/races remove 2` removes one (also from the calendar if the bot put it there).
+- A race you already added in intervals.icu yourself is linked, not duplicated.
+
+The coaches always see your upcoming races with the number of days to go, so they plan towards them (build, taper, recovery).
+
 ### Preferences
 Anything you tell the coach as a lasting preference ("no heart-rate advice", "always pace", "my easy runs are around 6:00/km") is saved in your profile and overrides the coaches' defaults. `/profile` shows what's saved.
 
@@ -87,7 +96,7 @@ When a new version is pushed to the repository, Home Assistant shows an update f
 
 ## Commands
 
-`/fixed`, `/intake`, `/profile`, `/meeting`, `/plan`, `/status`, `/checkin`, `/skip`, `/help`
+`/races`, `/fixed`, `/intake`, `/profile`, `/meeting`, `/plan`, `/status`, `/checkin`, `/skip`, `/help`
 
 ## Notes
 - Data is stored in the add-on's `/data` folder and is included in Home Assistant backups.

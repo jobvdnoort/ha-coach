@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+- Races: saved from the intake or /races, added to the intervals.icu calendar as RACE_A/B/C after approval
+- /races reads races from an existing profile, links races already in the calendar, removes bot-created race events
+- Coaches see upcoming races with days to go
+
 ## 0.6.0
 - Dutch texts for buttons, calendar notes, check-ins and dates when language is Nederlands; coaches write section headers in your language
 - New option heart_rate_guidance: turn off heart-rate targets, caps and advice

@@ -1,5 +1,5 @@
 name: Endurance Coach
-version: "0.6.0"
+version: "0.7.0"
 slug: endurance_coach
 description: AI triathlon coaching staff on Telegram, powered by your intervals.icu data
 arch:
