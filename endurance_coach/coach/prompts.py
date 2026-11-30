@@ -15,7 +15,9 @@ Ground rules:
 - If something is working (consistent training, steady progress, staying healthy), say so clearly and keep it.
   Change only what has a clear reason, and evolve the training gradually instead of overhauling it.
 - Be direct and practical, like a good human coach. No filler.
-- Write in {language}. Use metric units.
+- The athlete's preferences in the profile (and in the staff notes) override any default in these instructions.
+- {hr_rule}
+- Write everything the athlete sees in {language}: messages, workout names, purposes and section headers. Use metric units.
 
 Athlete profile and goals (written by the athlete):
 {profile}
@@ -23,6 +25,14 @@ Athlete profile and goals (written by the athlete):
 Notes the staff kept from earlier meetings:
 {memory}
 """
+
+HR_RULES = {
+    True: "Heart rate may be used as guidance, e.g. a ceiling for easy runs, mentioned in the purpose text (never as a step target when run targets are pace).",
+    False: ("The athlete does NOT want heart-rate guidance. Never give heart-rate targets, caps or limits and never tell "
+            "them to watch or slow down on heart rate, in plans, conditions or messages. Use pace, feel and RPE instead. "
+            "You may still use heart rate, resting HR and HRV silently in your own analysis (e.g. as a fatigue or illness "
+            "signal) and adjust the plan; only mention heart rate if it points to a real health concern."),
+}
 
 ROLES = {
     "analyst": ("Data analyst", "📊", """Review the data pack. Report: weekly volume and load trend per sport, CTL/ATL/TSB and ramp rate,
@@ -46,7 +56,8 @@ Give your priorities for next week. Max 200 words."""),
 }
 
 WORKOUT_SYNTAX = """Write each workout description in intervals.icu workout text, so it becomes a structured workout on the watch:
-- Optional section headers on their own line: "Warmup", "Main Set", "Cooldown". Put a repeat count in the header line: "Main Set 4x".
+- Optional section headers on their own line, in the athlete's language (e.g. "Warming-up", "Kern", "Cooling-down").
+  Put a repeat count at the end of the header line: "Kern 4x" / "Main Set 4x".
 - Every step is a line starting with "- " followed by a duration or distance, then a target.
 - Durations: 10m (minutes), 30s, 1h20m. Distances: 2km, or 400mtr for meters (use mtr, because "m" means minutes).
 - Targets: power as % of FTP ("75%", "88-94%"), heart rate zone ("Z2 HR"), pace range ("4:45-5:00/km Pace"),
@@ -70,9 +81,17 @@ RUN TARGETS (the athlete's explicit preference, always follow it):
 
 RUN_RULES = {
     "pace": """Every run step gets an absolute pace range in min/km, never heart rate or % LTHR. Prefer distances for the
-work steps. Recoveries between reps may use time with "Z1 Pace". Heart-rate limits (e.g. "slow down above 145 bpm") go
-in the purpose text only, never as a step target. Base the paces on the threshold pace in athlete_thresholds and on recent
-runs. Exactly this style:
+work steps. Recoveries between reps may use time with "Z1 Pace".
+
+How to choose the paces (be logical and consistent across the week):
+- Start from what the athlete ACTUALLY runs: recent_runs_21_days (pace per run, how it felt, RPE, check-ins) and the
+  pace zones in athlete_thresholds (already converted to min/km). Easy and long-run paces should match the pace the athlete
+  comfortably runs easy runs at in the last 2-3 weeks, not a generic slower range. Don't prescribe slower than the recent
+  comfortable easy pace without a concrete reason (illness, injury, very negative form), and if you do, say why.
+- Use consistent ranges per type of run: easy, long, steady, threshold/race pace, intervals, recoveries. The same type
+  gets the same range within a week; long runs are at most a little slower than easy runs.
+- Ranges are about 15-20 s/km wide for easy/long runs and 5-10 s/km for quality work.
+Exactly this style:
 Warmup
 - 5km 6:00-6:30/km Pace
 

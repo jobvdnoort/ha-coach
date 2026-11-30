@@ -1,5 +1,5 @@
 name: Endurance Coach
-version: "0.5.0"
+version: "0.6.0"
 slug: endurance_coach
 description: AI triathlon coaching staff on Telegram, powered by your intervals.icu data
 arch:
@@ -25,6 +25,7 @@ options:
   fallback_meeting_time: "19:00"
   morning_time: "06:30"
   run_target: pace
+  heart_rate_guidance: true
   write_notes_to_intervals: true
   ignore_types:
     - Walk
@@ -44,6 +45,7 @@ schema:
   fallback_meeting_time: match(^\d{2}:\d{2}$)
   morning_time: match(^\d{2}:\d{2}$)
   run_target: list(pace|heart_rate)
+  heart_rate_guidance: bool
   write_notes_to_intervals: bool
   ignore_types:
     - str

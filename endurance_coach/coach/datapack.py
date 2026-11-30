@@ -132,6 +132,28 @@ def summarize_wellness(rows: list[dict]) -> list[dict]:
     return out
 
 
+def _mmss(sec: float) -> str:
+    sec = int(round(sec))
+    return f"{sec // 60}:{sec % 60:02d}"
+
+
+def recent_runs(acts: list[dict], since: str, checkins: dict) -> list[dict]:
+    """Every run of the last weeks with pace, effort and how it felt: the basis for choosing paces."""
+    out = []
+    for a in acts:
+        if SPORT_GROUP.get(a.get("type", "")) != "run" or (a.get("start_date_local") or "") < since:
+            continue
+        c = checkins.get(str(a.get("id"))) or {}
+        out.append({k: v for k, v in {
+            "date": a["start_date_local"][:10], "name": a.get("name"),
+            "km": _r((a.get("distance") or 0) / 1000), "min": _r((a.get("moving_time") or 0) / 60, 0),
+            "pace": pace_str(a), "avg_hr": a.get("average_heartrate"), "intensity": _r(a.get("icu_intensity")),
+            "rpe": a.get("icu_rpe") or a.get("perceived_exertion"), "feel": FEEL_LABELS.get(a.get("feel"), a.get("feel")),
+            "how_it_went": c.get("how_it_went"),
+        }.items() if v not in (None, "", 0)})
+    return out
+
+
 def summarize_thresholds(profile: dict) -> list[dict]:
     out = []
     for s in profile.get("sportSettings") or []:
@@ -143,8 +165,24 @@ def summarize_thresholds(profile: dict) -> list[dict]:
         if v:
             types = " ".join(s.get("types") or [])
             per = 100 if "Swim" in types else 1000
-            sec = per / v
-            item["threshold_pace"] = f"{int(sec // 60)}:{int(round(sec % 60)):02d}/{'100m' if per == 100 else 'km'}"
+            unit = "100m" if per == 100 else "km"
+            item["threshold_pace"] = f"{_mmss(per / v)}/{unit}"
+            # Pace zones are stored as % of threshold speed; turn them into pace ranges.
+            zones = s.get("pace_zones") or []
+            names = s.get("pace_zone_names") or [f"Z{i + 1}" for i in range(len(zones))]
+            if zones:
+                ranges, lower = [], None
+                for name, pct in zip(names, zones):
+                    fast = per / (v * pct / 100) if pct and pct < 900 else None
+                    slow = per / (v * lower / 100) if lower else None
+                    if fast and slow:
+                        ranges.append(f"{name}: {_mmss(slow)}-{_mmss(fast)}/{unit}")
+                    elif fast:
+                        ranges.append(f"{name}: slower than {_mmss(fast)}/{unit}")
+                    elif slow:
+                        ranges.append(f"{name}: faster than {_mmss(slow)}/{unit}")
+                    lower = pct
+                item["pace_zones"] = ranges
         out.append(item)
     return out
 
@@ -175,7 +213,8 @@ async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date 
     events_next = await iv.events(
         (plan_start or today).isoformat(), (plan_end or today + timedelta(days=8)).isoformat()
     )
-    checkins = store.checkins_since(oldest_detail)
+    checkins = store.checkins_since((today - timedelta(days=21)).isoformat())
+    runs = recent_runs(acts, (today - timedelta(days=21)).isoformat(), checkins)
 
     recent = [a for a in acts if (a.get("start_date_local") or "") >= oldest_detail]
     if trend_days > 42:
@@ -183,6 +222,7 @@ async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date 
         return {
             **(await history_overview(iv, today)),
             "weekday": today.strftime("%A"),
+            "recent_runs_21_days": runs,
             "activities_last_14_days": [summarize_activity(a, checkins.get(str(a.get("id")))) for a in recent],
             "wellness_last_14_days": summarize_wellness(wellness),
             "calendar_last_14_days": summarize_events(events_past),
@@ -193,6 +233,7 @@ async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date 
         "weekday": today.strftime("%A"),
         "athlete_thresholds": summarize_thresholds(profile),
         "weekly_totals_last_6_weeks": weekly_totals(acts),
+        "recent_runs_21_days": runs,
         "activities_last_14_days": [summarize_activity(a, checkins.get(str(a.get("id")))) for a in recent],
         "wellness_last_14_days": summarize_wellness(wellness),
         "calendar_last_14_days": summarize_events(events_past),

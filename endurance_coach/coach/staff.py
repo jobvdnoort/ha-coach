@@ -10,6 +10,7 @@ from .datapack import SPORT_GROUP, build_pack, history_overview, pack_json, summ
 from .intervals import Intervals
 from .llm import LLM
 from .storage import Store
+from .texts import Texts
 
 log = logging.getLogger(__name__)
 
@@ -33,10 +34,12 @@ def week_key(d: date) -> str:
 
 class Staff:
     def __init__(self, llm: LLM, iv: Intervals, store: Store, language: str, write_notes: bool = True,
-                 run_target: str = "pace"):
+                 run_target: str = "pace", heart_rate_guidance: bool = True):
         self.llm, self.iv, self.store, self.language = llm, iv, store, language
         self.write_notes = write_notes
         self.run_target = run_target
+        self.heart_rate_guidance = heart_rate_guidance
+        self.t = Texts(language)
 
     # --- shared context ------------------------------------------------------
     def system(self) -> str:
@@ -46,6 +49,7 @@ class Staff:
             language=self.language,
             profile=self.store.get("profile") or NO_PROFILE,
             memory=memory_txt,
+            hr_rule=prompts.HR_RULES[bool(self.heart_rate_guidance)],
         )
 
     # --- fixed sessions ----------------------------------------------------------
@@ -101,7 +105,7 @@ class Staff:
                     continue  # already on the calendar
                 out = [w for w in out if not (w["date"] == iso and w["sport"] == f["sport"])]
                 out.append({"date": iso, "sport": f["sport"], "name": f["name"], "duration_minutes": f["duration_minutes"],
-                            "purpose": "Fixed session" + (f": {f['notes']}" if f.get("notes") else ""),
+                            "purpose": self.t("Fixed session") + (f": {f['notes']}" if f.get("notes") else ""),
                             "description": f["description"], "flexible_until": "", "optional": False,
                             "optional_condition": "", "fixed": True})
             d += timedelta(days=1)
@@ -132,17 +136,17 @@ class Staff:
         pack_block = {"type": "text", "text": f"Data pack (JSON):\n{pj}", "cache_control": {"type": "ephemeral"}}
 
         if progress:
-            await progress("📊 The data analyst is going through your numbers…")
+            await progress(self.t("📊 The data analyst is going through your numbers…"))
         analyst = await self._coach_report("analyst", pack_block, None, initial)
 
         if progress:
-            await progress("🗣️ Recovery, nutrition, swim, bike, run and triathlon coaches are giving their input…")
+            await progress(self.t("🗣️ Recovery, nutrition, swim, bike, run and triathlon coaches are giving their input…"))
         roles = ["recovery", "nutrition", "swim", "bike", "run", "triathlon"]
         reports = await asyncio.gather(*(self._coach_report(r, pack_block, analyst, initial) for r in roles))
         minutes = {"analyst": analyst, **dict(zip(roles, reports))}
 
         if progress:
-            await progress("🧠 The head coach is putting the plan together…")
+            await progress(self.t("🧠 The head coach is putting the plan together…"))
         staff_txt = "\n\n".join(f"### {prompts.ROLES[r][0]}\n{t}" for r, t in minutes.items())
         task = prompts.HEAD_COACH_TASK.format(
             start=start.isoformat(), start_day=start.strftime("%A"), end=end.isoformat(), end_day=end.strftime("%A"),
@@ -186,12 +190,11 @@ class Staff:
             ok.append(w)
         return sorted(ok, key=lambda w: w["date"])
 
-    @staticmethod
-    def window_label(w) -> str:
+    def window_label(self, w) -> str:
         """'Mon 30 Nov' or 'Mon 30 Nov – Tue 01 Dec' for a workout row or dict."""
-        first = date.fromisoformat(w["date"]).strftime("%a %d %b")
+        first = self.t.day(w["date"])
         until = w["flex_until"] if "flex_until" in w.keys() else w.get("flexible_until")
-        return f"{first} – {date.fromisoformat(until).strftime('%a %d %b')}" if until else first
+        return f"{first} – {self.t.day(until)}" if until else first
 
     def syntax(self) -> str:
         return prompts.WORKOUT_SYNTAX.format(run_rule=prompts.RUN_RULES.get(self.run_target, prompts.RUN_RULES["pace"]))
@@ -264,11 +267,12 @@ class Staff:
                 continue
             head, name = [], w["name"]
             if w["flex_until"]:
-                head.append(f"Flexible: any day {self.window_label(w)}. If you don't do it today, "
-                            "the coach moves it to the next day of the window.")
+                head.append(self.t("Flexible: any day {window}. If you don't do it that day, the coach moves it to the next day "
+                                   "of the window.", window=self.window_label(w)))
             if w["optional"]:
-                name = f"(optional) {name}"
-                head.append(f"Optional: {w['condition'] or 'only if recovery allows'}. You get a go/skip advice that morning.")
+                name = f"{self.t('(optional)')} {name}"
+                head.append(self.t("Optional: {cond}. You get a go/skip advice that morning.",
+                                   cond=w["condition"] or self.t("only if recovery allows")))
             desc = "\n".join(head + [w["purpose"], "", w["description"]])
             try:
                 ev = await self.iv.create_workout_event(w["date"], w["sport"], name, desc, w["duration_min"])
@@ -309,8 +313,8 @@ class Staff:
                 log.exception("Moving workout %s failed", w["id"])
                 continue
             self.store.move_workout(w["id"], today.isoformat())
-            last = " (last day of its window)" if w["flex_until"] == today.isoformat() else ""
-            notes.append(f"↪️ {w['name']} ({w['duration_min']} min) moved to today{last}.")
+            last = self.t(" (last day of its window)") if w["flex_until"] == today.isoformat() else ""
+            notes.append(self.t("↪️ {name} ({min} min) moved to today{last}.", name=w["name"], min=w["duration_min"], last=last))
         return notes
 
     async def optional_advice(self, today: date) -> list[str]:
@@ -333,7 +337,7 @@ class Staff:
             result = await self.llm.json(self.system(), [{"role": "user", "content": task}],
                                          prompts.OPTIONAL_CHECK_SCHEMA, effort="low", max_tokens=3000)
             self.store.mark_advised(w["id"], today.isoformat())
-            out.append(f"Optional today: {w['name']} ({w['duration_min']} min)\n{result['message']}")
+            out.append(f"{self.t('Optional today')}: {w['name']} ({w['duration_min']} min)\n{result['message']}")
         return out
 
     # --- check-ins -------------------------------------------------------------
@@ -375,8 +379,9 @@ class Staff:
     async def _write_note(self, a: dict, checkin: dict) -> None:
         if not self.write_notes:
             return
-        labels = {"how_it_went": "How it went", "pre_session_food": "Before", "fuel_during": "Fuel",
-                  "carbs_g": "Carbs (g)", "fluid_ml": "Fluid (ml)", "body_issues": "Body", "context": "Context"}
+        labels = {k: self.t(v) for k, v in {
+            "how_it_went": "How it went", "pre_session_food": "Before", "fuel_during": "Fuel", "carbs_g": "Carbs (g)",
+            "fluid_ml": "Fluid (ml)", "body_issues": "Body", "context": "Context"}.items()}
         lines = [f"{labels[k]}: {checkin[k]}" for k in labels if checkin.get(k) not in (None, "")]
         if not lines:
             return

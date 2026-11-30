@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+- Dutch texts for buttons, calendar notes, check-ins and dates when language is Nederlands; coaches write section headers in your language
+- New option heart_rate_guidance: turn off heart-rate targets, caps and advice
+- Profile preferences override the coaches' defaults
+- Pace zones from intervals.icu converted to min/km; every run of the last 3 weeks in the data
+- Pace logic: easy/long runs follow your recent comfortable pace, consistent ranges per run type
+
 ## 0.5.0
 - Run workouts use absolute pace ranges (e.g. `- 2km 4:45-5:00/km Pace`); new option run_target (pace | heart_rate)
 - Threshold pace from intervals.icu is converted from m/s to min/km for the coaches

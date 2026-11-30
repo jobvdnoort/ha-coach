@@ -26,6 +26,7 @@ class Config:
     fallback_meeting_time: str = "19:00"
     morning_time: str = "06:30"
     run_target: str = "pace"  # pace | heart_rate
+    heart_rate_guidance: bool = True
     write_notes_to_intervals: bool = True
     ignore_types: list[str] = field(default_factory=lambda: ["Walk"])
 

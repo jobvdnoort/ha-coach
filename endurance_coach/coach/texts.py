@@ -1,0 +1,156 @@
+"""Fixed texts the bot writes itself (not the coaches). English is the source; Dutch translations below."""
+
+from datetime import date
+
+NL_NAMES = ("nederlands", "dutch", "nl", "nl-nl", "nederlandse", "vlaams")
+
+DAYS_NL = ["ma", "di", "wo", "do", "vr", "za", "zo"]
+MONTHS_NL = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
+
+HELP_EN = """🏅 Your coaching staff
+
+After every training I'll ask how it went. Just reply in your own words: how it felt, what you ate and drank, any niggles.
+
+First time: the head coach starts with an intake (goals, history, availability, health, nutrition), the staff reviews your last two months and 12-month history, and you get a baseline assessment + first plan.
+
+Busy weeks: sessions can be fixed (/fixed), flexible within a group of days (e.g. Mon or Tue) or optional. If you skip a flexible session, I move it to the next day of its window in the morning. For optional sessions you get a go/skip advice that morning.
+
+Weekend: after your long session the staff meets and sends a review + plan. Tick the workouts you want and tap "Write to intervals.icu". Nothing goes on your calendar without your approval. You can change a plan at any time: just ask, or use /change.
+
+Commands
+/intake – (re)do the intake conversation
+/fixed – your fixed weekly sessions, e.g. "/fixed Friday social run with colleagues, 35 min at 6:15/km"
+/profile – show your profile, or "/profile <text>" to add goals, races, availability, injuries…
+/meeting – hold the staff meeting now
+/plan – show the current plan
+/change – change the current plan, e.g. "/change easy runs a bit faster"
+/status – fitness, fatigue, form and this week's volume
+/checkin – check in on your latest activity again
+/skip – skip the current check-in
+/help – this message
+
+Any other message goes to the head coach."""
+
+HELP_NL = """🏅 Je coachingstaf
+
+Na elke training vraag ik hoe het ging. Antwoord gewoon in je eigen woorden: hoe het voelde, wat je at en dronk, eventuele pijntjes.
+
+De eerste keer begint de hoofdcoach met een intake (doelen, historie, beschikbaarheid, gezondheid, voeding). Daarna bekijkt de staf je laatste twee maanden en je afgelopen 12 maanden, en krijg je een nulmeting + eerste plan.
+
+Drukke weken: trainingen kunnen vast zijn (/fixed), flexibel binnen een groep dagen (bijv. ma of di) of optioneel. Sla je een flexibele training over, dan schuif ik hem 's ochtends door naar de volgende dag. Voor optionele trainingen krijg je die ochtend een go/skip-advies.
+
+Weekend: na je lange training vergadert de staf en krijg je een terugblik + plan. Vink de trainingen aan die je wilt en tik op "Zet ✅ in intervals.icu". Zonder jouw akkoord komt er niets in je kalender. Je kunt een plan altijd aanpassen: vraag het gewoon, of gebruik /change.
+
+Commando's
+/intake – de intake (opnieuw) doen
+/fixed – je vaste wekelijkse trainingen, bijv. "/fixed vrijdag rustige run met collega's, 35 min op 6:15/km"
+/profile – je profiel bekijken, of "/profile <tekst>" om doelen, wedstrijden, beschikbaarheid, blessures toe te voegen
+/meeting – de stafvergadering nu houden
+/plan – het huidige plan tonen
+/change – het huidige plan aanpassen, bijv. "/change rustige runs iets sneller"
+/status – fitheid, vermoeidheid, vorm en het volume van deze week
+/checkin – opnieuw inchecken over je laatste activiteit
+/skip – de huidige check-in overslaan
+/help – dit bericht
+
+Elk ander bericht gaat naar de hoofdcoach."""
+
+NL = {
+    HELP_EN: HELP_NL,
+    # calendar / plan texts
+    "Flexible: any day {window}. If you don't do it that day, the coach moves it to the next day of the window.":
+        "Flexibel: elke dag {window}. Doe je hem die dag niet, dan schuift de coach hem door naar de volgende dag.",
+    "Optional: {cond}. You get a go/skip advice that morning.": "Optioneel: {cond}. Je krijgt die ochtend een go/skip-advies.",
+    "only if recovery allows": "alleen als je herstel het toelaat",
+    "(optional)": "(optioneel)",
+    "Fixed session": "Vaste training",
+    "Proposed plan": "Voorgesteld plan",
+    "Your plan (in your calendar)": "Je plan (staat in je kalender)",
+    "Focus": "Focus",
+    "Only if": "Alleen als",
+    "fixed": "vast", "flexible": "flexibel", "optional": "optioneel",
+    "Tap a number to include/exclude it, then write the ✅ workouts to your calendar.":
+        "Tik op een nummer om een training aan of uit te zetten, en zet dan de ✅ trainingen in je kalender.",
+    "Writing replaces the workouts of the previous version in these days.":
+        "Dit vervangt de trainingen van de vorige versie op deze dagen.",
+    "Want something different? Tap \"Change this plan\", use /change <what>, or just tell me.":
+        "Wil je iets anders? Tik op \"Plan aanpassen\", gebruik /change <wat>, of zeg het gewoon.",
+    "Status": "Status",
+    # buttons
+    "📅 Write ✅ to intervals.icu": "📅 Zet ✅ in intervals.icu",
+    "✏️ Request changes": "✏️ Wijzigingen vragen",
+    "🗑️ Discard": "🗑️ Weggooien",
+    "✏️ Change this plan": "✏️ Plan aanpassen",
+    "🗒️ Staff notes": "🗒️ Notities van de staf",
+    "Skip": "Overslaan",
+    # check-in & log
+    "How did it go? What did you eat and drink before and during? Any niggles?":
+        "Hoe ging het? Wat heb je vooraf en onderweg gegeten en gedronken? Pijntjes?",
+    "Feel": "Gevoel",
+    "📝 Saved to your training log.": "📝 Opgeslagen in je trainingslog.",
+    "How it went": "Hoe ging het", "Before": "Vooraf", "Fuel": "Voeding", "Carbs (g)": "Koolhydraten (g)",
+    "Fluid (ml)": "Vocht (ml)", "Body": "Lichaam", "Context": "Context",
+    # morning
+    "☀️ Good morning!": "☀️ Goedemorgen!",
+    "↪️ {name} ({min} min) moved to today{last}.": "↪️ {name} ({min} min) is doorgeschoven naar vandaag{last}.",
+    " (last day of its window)": " (laatste mogelijke dag)",
+    "Optional today": "Optioneel vandaag",
+    # meeting & plan flow
+    "📊 The data analyst is going through your numbers…": "📊 De data-analist duikt in je cijfers…",
+    "🗣️ Recovery, nutrition, swim, bike, run and triathlon coaches are giving their input…":
+        "🗣️ De herstel-, voedings-, zwem-, fiets-, loop- en triatloncoach geven hun input…",
+    "🧠 The head coach is putting the plan together…": "🧠 De hoofdcoach zet het plan in elkaar…",
+    "🧠 The head coach is making a new version of the plan…": "🧠 De hoofdcoach maakt een nieuwe versie van het plan…",
+    "The staff is already in a meeting, hang on…": "De staf zit al in een vergadering, even geduld…",
+    "⚠️ The meeting failed: {e}": "⚠️ De vergadering is mislukt: {e}",
+    "Great work on the long session! 💪 The staff is meeting now, the review and plan follow in a few minutes.":
+        "Goed gedaan, die lange training! 💪 De staf vergadert nu, terugblik en plan volgen over een paar minuten.",
+    "🗓️ Time for the weekly staff meeting. Review and plan follow in a few minutes.":
+        "🗓️ Tijd voor de wekelijkse stafvergadering. Terugblik en plan volgen over een paar minuten.",
+    "🧑‍🤝‍🧑 Calling the staff together. The review and plan follow in a few minutes.":
+        "🧑‍🤝‍🧑 Ik roep de staf bij elkaar. Terugblik en plan volgen over een paar minuten.",
+    "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. Your first assessment and plan follow in a few minutes.":
+        "🧑‍🤝‍🧑 De staf bekijkt je laatste twee maanden en je historie. Je nulmeting en eerste plan volgen over een paar minuten.",
+    "📅 Added {n} workout(s) to your intervals.icu calendar.": "📅 {n} training(en) in je intervals.icu-kalender gezet.",
+    "⚠️ Some failed (tap the button again to retry):": "⚠️ Een paar zijn mislukt (tik nog eens op de knop om het opnieuw te proberen):",
+    "Writing to intervals.icu…": "Bezig met intervals.icu…",
+    "This plan can no longer be changed.": "Dit plan kan niet meer worden aangepast.",
+    "This plan is not open anymore.": "Dit plan staat niet meer open.",
+    "Plan discarded": "Plan weggegooid",
+    "Skipped": "Overgeslagen", "Skipped.": "Overgeslagen.",
+    "✏️ What should change? For example: \"I can't swim on Tuesday\", \"move the long ride to Saturday\" or \"make the week a bit lighter\".":
+        "✏️ Wat moet er anders? Bijvoorbeeld: \"dinsdag kan ik niet zwemmen\", \"lange rit naar zaterdag\" of \"maak de week wat lichter\".",
+    "✏️ What should change?": "✏️ Wat moet er anders?",
+    "There's no current plan to change. Use /meeting to make one.": "Er is geen actueel plan om aan te passen. Gebruik /meeting om er een te maken.",
+    "No plan yet. Use /meeting to have the staff make one.": "Nog geen plan. Gebruik /meeting om de staf er een te laten maken.",
+    "I don't know that command. To change the plan: /change <what you want>, or just tell me in a normal message. /help shows all commands.":
+        "Dat commando ken ik niet. Plan aanpassen: /change <wat je wilt>, of zeg het gewoon in een normaal bericht. /help toont alle commando's.",
+    "⚠️ Something went wrong: {e}": "⚠️ Er ging iets mis: {e}",
+    "No open check-in.": "Geen openstaande check-in.",
+    "📝 Updating your profile…": "📝 Je profiel wordt bijgewerkt…",
+    "✅ Profile updated:": "✅ Profiel bijgewerkt:",
+    "🤝 Let's start with an intake, like a first meeting with a new coach. We've had a look at your last 12 months in intervals.icu…":
+        "🤝 We beginnen met een intake, zoals een eerste gesprek met een nieuwe coach. We hebben je laatste 12 maanden in intervals.icu al bekeken…",
+    "👋 Your coaching staff is online.": "👋 Je coachingstaf is online.",
+    "This week": "Deze week", "No training logged yet this week.": "Deze week nog geen trainingen gelogd.",
+    "Fitness": "Fitheid", "Fatigue": "Vermoeidheid", "Form": "Vorm", "sleep": "slaap",
+}
+
+
+class Texts:
+    def __init__(self, language: str):
+        self.nl = language.strip().lower() in NL_NAMES
+
+    def __call__(self, s: str, **kw) -> str:
+        out = NL.get(s, s) if self.nl else s
+        return out.format(**kw) if kw else out
+
+    @property
+    def help(self) -> str:
+        return self(HELP_EN)
+
+    def day(self, iso: str) -> str:
+        d = date.fromisoformat(iso[:10])
+        if self.nl:
+            return f"{DAYS_NL[d.weekday()]} {d.day} {MONTHS_NL[d.month - 1]}"
+        return d.strftime("%a %d %b")

@@ -59,6 +59,12 @@ You can change a plan before **and after** it is written to your calendar:
 
 The head coach makes a new version and sends it for approval. When you tap **Write**, the workouts of the old version from today onwards are removed from your intervals.icu calendar and replaced. Days that are already past, and a session you already did today, are left alone.
 
+### Preferences
+Anything you tell the coach as a lasting preference ("no heart-rate advice", "always pace", "my easy runs are around 6:00/km") is saved in your profile and overrides the coaches' defaults. `/profile` shows what's saved.
+
+### Paces
+For runs the coaches choose paces from what you actually run: every run of the last 3 weeks (pace, RPE, feel, your check-ins) and your pace zones from intervals.icu, converted to min/km. Easy and long runs follow your recent comfortable easy pace, and each type of run gets one consistent range per week. To have the current plan recalculated, ask e.g. "look at my runs of the last 3 weeks and adjust the paces".
+
 ### Updates
 When a new version is pushed to the repository, Home Assistant shows an update for the add-on. Your data and settings are kept.
 
@@ -67,13 +73,14 @@ When a new version is pushed to the repository, Home Assistant shows an update f
 | Option | Meaning |
 |---|---|
 | `model` | Claude model used by the staff (default `claude-opus-5-5`). |
-| `language` | Language the coaches write in, e.g. `English` or `Nederlands`. |
+| `language` | Language the coaches write in, e.g. `English` or `Nederlands`. With `Nederlands` the bot's own texts (buttons, calendar notes, dates) are Dutch too. |
 | `timezone` | Your timezone. |
 | `poll_minutes` | How often to check intervals.icu for new activities. |
 | `meeting_days` | Days on which a long session triggers the staff meeting. |
 | `long_session_minutes` | Minimum duration that counts as the long session. |
 | `fallback_meeting_time` | If no meeting was held yet, it happens at this time on the last meeting day. |
 | `run_target` | `pace` (default): every run step gets a pace range like `- 2km 4:45-5:00/km Pace`. `heart_rate`: HR zones instead. |
+| `heart_rate_guidance` | `true`: the coaches may give heart-rate caps (e.g. on easy runs). `false`: no heart-rate targets, caps or advice in plans and messages; they still use HR/HRV silently as a fatigue or illness signal. |
 | `morning_time` | When flexible sessions are moved forward and optional sessions get their go/skip advice. |
 | `write_notes_to_intervals` | Save your check-in answers in the activity description in intervals.icu. |
 | `ignore_types` | Activity types that don't get a check-in (e.g. `Walk`). |
