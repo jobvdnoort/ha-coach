@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+- Choose your team (option team), incl. new strength & mobility coach and mental coach; the data analyst is now the sports scientist
+- Morning wellbeing check-ins (wellbeing_days, wellbeing_time); what you share becomes a team note all coaches see
+- The plan is discussed one session at a time (plan_review: one_by_one); approved sessions go into the calendar right away
+- More natural chat style
+
 ## 0.7.0
 - Races: saved from the intake or /races, added to the intervals.icu calendar as RACE_A/B/C after approval
 - /races reads races from an existing profile, links races already in the calendar, removes bot-created race events

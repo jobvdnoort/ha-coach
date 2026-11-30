@@ -12,7 +12,7 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
 from . import prompts
-from .config import Config
+from .config import DAY_NAMES, Config
 from .datapack import FEEL_LABELS, pace_str, summarize_wellness, weekly_totals
 from .intervals import Intervals
 from .llm import LLM, LLMError
@@ -51,7 +51,7 @@ class CoachBot:
         self.iv = Intervals(cfg.intervals_api_key, cfg.intervals_athlete_id)
         self.staff = Staff(LLM(cfg.anthropic_api_key, cfg.model), self.iv, store, cfg.language,
                            cfg.write_notes_to_intervals, cfg.run_target,
-                           cfg.heart_rate_guidance)
+                           cfg.heart_rate_guidance, cfg.team)
         self.meeting_lock = asyncio.Lock()
         self.chat_id = cfg.telegram_chat_id
         self.t = Texts(cfg.language)
@@ -92,7 +92,20 @@ class CoachBot:
             jq.run_daily(self.fallback_meeting_job, time=dtime(hh, mm, tzinfo=self.tz), days=((last_day + 1) % 7,))
         mh, mm2 = (int(x) for x in self.cfg.morning_time.split(":"))
         jq.run_daily(self.morning_job, time=dtime(mh, mm2, tzinfo=self.tz))
+        days = tuple((DAY_NAMES.index(d) + 1) % 7 for d in self.cfg.wellbeing_days if d in DAY_NAMES)
+        if days:
+            wh, wm = (int(x) for x in self.cfg.wellbeing_time.split(":"))
+            jq.run_daily(self.wellbeing_job, time=dtime(wh, wm, tzinfo=self.tz), days=days)
         return app
+
+    async def wellbeing_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        """A short 'how are you?' from the head coach; the answer flows into the normal chat and reaches the team."""
+        if self.staff.intake_active() or self.reviewing() or self.store.pending_checkin():
+            return
+        try:
+            await self.send(ctx.bot, await self.staff.wellbeing_opener(self.today()))
+        except Exception:
+            log.exception("Wellbeing check-in failed")
 
     async def morning_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         """Moves unfinished flexible sessions forward and gives go/skip advice for optional sessions."""
@@ -157,7 +170,7 @@ class CoachBot:
         await self.ask_next(ctx.bot)
 
     async def ask_next(self, bot) -> None:
-        if self.store.pending_checkin() or self.staff.intake_active():
+        if self.store.pending_checkin() or self.staff.intake_active() or self.reviewing():
             return
         row = self.store.next_queued()
         if not row:
@@ -225,7 +238,116 @@ class CoachBot:
                 log.exception("Meeting failed")
                 await self.send(bot, self.t("⚠️ The meeting failed: {e}", e=e))
                 return
+            await self.deliver_plan(bot, plan_id)
+
+    # ---------------------------------------------------------------- going through the plan one by one
+    def reviewing(self) -> bool:
+        """True while we're going through a plan session by session (and the athlete was active recently)."""
+        r = self.store.get("review")
+        return bool(r) and time.time() - r.get("ts", 0) < 6 * 3600
+
+    async def deliver_plan(self, bot, plan_id: int) -> None:
+        if self.cfg.plan_review != "one_by_one":
             await self.send_plan(bot, plan_id, with_report=True)
+            return
+        plan = self.store.plan(plan_id)
+        await self.send(bot, plan["report"], InlineKeyboardMarkup(
+            [[InlineKeyboardButton(self.t("🗒️ Staff notes"), callback_data=f"n:{plan_id}")]]))
+        # Fixed sessions don't need discussing: they go straight into the calendar.
+        fixed = [w for w in self.store.workouts(plan_id) if w["fixed"] and w["approved"] and not w["event_id"]]
+        if fixed:
+            await self.staff.clear_old_versions(plan_id, self.today())
+            for w in fixed:
+                try:
+                    await self.staff.write_workout(w)
+                except Exception:
+                    log.exception("Writing fixed workout failed")
+        n = len([w for w in self.store.workouts(plan_id) if not w["fixed"]])
+        self.store.set("review", {"plan_id": plan_id, "workout_id": None, "history": [], "ts": time.time()})
+        await self.send(bot, self.t("Let's go through next week's {n} sessions one by one.", n=n))
+        await self.present_next(bot)
+
+    async def present_next(self, bot) -> None:
+        r = self.store.get("review")
+        if not r:
+            return
+        w = self.staff.next_to_review(r["plan_id"])
+        if not w:
+            await self.finish_review(bot)
+            return
+        r.update(workout_id=w["id"], history=[], ts=time.time())
+        self.store.set("review", r)
+        await self.present_workout(bot, w)
+
+    async def present_workout(self, bot, w) -> None:
+        ws = [x for x in self.store.workouts(w["plan_id"]) if not x["fixed"]]
+        pos = next((i for i, x in enumerate(ws, 1) if x["id"] == w["id"]), 1)
+        tags = ((f" · 🔀 {self.t('flexible')}" if w["flex_until"] else "") + (f" · ❔ {self.t('optional')}" if w["optional"] else ""))
+        lines = [f"{pos}/{len(ws)} · {self.staff.window_label(w)} {SPORT_EMOJI.get(w['sport'], '💪')} {w['name']} · "
+                 f"{w['duration_min']} min{tags}"]
+        if w["optional"] and w["condition"]:
+            lines.append(f"{self.t('Only if')}: {w['condition']}")
+        lines += [w["purpose"], "", w["description"].strip(), "", self.t("OK like this, or would you like something different?")]
+        markup = InlineKeyboardMarkup([
+            [InlineKeyboardButton(self.t("✅ OK"), callback_data=f"v:ok:{w['id']}"),
+             InlineKeyboardButton(self.t("⏭️ Don't schedule"), callback_data=f"v:skip:{w['id']}")],
+            [InlineKeyboardButton(self.t("✅ The rest is fine too"), callback_data=f"v:rest:{w['id']}")]])
+        await self.send(bot, "\n".join(lines), markup)
+
+    async def approve_current(self, bot, rest: bool = False) -> None:
+        r = self.store.get("review")
+        if not r:
+            return
+        errors = await self.staff.clear_old_versions(r["plan_id"], self.today())
+        targets = [self.store.workout(r["workout_id"])]
+        if rest:
+            targets = [w for w in self.store.workouts(r["plan_id"])
+                       if w["approved"] and not w["event_id"] and w["review_state"] != "skipped"]
+        for w in targets:
+            try:
+                await self.staff.write_workout(w)
+            except Exception as e:
+                log.exception("Writing workout failed")
+                errors.append(f"{w['date']} {w['name']}: {e}")
+        if errors:
+            await self.send(bot, self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors))
+        await self.present_next(bot)
+
+    async def skip_current(self, bot) -> None:
+        r = self.store.get("review")
+        if r:
+            self.store.update_workout(r["workout_id"], approved=0, review_state="skipped")
+            await self.present_next(bot)
+
+    async def finish_review(self, bot) -> None:
+        r = self.store.get("review")
+        self.store.delete("review")
+        if not r:
+            return
+        ws = self.store.workouts(r["plan_id"])
+        n = len([w for w in ws if w["event_id"]])
+        self.store.set_plan_status(r["plan_id"], "written" if n else "discarded")
+        await self.send(bot, self.t("✅ Done: {n} sessions are in your calendar. Have a good training week!", n=n),
+                        self.plan_markup(r["plan_id"]))
+
+    async def review_text(self, bot, text: str) -> None:
+        r = self.store.get("review")
+        result = await self.staff.review_turn(r["plan_id"], r["workout_id"], text, r.get("history", []))
+        r = self.store.get("review") or r
+        r["history"] = r.get("history", []) + [{"role": "athlete", "content": text}, {"role": "coach", "content": result["reply"]}]
+        r["ts"] = time.time()
+        self.store.set("review", r)
+        if result["reply"].strip():
+            await self.send(bot, result["reply"])
+        action = result["action"]
+        if action == "approve":
+            await self.approve_current(bot)
+        elif action == "approve_rest":
+            await self.approve_current(bot, rest=True)
+        elif action == "skip":
+            await self.skip_current(bot)
+        elif action == "revise":
+            await self.present_workout(bot, self.store.workout(r["workout_id"]))
 
     def plan_markup(self, plan_id: int) -> InlineKeyboardMarkup | None:
         plan = self.store.plan(plan_id)
@@ -233,6 +355,8 @@ class CoachBot:
             return InlineKeyboardMarkup([[InlineKeyboardButton(self.t("✏️ Change this plan"), callback_data=f"c:{plan_id}")]])
         if not plan or plan["status"] != "draft":
             return None
+        if (self.store.get("review") or {}).get("plan_id") == plan_id:
+            return None  # being discussed one by one
         ws = self.store.workouts(plan_id)
         toggles = [InlineKeyboardButton(f"{'✅' if w['approved'] else '⬜'} {i}", callback_data=f"t:{w['id']}")
                    for i, w in enumerate(ws, 1)]
@@ -261,7 +385,7 @@ class CoachBot:
             lines.append("   " + w["description"].strip().replace("\n", "\n   "))
             lines.append("")
         markup = self.plan_markup(plan_id)
-        if plan["status"] == "draft":
+        if plan["status"] == "draft" and markup:
             lines.append(self.t("Tap a number to include/exclude it, then write the ✅ workouts to your calendar."))
             if self.staff.replaces_calendar(plan_id, self.today()):
                 lines.append(self.t("Writing replaces the workouts of the previous version in these days."))
@@ -319,6 +443,21 @@ class CoachBot:
             await q.answer(self.t("Plan discarded"))
             await q.edit_message_reply_markup(None)
 
+        elif kind == "v":
+            action, _, wid = arg.partition(":")
+            r = self.store.get("review")
+            if not r or str(r.get("workout_id")) != wid:
+                await q.answer(self.t("This plan is not open anymore."))
+                return
+            await q.answer()
+            await q.edit_message_reply_markup(None)
+            if action == "ok":
+                await self.approve_current(bot)
+            elif action == "rest":
+                await self.approve_current(bot, rest=True)
+            elif action == "skip":
+                await self.skip_current(bot)
+
         elif kind == "r":
             await q.answer(self.t("Writing to intervals.icu…"))
             written, errors = await self.staff.write_races(self.today())
@@ -334,7 +473,9 @@ class CoachBot:
             await q.answer()
             minutes = json.loads(plan["minutes_json"] or "{}") if plan else {}
             for role, text in minutes.items():
-                title, emoji, _ = prompts.ROLES[role]
+                if role not in prompts.ROLES:
+                    continue
+                title, emoji = prompts.ROLES[role][:2]
                 await self.send(bot, f"{emoji} {title}\n\n{text}")
 
         elif kind == "s":
@@ -360,6 +501,10 @@ class CoachBot:
                     await self.run_meeting(bot, "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. "
                                                 "Your first assessment and plan follow in a few minutes.", initial=True)
                     await self.ask_next(bot)
+                return
+
+            if self.store.get("review") and not self.store.get("awaiting_feedback"):
+                await self.review_text(bot, text)
                 return
 
             plan_id = self.store.get("awaiting_feedback")
@@ -394,7 +539,7 @@ class CoachBot:
     async def revise_and_send(self, bot, plan_id: int, feedback: str) -> None:
         await self.send(bot, self.t("🧠 The head coach is making a new version of the plan…"))
         new_id = await self.staff.revise_plan(plan_id, feedback, self.today())
-        await self.send_plan(bot, new_id, with_report=True)
+        await self.deliver_plan(bot, new_id)
 
     async def cmd_change(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         text = update.message.text.partition(" ")[2].strip()

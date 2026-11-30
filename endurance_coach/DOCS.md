@@ -59,6 +59,11 @@ You can change a plan before **and after** it is written to your calendar:
 
 The head coach makes a new version and sends it for approval. When you tap **Write**, the workouts of the old version from today onwards are removed from your intervals.icu calendar and replaced. Days that are already past, and a session you already did today, are left alone.
 
+### A conversation, not a form
+- **Your team**: pick the coaches you want with the `team` option. Only they join the weekly meeting.
+- **Morning check-ins**: on `wellbeing_days` the head coach starts a short conversation ("how do the legs feel after Sunday?"). Just answer like you would to a person. Anything relevant (bad sleep, stress at work, a niggle, a cold) is passed on to the whole team and taken into account in the next plan and the go/skip advice.
+- **Going through the plan**: after the review the coach shows session 1. Say "ok" (or tap ✅ Akkoord) and it's in your calendar; ask a question or say what you want different ("10 minutes shorter", "can this be on Thursday?") and you get an adjusted version to agree on. Then session 2, and so on. "De rest ook akkoord" puts the remaining sessions in at once. Fixed sessions go in automatically.
+
 ### Races
 Your races go into the intervals.icu calendar as real race events (A = main goal, B = important, C = training race), after you approve them:
 - The intake saves every race with its date, distance, priority and goal, and offers a button to add them.
@@ -89,6 +94,9 @@ When a new version is pushed to the repository, Home Assistant shows an update f
 | `long_session_minutes` | Minimum duration that counts as the long session. |
 | `fallback_meeting_time` | If no meeting was held yet, it happens at this time on the last meeting day. |
 | `run_target` | `pace` (default): every run step gets a pace range like `- 2km 4:45-5:00/km Pace`. `heart_rate`: HR zones instead. |
+| `team` | Which coaches are on your team: `analyst` (sports scientist), `recovery`, `nutrition`, `swim`, `bike`, `run`, `triathlon`, `strength` (strength & mobility), `mental` (mental coach). The head coach is always there. Fewer coaches = cheaper meetings. |
+| `wellbeing_days` / `wellbeing_time` | Mornings on which the head coach asks how you're doing (default Monday and Thursday at 07:30). Leave the list empty to turn it off. |
+| `plan_review` | `one_by_one` (default): after the meeting the coach goes through the sessions with you one at a time; each one you approve goes into your calendar right away. `all_at_once`: the whole plan with tick boxes. |
 | `heart_rate_guidance` | `true`: the coaches may give heart-rate caps (e.g. on easy runs). `false`: no heart-rate targets, caps or advice in plans and messages; they still use HR/HRV silently as a fatigue or illness signal. |
 | `morning_time` | When flexible sessions are moved forward and optional sessions get their go/skip advice. |
 | `write_notes_to_intervals` | Save your check-in answers in the activity description in intervals.icu. |

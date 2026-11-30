@@ -15,7 +15,9 @@ First time: the head coach starts with an intake (goals, history, availability, 
 
 Busy weeks: sessions can be fixed (/fixed), flexible within a group of days (e.g. Mon or Tue) or optional. If you skip a flexible session, I move it to the next day of its window in the morning. For optional sessions you get a go/skip advice that morning.
 
-Weekend: after your long session the staff meets and sends a review + plan. Tick the workouts you want and tap "Write to intervals.icu". Nothing goes on your calendar without your approval. You can change a plan at any time: just ask, or use /change.
+Weekend: after your long session the team meets and sends a review. Then we go through next week's sessions one by one: say OK and it goes into your calendar, or tell me what you'd like different. Nothing goes on your calendar without your approval. You can change a plan at any time: just ask, or use /change.
+
+A few mornings a week I'll ask how you're doing. What you tell me reaches the whole team. Which coaches are on your team is a setting of the add-on.
 
 Commands
 /intake – (re)do the intake conversation
@@ -40,7 +42,9 @@ De eerste keer begint de hoofdcoach met een intake (doelen, historie, beschikbaa
 
 Drukke weken: trainingen kunnen vast zijn (/fixed), flexibel binnen een groep dagen (bijv. ma of di) of optioneel. Sla je een flexibele training over, dan schuif ik hem 's ochtends door naar de volgende dag. Voor optionele trainingen krijg je die ochtend een go/skip-advies.
 
-Weekend: na je lange training vergadert de staf en krijg je een terugblik + plan. Vink de trainingen aan die je wilt en tik op "Zet ✅ in intervals.icu". Zonder jouw akkoord komt er niets in je kalender. Je kunt een plan altijd aanpassen: vraag het gewoon, of gebruik /change.
+Weekend: na je lange training vergadert het team en krijg je een terugblik. Daarna lopen we de trainingen van volgende week één voor één door: zeg OK en hij staat in je kalender, of zeg wat je anders wilt. Zonder jouw akkoord komt er niets in je kalender. Je kunt een plan altijd aanpassen: vraag het gewoon, of gebruik /change.
+
+Een paar ochtenden per week vraag ik hoe het met je gaat. Wat je vertelt, hoort het hele team. Welke coaches in je team zitten, stel je in bij de add-on.
 
 Commando's
 /intake – de intake (opnieuw) doen
@@ -147,6 +151,15 @@ NL = {
     "🗑️ Removed: {name}": "🗑️ Verwijderd: {name}",
     "Use /races remove <number> (see /races).": "Gebruik /races remove <nummer> (zie /races).",
     "🔎 Looking for races in your profile…": "🔎 Ik zoek de wedstrijden in je profiel…",
+    "📊 The sports scientist is going through your numbers…": "📊 De sportwetenschapper duikt in je cijfers…",
+    "🗣️ The rest of the team is giving their input…": "🗣️ De rest van het team geeft input…",
+    "Let's go through next week's {n} sessions one by one.": "Laten we de {n} trainingen van volgende week één voor één doornemen.",
+    "OK like this, or would you like something different?": "Is dit goed zo, of wil je iets anders?",
+    "✅ OK": "✅ Akkoord",
+    "⏭️ Don't schedule": "⏭️ Niet inplannen",
+    "✅ The rest is fine too": "✅ De rest ook akkoord",
+    "✅ Done: {n} sessions are in your calendar. Have a good training week!":
+        "✅ Klaar: {n} trainingen staan in je kalender. Fijne trainingsweek!",
     "Fitness": "Fitheid", "Fatigue": "Vermoeidheid", "Form": "Vorm", "sleep": "slaap",
 }
 

@@ -50,7 +50,8 @@ class Store:
         # v0.3: flexible / optional sessions
         cols = {r["name"] for r in self.db.execute("PRAGMA table_info(workouts)")}
         for col, ddl in [("flex_until", "TEXT"), ("optional", "INTEGER DEFAULT 0"), ("condition", "TEXT"),
-                         ("advised_on", "TEXT"), ("fixed", "INTEGER DEFAULT 0")]:
+                         ("advised_on", "TEXT"), ("fixed", "INTEGER DEFAULT 0"),
+                         ("review_state", "TEXT")]:
             if col not in cols:
                 self.db.execute(f"ALTER TABLE workouts ADD COLUMN {col} {ddl}")
         self.db.commit()
@@ -152,6 +153,14 @@ class Store:
 
     def workouts(self, plan_id: int) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM workouts WHERE plan_id=? ORDER BY date, id", (plan_id,)).fetchall()
+
+    def workout(self, workout_id: int) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM workouts WHERE id=?", (workout_id,)).fetchone()
+
+    def update_workout(self, workout_id: int, **fields: Any) -> None:
+        sets = ", ".join(f"{k}=?" for k in fields)
+        self.db.execute(f"UPDATE workouts SET {sets} WHERE id=?", (*fields.values(), workout_id))
+        self.db.commit()
 
     def toggle_workout(self, workout_id: int) -> None:
         self.db.execute("UPDATE workouts SET approved = 1 - approved WHERE id=? AND event_id IS NULL", (workout_id,))

@@ -27,6 +27,10 @@ class Config:
     morning_time: str = "06:30"
     run_target: str = "pace"  # pace | heart_rate
     heart_rate_guidance: bool = True
+    team: list[str] = field(default_factory=lambda: ["analyst", "recovery", "nutrition", "swim", "bike", "run", "triathlon"])
+    wellbeing_days: list[str] = field(default_factory=lambda: ["mon", "thu"])
+    wellbeing_time: str = "07:30"
+    plan_review: str = "one_by_one"  # one_by_one | all_at_once
     write_notes_to_intervals: bool = True
     ignore_types: list[str] = field(default_factory=lambda: ["Walk"])
 
