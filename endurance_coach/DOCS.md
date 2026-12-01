@@ -6,13 +6,13 @@
 
 # 🇳🇱 Handleiding
 
-Endurance Coach is je eigen AI-coachingsteam voor zwemmen, fietsen en hardlopen. Een hoofdcoach en specialisten volgen je trainingen in intervals.icu, vragen na elke training hoe het ging, vergaderen één keer per week en maken met jou het plan voor de volgende week. Je praat met je coach via **Telegram** of via **Coach** in het zijmenu van Home Assistant; dat is hetzelfde gesprek.
+Endurance Coach is je eigen AI-coachingsteam voor zwemmen, fietsen en hardlopen. Een hoofdcoach en specialisten volgen je trainingen in intervals.icu, vragen na elke training hoe het ging, vergaderen één keer per week en maken met jou het plan voor de volgende week. Je praat met je coach via **Coach** in het zijmenu van Home Assistant, en als je wilt ook via **Telegram**; dat is hetzelfde gesprek. Meerdere mensen in huis kunnen elk een eigen coach hebben (zie *Meerdere gebruikers*).
 
 ## Wat heb je nodig
 
 - Een **intervals.icu**-account (gratis) waar je horloge direct mee synchroniseert (bijv. Garmin, Coros, Polar, Suunto, Wahoo).
 - Een **API-sleutel van een AI-aanbieder**: Anthropic (Claude), OpenAI (GPT), Google (Gemini) of Mistral. Je betaalt de aanbieder voor wat de coach gebruikt: ongeveer €1–10 per maand, afhankelijk van de aanbieder (zie stap 3).
-- **Telegram** op je telefoon, voor de bot van je coach.
+- Optioneel: **Telegram** op je telefoon, om ook daar met je coach te praten. Zonder Telegram praat je in Home Assistant en krijg je meldingen via de Home Assistant-app.
 
 Het instellen duurt ongeveer 10 minuten. Houd een notitie open om de codes in te plakken.
 
@@ -152,6 +152,22 @@ De app zet **Coach** in het zijmenu van Home Assistant (zet **In zijbalk tonen**
 - Wat je daar typt, wordt verwerkt alsof je het in Telegram stuurde, en verschijnt in Telegram als "🏠 Jij (in Home Assistant): …". Knoppen werken op beide plekken.
 - De knoppen boven het tekstvak zijn snelkoppelingen met een korte uitleg: 🎯 Doelen, 📅 Mijn plan, 📓 Logboek, 📊 Hoe sta ik ervoor, 📌 Vaste trainingen, 👤 Profiel, 👥 Stafvergadering, ❓ Uitleg.
 - Werkt ook in de Home Assistant-app op je telefoon.
+- Rechtsboven zit **⚙️ Instellingen**: daar pas je je eigen instellingen aan (intervals.icu, team, dagen en tijden, trainingsdoelen, meldingen, Telegram). Voor de eigenaar zijn dat dezelfde instellingen als op de tab Configuratie.
+
+## Meerdere gebruikers
+Iedereen in huis met een eigen Home Assistant-account kan een eigen coach krijgen, bijvoorbeeld je partner. Ieder heeft een eigen gesprek, eigen gegevens (profiel, doelen, logboek, plannen) en eigen instellingen, en ziet alleen die van zichzelf.
+
+1. Ga naar de tab **Configuratie** van de app, groep **Gebruikers**:
+   - **Jij (de eigenaar)**: je eigen gebruikersnaam in Home Assistant. Het bestaande gesprek en de instellingen op de tab Configuratie zijn van jou. Laat je het leeg, dan is dat het eigenaar-account van Home Assistant.
+   - **Andere gebruikers**: de gebruikersnaam van je partner (en wie er nog meer een coach krijgt). Je vindt gebruikersnamen bij Instellingen → Personen → Gebruikers.
+   - **AI-sleutel delen**: aan = de anderen gebruiken jouw AI-sleutel (de kosten lopen via jouw account). Ze kunnen in hun instellingen ook een eigen sleutel invullen. Uit = ze moeten een eigen sleutel gebruiken.
+2. Sla op en herstart de app.
+3. Je partner opent **Coach** in het zijmenu (ook als ze geen beheerder is) en vult bij ⚙️ Instellingen haar eigen intervals.icu-sleutel in (een eigen intervals.icu-account is nodig), kiest haar coaches en eventueel een telefoon voor meldingen, en slaat op. De coach zegt hallo en begint met de intake.
+
+Iemand die niet in de lijst staat, ziet in het zijmenu de melding dat hij nog geen coach heeft. Haal je iemand uit de lijst, dan stopt zijn coach, maar blijven zijn gegevens bewaard (in `/data/athletes/`), voor als je hem terugzet.
+
+## Meldingen in de Home Assistant-app
+Kies bij ⚙️ Instellingen → Meldingen je telefoon (alle telefoons waarop de Home Assistant-app is ingelogd, staan erin) en tik op **Stuur een test**. Als de coach je iets stuurt terwijl je niet in de chat zit, bijvoorbeeld de vraag hoe je training ging, krijg je een melding; tik erop en de chat gaat open. Zit je in de chat of heb je net iets geschreven, dan komt er geen melding, en tijdens een vergadering krijg je er niet één per bericht.
 
 ## Instellingen
 Elke instelling heeft ook een korte uitleg op de tab Configuratie zelf.
@@ -163,7 +179,7 @@ Elke instelling heeft ook een korte uitleg op de tab Configuratie zelf.
 | **AI** (verplicht) | Aanbieder, API-sleutel | `anthropic`, `openai`, `gemini` of `mistral`. |
 | | Niveau | `recommended`, `most capable`, `cheaper` of `cheapest`; zie stap 3 voor het model per aanbieder. |
 | | Eigen model | Optioneel: een model-ID van de aanbieder in plaats van het niveau. |
-| **Telegram** | Bot-token, Chat-ID | Zie stap 1 en 5. |
+| **Telegram** (optioneel) | Bot-token, Chat-ID | Zie stap 1 en 5. Leeg = alleen via Home Assistant. |
 | **Coach** | Taal | English, Nederlands, Deutsch, Français, Español of Italiano. De coaches schrijven in die taal; in het Nederlands zijn ook knoppen, kalendernotities en datums Nederlands. |
 | | Tijdzone | `auto` = de tijdzone van Home Assistant. |
 | **Team** | | Je coaches: `analyst` (sportwetenschapper), `recovery` (herstel), `nutrition` (voeding), `swim`, `bike`, `run`, `triathlon`, `strength` (kracht & mobiliteit), `mental` (mentaal). De hoofdcoach is er altijd. Minder coaches = goedkopere vergaderingen. |
@@ -180,6 +196,8 @@ Elke instelling heeft ook een korte uitleg op de tab Configuratie zelf.
 | **Trainingsdoelen** | Zwemmen, Fietsen, Hardlopen | Hoe trainingsstappen worden ingesteld: tempo (zwemmen per 100 m, lopen per km), vermogen (fietsen, % van FTP) of hartslag, als **zone** (bijv. `Z2 Pace`) of **bereik** (bijv. `4:45-5:00/km Pace`). Standaard: zwemmen tempozone, fietsen vermogensbereik, lopen tempobereik. |
 | | Hartslagadvies | Uit = geen hartslagdoelen, -grenzen of -advies. De coaches gebruiken hartslag en HRV wel stil als signaal van vermoeidheid of ziekte. |
 | **Geen check-in voor** | | Activiteitsoorten zonder check-in (bijv. `Walk`). |
+| **Meldingen in de Home Assistant-app** | Meldingsdienst | Bijv. `mobile_app_pixel_8`. Makkelijker te kiezen bij ⚙️ Instellingen in het paneel. |
+| **Gebruikers** | Jij, Andere gebruikers, AI-sleutel delen | Zie *Meerdere gebruikers*. |
 
 ## Commando's
 Commando's werken in Telegram (tik op **/** of de menuknop voor de lijst met uitleg) en in het zijmenu.
@@ -213,7 +231,10 @@ Elk ander bericht gaat naar de hoofdcoach. Zolang er een check-in openstaat, tel
 - De coach is **geen arts** en geeft geen medisch advies. Bij pijn, ziekte of twijfel: ga naar een arts of fysiotherapeut.
 
 ## Problemen oplossen
-- **De app start niet of stopt meteen**: kijk op de tab **Log**. Daar staat welke instelling ontbreekt.
+- **De app start niet of stopt meteen**: kijk op de tab **Log**.
+- **Het paneel vraagt om instellingen**: vul je intervals.icu-sleutel in bij ⚙️ Instellingen (en een AI-sleutel als die niet gedeeld wordt).
+- **"Je hebt nog geen coach"**: de beheerder moet je gebruikersnaam toevoegen bij Configuratie → Gebruikers → Andere gebruikers.
+- **Na de update ziet de verkeerde persoon het bestaande gesprek**: vul bij Configuratie → Gebruikers → Jij je eigen gebruikersnaam in en herstart de app.
 - **"API key was rejected"**: de sleutel van intervals.icu of de AI-aanbieder klopt niet, of er is geen tegoed.
 - **De bot antwoordt niet**: is de app gestart? Klopt het Chat-ID? Gebruikt een andere app of computer hetzelfde bot-token? Dat kan maar op één plek tegelijk.
 - **Geen check-in na een training**: activiteiten die alleen via Strava in intervals.icu komen, zijn niet via de API beschikbaar. Koppel je horloge direct aan intervals.icu. Bij de eerste start slaat de bot bestaande activiteiten over en checkt hij alleen in bij nieuwe.
@@ -224,13 +245,13 @@ Elk ander bericht gaat naar de hoofdcoach. Zolang er een check-in openstaat, tel
 
 # 🇬🇧 Guide
 
-Endurance Coach is your own AI coaching staff for swimming, cycling and running. A head coach and specialists follow your training in intervals.icu, ask after every session how it went, meet once a week and plan your next week with you. You talk to your coach in **Telegram** or in **Coach** in the Home Assistant sidebar; it's the same conversation.
+Endurance Coach is your own AI coaching staff for swimming, cycling and running. A head coach and specialists follow your training in intervals.icu, ask after every session how it went, meet once a week and plan your next week with you. You talk to your coach in **Coach** in the Home Assistant sidebar, and if you like in **Telegram** too; it's the same conversation. Several people in a household can each have their own coach (see *Several users*).
 
 ## What you need
 
 - An **intervals.icu** account (free) that your watch syncs to directly (e.g. Garmin, Coros, Polar, Suunto, Wahoo).
 - An **API key from an AI provider**: Anthropic (Claude), OpenAI (GPT), Google (Gemini) or Mistral. You pay the provider for what the coach uses: roughly €1–10 a month depending on the provider (see step 3).
-- **Telegram** on your phone, for your coach's bot.
+- Optional: **Telegram** on your phone, to talk to your coach there too. Without Telegram you chat in Home Assistant and get notifications through the Home Assistant app.
 
 Setting up takes about 10 minutes. Keep a note open to paste the codes into.
 
@@ -370,6 +391,22 @@ The app adds **Coach** to the Home Assistant sidebar (turn on **Show in sidebar*
 - What you type there is handled as if you sent it in Telegram, and shows up in Telegram as "🏠 You (in Home Assistant): …". Buttons work in both places.
 - The buttons above the text box are shortcuts with a short explanation: 🎯 Goals, 📅 My plan, 📓 Logbook, 📊 How am I doing, 📌 Fixed sessions, 👤 Profile, 👥 Staff meeting, ❓ Help.
 - It also works in the Home Assistant app on your phone.
+- At the top right is **⚙️ Settings**: your own settings (intervals.icu, team, days and times, training targets, notifications, Telegram). For the owner these are the same settings as on the Configuration tab.
+
+## Several users
+Everyone in the household with their own Home Assistant account can get their own coach, e.g. your partner. Everyone has their own conversation, their own data (profile, goals, logbook, plans) and settings, and only sees their own.
+
+1. Open the app's **Configuration** tab, group **Users**:
+   - **You (the owner)**: your own Home Assistant username. The existing conversation and the settings on the Configuration tab are yours. Empty = Home Assistant's owner account.
+   - **Other users**: your partner's username (and anyone else who gets a coach). Usernames are under Settings → People → Users.
+   - **Share the AI key**: on = the others use your AI key (the costs are on your account). They can also enter their own key in their settings. Off = they must use their own key.
+2. Save and restart the app.
+3. Your partner opens **Coach** in the sidebar (also without being an administrator), fills in their own intervals.icu key under ⚙️ Settings (they need their own intervals.icu account), picks their coaches and optionally a phone for notifications, and saves. The coach says hello and starts the intake.
+
+Someone who isn't on the list sees a message in the sidebar that they don't have a coach yet. Take someone off the list and their coach stops, but their data is kept (in `/data/athletes/`) in case you add them again.
+
+## Notifications in the Home Assistant app
+Under ⚙️ Settings → Notifications, pick your phone (every phone logged in to the Home Assistant app is listed) and tap **Send a test**. When the coach writes while you're not in the chat, e.g. to ask how your training went, you get a notification; tap it to open the chat. While you're in the chat or just wrote something, there's no notification, and during a meeting you don't get one per message.
 
 ## Settings
 Every setting also has a short explanation on the Configuration tab itself.
@@ -381,7 +418,7 @@ Every setting also has a short explanation on the Configuration tab itself.
 | **AI** (required) | Provider, API key | `anthropic`, `openai`, `gemini` or `mistral`. |
 | | Level | `recommended`, `most capable`, `cheaper` or `cheapest`; see step 3 for the model per provider. |
 | | Own model | Optional: a model ID of the provider instead of the level. |
-| **Telegram** | Bot token, Chat ID | See steps 1 and 5. |
+| **Telegram** (optional) | Bot token, Chat ID | See steps 1 and 5. Empty = only through Home Assistant. |
 | **Coach** | Language | English, Nederlands, Deutsch, Français, Español or Italiano. The coaches write in it; in Dutch the buttons, calendar notes and dates are Dutch too. |
 | | Timezone | `auto` = the timezone of Home Assistant. |
 | **Team** | | Your coaches: `analyst` (sports scientist), `recovery`, `nutrition`, `swim`, `bike`, `run`, `triathlon`, `strength` (strength & mobility), `mental`. The head coach is always there. Fewer coaches = cheaper meetings. |
@@ -398,6 +435,8 @@ Every setting also has a short explanation on the Configuration tab itself.
 | **Training targets** | Swim, Bike, Run | How workout steps are set: pace (swim per 100 m, run per km), power (bike, % of FTP) or heart rate, as a **zone** (e.g. `Z2 Pace`) or a **range** (e.g. `4:45-5:00/km Pace`). Defaults: swim pace zone, bike power range, run pace range. |
 | | Heart-rate advice | Off = no heart-rate targets, caps or advice. The coaches still use heart rate and HRV quietly as a sign of fatigue or illness. |
 | **No check-in for** | | Activity types without a check-in (e.g. `Walk`). |
+| **Notifications in the Home Assistant app** | Notify service | E.g. `mobile_app_pixel_8`. Easier to pick under ⚙️ Settings in the panel. |
+| **Users** | You, Other users, Share the AI key | See *Several users*. |
 
 ## Commands
 Commands work in Telegram (tap **/** or the menu button for the list with explanations) and in the sidebar.
@@ -431,7 +470,10 @@ Any other message goes to the head coach. While a check-in is open, your next me
 - The coach is **not a doctor** and gives no medical advice. With pain, illness or doubt: see a doctor or physiotherapist.
 
 ## Troubleshooting
-- **The app doesn't start or stops right away**: look at the **Log** tab. It says which setting is missing.
+- **The app doesn't start or stops right away**: look at the **Log** tab.
+- **The panel asks for settings**: fill in your intervals.icu key under ⚙️ Settings (and an AI key if it isn't shared).
+- **"You don't have a coach yet"**: the administrator has to add your username under Configuration → Users → Other users.
+- **After the update the wrong person sees the existing conversation**: fill in your own username under Configuration → Users → You and restart the app.
 - **"API key was rejected"**: the intervals.icu or AI provider key is wrong, or there's no credit.
 - **The bot doesn't answer**: is the app started? Is the Chat ID right? Does another app or computer use the same bot token? That only works in one place at a time.
 - **No check-in after a training**: activities that reach intervals.icu only through Strava aren't available via its API. Connect your watch to intervals.icu directly. On first start the bot skips existing activities and only checks in on new ones.

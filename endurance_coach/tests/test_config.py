@@ -224,11 +224,11 @@ def test_fresh_install_auto_timezone(addon_dir, monkeypatch):
     assert cfg.timezone == "Europe/Brussels" and cfg.poll_minutes == 25 and cfg.morning_time == "08:00"
 
 
-def test_missing_keys_stop_with_clear_message(addon_dir, monkeypatch):
+def test_missing_keys_dont_stop_the_add_on(addon_dir, monkeypatch):
+    # Since 1.1 the panel shows what is missing; Telegram isn't needed at all.
     (addon_dir / "options.json").write_text(json.dumps(ADDON["options"]))
     monkeypatch.setattr(config.Supervisor, "from_env", classmethod(lambda cls: None))
-    with pytest.raises(SystemExit, match="intervals.icu → API key"):
-        config.load()
+    assert config.missing_settings(config.load()) == ["intervals", "ai"]
 
 
 def test_no_heart_rate_means_no_heart_rate_targets():

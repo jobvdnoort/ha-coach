@@ -17,7 +17,7 @@ Busy weeks: sessions can be fixed (/fixed), flexible within a group of days (e.g
 
 Weekend: after your long session the team meets and sends a review. Then we go through next week's sessions one by one: say OK and it goes into your calendar, or tell me what you'd like different. Nothing goes on or comes off your calendar without your approval; /restore puts back what was replaced. You can change a plan at any time: just ask, or use /change.
 
-A few mornings a week I'll ask how you're doing. What you tell me reaches the whole team. Which coaches are on your team is a setting of the add-on.
+A few mornings a week I'll ask how you're doing. What you tell me reaches the whole team. Which coaches are on your team, you choose under ⚙️ Settings in the Coach panel in Home Assistant.
 
 Commands
 /intake – (re)do the intake conversation
@@ -47,7 +47,7 @@ Drukke weken: trainingen kunnen vast zijn (/fixed), flexibel binnen een groep da
 
 Weekend: na je lange training vergadert het team en krijg je een terugblik. Daarna lopen we de trainingen van volgende week één voor één door: zeg OK en hij staat in je kalender, of zeg wat je anders wilt. Zonder jouw akkoord komt er niets in of uit je kalender; /herstel zet terug wat vervangen is. Je kunt een plan altijd aanpassen: vraag het gewoon, of gebruik /change.
 
-Een paar ochtenden per week vraag ik hoe het met je gaat. Wat je vertelt, hoort het hele team. Welke coaches in je team zitten, stel je in bij de add-on.
+Een paar ochtenden per week vraag ik hoe het met je gaat. Wat je vertelt, hoort het hele team. Welke coaches in je team zitten, kies je bij ⚙️ Instellingen in het Coach-paneel in Home Assistant.
 
 Commando's
 /intake – de intake (opnieuw) doen
@@ -194,6 +194,8 @@ NL = {
         "Ik zie dat je {names} van vandaag nog niet gedaan hebt (of hij is nog niet binnengekomen). Alles oké?",
     " and ": " en ",
     "You (in Home Assistant)": "Jij (in Home Assistant)",
+    "Your coach": "Je coach",
+    "This is how your coach lets you know there's a message for you.": "Zo laat je coach weten dat er een bericht voor je is.",
     # Telegram command menu
     "Your goals and progress: races, weight, getting fitter": "Je doelen en voortgang: wedstrijd, gewicht, fitter worden",
     "This week's sessions": "De trainingen van deze week",

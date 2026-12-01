@@ -1,24 +1,25 @@
-"""Telegram bot: check-ins after each training, chat, weekly meeting and plan approval."""
+"""One athlete's coach: check-ins after each training, chat, weekly meeting and plan approval.
+The athlete talks to it in the Home Assistant panel and, if they set it up, in Telegram (same conversation)."""
 
 import asyncio
 import json
 import logging
 import time
 from datetime import date, datetime, timedelta
-from datetime import time as dtime
 from zoneinfo import ZoneInfo
 
 from types import SimpleNamespace
 
 from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.error import BadRequest
+from telegram.error import BadRequest, InvalidToken
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
-from . import panel, prompts
-from .config import DAY_NAMES, Config
+from . import prompts
+from .config import DAY_NAMES, Config, missing_settings
 from .datapack import FEEL_LABELS, SPORT_GROUP, metrics_snapshot, pace_str, summarize_wellness, weekly_totals
 from .intervals import Intervals
 from .llm import LLMError, make_llm
+from .schedule import Scheduler
 from .staff import Staff, week_key
 from .storage import Store
 from .texts import Texts
@@ -49,6 +50,23 @@ MENU_COMMANDS = [("goals", "Your goals and progress: races, weight, getting fitt
                  ("help", "All commands explained")]
 CHECKIN_TIMEOUT_H = 24
 QUIET_HOURS = (22, 8)  # no reminders between 22:00 and 08:00
+# Home Assistant app notifications: not while the athlete is in the chat, and not one per message of a meeting.
+ACTIVE_S = 120  # wrote or tapped something this recently: they're in the conversation
+VIEWING_S = 20  # the panel was open in front of them this recently
+NOTIFY_GAP_S = 300
+
+
+class NoTelegram:
+    """Stands in for the Telegram bot for athletes who only use the Home Assistant panel."""
+
+    async def send_message(self, *a, **k):
+        return SimpleNamespace(message_id=None)
+
+    async def edit_message_reply_markup(self, *a, **k):
+        return None
+
+    async def send_chat_action(self, *a, **k):
+        return None
 
 
 
@@ -86,15 +104,17 @@ class PanelQuery:
             self.coach.store.log_message("notice", text)
 
     async def edit_message_reply_markup(self, markup) -> None:
-        if self.message.message_id:
+        if self.message.message_id and self.coach.telegram_on:
             await self.coach.bot.edit_message_reply_markup(self.coach.chat_id, self.message.message_id,
                                                            reply_markup=markup)
 
 
 class CoachBot:
-    def __init__(self, cfg: Config, store: Store):
+    def __init__(self, cfg: Config, store: Store, home=None, name: str = ""):
         self.cfg = cfg
         self.store = store
+        self.home = home  # Home Assistant, for app notifications
+        self.name = name or "owner"
         self.tz = ZoneInfo(cfg.timezone)
         self.iv = Intervals(cfg.intervals_api_key, cfg.intervals_athlete_id)
         self.staff = Staff(make_llm(cfg.ai_provider, cfg.ai_api_key, cfg.model), self.iv, store, cfg.language,
@@ -106,33 +126,83 @@ class CoachBot:
         self.t = Texts(cfg.language)
         self.staff.today = self.today
         self.commands: dict = {}
+        for name, fn in [("start", self.cmd_help), ("help", self.cmd_help), ("meeting", self.cmd_meeting),
+                         ("plan", self.cmd_plan), ("status", self.cmd_status), ("profile", self.cmd_profile),
+                         ("skip", self.cmd_skip), ("checkin", self.cmd_checkin), ("intake", self.cmd_intake),
+                         ("fixed", self.cmd_fixed), ("change", self.cmd_change), ("races", self.cmd_races),
+                         ("goals", self.cmd_goals), ("doelen", self.cmd_goals),
+                         ("log", self.cmd_log), ("logboek", self.cmd_log),
+                         ("restore", self.cmd_restore), ("herstel", self.cmd_restore)]:
+            self.commands[name] = fn
         self.typing_until = 0.0
         self.busy = 0  # panel messages being handled
-        self.bot = None
+        self.bot = NoTelegram()
+        self.app: Application | None = None  # Telegram, when set up
+        self.telegram_on = False
+        self.telegram_error = ""
+        self.scheduler: Scheduler | None = None
+        self.tasks: set[asyncio.Task] = set()
+        self.last_active = 0.0  # the athlete wrote or tapped something (panel or Telegram)
+        self.last_viewed = 0.0  # the panel was open and visible
+        self.last_notified = 0.0
 
     def today(self) -> date:
         return datetime.now(self.tz).date()
 
+    def missing(self) -> list[str]:
+        """Settings the athlete still has to fill in (intervals, ai)."""
+        return missing_settings(self.cfg)
+
     async def send(self, bot, text: str, markup=None) -> None:
-        """Sends a coach message to Telegram and adds it to the conversation shown in the Home Assistant panel."""
+        """Sends a coach message to Telegram (if used) and adds it to the conversation shown in the panel."""
         self.typing_until = 0.0
         parts = chunks(text)
         for i, part in enumerate(parts):
             last = i == len(parts) - 1
             tg_id = None
-            try:
-                msg = await bot.send_message(self.chat_id, part, reply_markup=markup if last else None)
-                tg_id = msg.message_id
-            except Exception:
-                log.exception("Could not send a message to Telegram")
+            if self.telegram_on and self.chat_id:
+                try:
+                    msg = await bot.send_message(self.chat_id, part, reply_markup=markup if last else None)
+                    tg_id = msg.message_id
+                except Exception:
+                    log.exception("Could not send a message to Telegram")
             self.store.log_message("coach", part.strip(), buttons_of(markup) if last else None, tg_id)
+        self.notify_soon(text)
+
+    def notify_soon(self, text: str) -> None:
+        """A notification in the Home Assistant app, unless the athlete is in the conversation right now."""
+        if not self.home or not self.cfg.notify_service:
+            return
+        now = time.time()
+        if now - self.last_active < ACTIVE_S or now - self.last_viewed < VIEWING_S or now - self.last_notified < NOTIFY_GAP_S:
+            return
+        self.last_notified = now
+        body = " ".join(text.split())
+        body = body if len(body) <= 240 else body[:237].rstrip() + "…"
+        self.spawn(self._notify(body))
+
+    async def _notify(self, body: str) -> None:
+        try:
+            await self.home.notify(self.cfg.notify_service, "🏃 " + self.t("Your coach"), body)
+        except Exception as e:
+            log.warning("%s: could not send a notification via notify.%s: %s", self.name, self.cfg.notify_service, e)
+
+    def spawn(self, coro) -> None:
+        try:
+            task = asyncio.get_running_loop().create_task(coro)
+        except RuntimeError:
+            coro.close()
+            return
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
 
     async def typing(self, bot) -> None:
         self.typing_until = time.time() + 60
-        try:
-            await self.typing(bot)
-        except Exception:
-            pass
+        if self.telegram_on and self.chat_id:
+            try:
+                await bot.send_chat_action(self.chat_id, "typing")
+            except Exception:
+                pass
 
     async def set_markup(self, q, markup) -> None:
         """Changes the buttons under a message, in Telegram and in the panel."""
@@ -147,19 +217,22 @@ class CoachBot:
 
     # ---------------------------------------------------------------- the same conversation from the panel
     async def log_incoming(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        self.last_active = time.time()
         if update.message and update.message.text:
             self.store.log_message("user", update.message.text.strip())
 
     async def panel_text(self, text: str) -> None:
         """A message typed in the Home Assistant panel, handled exactly like one sent in Telegram."""
         text = text.strip()
-        if not text or not self.bot:
+        if not text:
             return
+        self.last_active = time.time()
         self.store.log_message("user", text)
-        try:
-            await self.bot.send_message(self.chat_id, "🏠 " + self.t("You (in Home Assistant)") + ": " + text)
-        except Exception:
-            log.warning("Could not mirror the panel message to Telegram")
+        if self.telegram_on and self.chat_id:
+            try:
+                await self.bot.send_message(self.chat_id, "🏠 " + self.t("You (in Home Assistant)") + ": " + text)
+            except Exception:
+                log.warning("Could not mirror the panel message to Telegram")
         update = SimpleNamespace(message=SimpleNamespace(text=text), callback_query=None, effective_chat=None)
         if text.startswith("/"):
             name = text[1:].split(maxsplit=1)[0].split("@")[0].lower() if len(text) > 1 else ""
@@ -170,8 +243,9 @@ class CoachBot:
 
     async def panel_button(self, log_id: int, data: str) -> None:
         row = self.store.message(log_id)
-        if not row or not self.bot:
+        if not row:
             return
+        self.last_active = time.time()
         label = next((b["text"] for r in json.loads(row["buttons"] or "[]") for b in r if b["data"] == data), None)
         if label is None:
             return  # the buttons have changed in the meantime
@@ -190,49 +264,118 @@ class CoachBot:
             self.busy -= 1
 
     def panel_state(self) -> dict:
-        return {"typing": self.busy > 0 or time.time() < self.typing_until, "ready": bool(self.chat_id)}
+        return {"typing": self.busy > 0 or time.time() < self.typing_until, "ready": not self.missing()}
 
     # ---------------------------------------------------------------- setup
-    def build(self) -> Application:
-        app = Application.builder().token(self.cfg.telegram_bot_token).concurrent_updates(True).post_init(self.post_init)\
-            .post_shutdown(self.post_shutdown).build()
+    def build(self) -> Application | None:
+        """The Telegram side, when the athlete has a bot token. Without a chat id the bot only tells its chat id."""
+        if not self.cfg.telegram_bot_token:
+            return None
+        app = Application.builder().token(self.cfg.telegram_bot_token).concurrent_updates(True).build()
+        self.app = app
         if not self.chat_id:
             app.add_handler(MessageHandler(filters.ALL, self.setup_reply))
             return app
 
         me = filters.Chat(chat_id=self.chat_id)
         app.add_handler(MessageHandler(filters.TEXT & me, self.log_incoming), group=-1)
-        for name, fn in [("start", self.cmd_help), ("help", self.cmd_help), ("meeting", self.cmd_meeting),
-                         ("plan", self.cmd_plan), ("status", self.cmd_status), ("profile", self.cmd_profile),
-                         ("skip", self.cmd_skip), ("checkin", self.cmd_checkin), ("intake", self.cmd_intake),
-                         ("fixed", self.cmd_fixed), ("change", self.cmd_change), ("races", self.cmd_races),
-                         ("goals", self.cmd_goals), ("doelen", self.cmd_goals),
-                         ("log", self.cmd_log), ("logboek", self.cmd_log),
-                         ("restore", self.cmd_restore), ("herstel", self.cmd_restore)]:
+        for name, fn in self.commands.items():
             app.add_handler(CommandHandler(name, fn, filters=me))
-            self.commands[name] = fn
         app.add_handler(CallbackQueryHandler(self.on_button))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & me, self.on_text))
         app.add_handler(MessageHandler(filters.COMMAND & me, self.unknown_command))
         app.add_error_handler(self.on_error)
-
-        jq = app.job_queue
-        jq.run_repeating(self.poll_job, interval=max(2, self.cfg.poll_minutes) * 60, first=20)
-        if self.cfg.meeting_weekdays:
-            hh, mm = (int(x) for x in self.cfg.meeting_time.split(":"))
-            last_day = self.cfg.meeting_weekdays[-1]
-            # python-telegram-bot numbers days 0=Sunday..6=Saturday
-            jq.run_daily(self.fallback_meeting_job, time=dtime(hh, mm, tzinfo=self.tz), days=((last_day + 1) % 7,))
-        mh, mm2 = (int(x) for x in self.cfg.morning_time.split(":"))
-        jq.run_daily(self.morning_job, time=dtime(mh, mm2, tzinfo=self.tz))
-        if self.cfg.missed_check_time:
-            xh, xm = (int(x) for x in self.cfg.missed_check_time.split(":"))
-            jq.run_daily(self.missed_job, time=dtime(xh, xm, tzinfo=self.tz))
-        days = tuple((DAY_NAMES.index(d) + 1) % 7 for d in self.cfg.wellbeing_days if d in DAY_NAMES)
-        if days:
-            wh, wm = (int(x) for x in self.cfg.wellbeing_time.split(":"))
-            jq.run_daily(self.wellbeing_job, time=dtime(wh, wm, tzinfo=self.tz), days=days)
         return app
+
+    def ctx(self) -> SimpleNamespace:
+        """What the scheduled jobs get instead of Telegram's context."""
+        return SimpleNamespace(bot=self.bot)
+
+    def schedule(self) -> Scheduler:
+        cfg, sch = self.cfg, Scheduler(self.tz, self.name)
+
+        def job(fn):
+            async def run():
+                await fn(self.ctx())
+            run.__name__ = fn.__name__
+            return run
+
+        sch.repeating(job(self.poll_job), every_s=max(2, cfg.poll_minutes) * 60, first_s=20)
+        if cfg.meeting_weekdays:  # the fallback meeting: the day after the last meeting day
+            sch.daily(job(self.fallback_meeting_job), cfg.meeting_time, ((cfg.meeting_weekdays[-1] + 1) % 7,))
+        sch.daily(job(self.morning_job), cfg.morning_time)
+        if cfg.missed_check_time:
+            sch.daily(job(self.missed_job), cfg.missed_check_time)
+        days = tuple(DAY_NAMES.index(d) for d in cfg.wellbeing_days if d in DAY_NAMES)
+        if days:
+            sch.daily(job(self.wellbeing_job), cfg.wellbeing_time, days)
+        return sch
+
+    async def start(self) -> None:
+        """Starts this athlete's coach: Telegram (if set up) and the jobs, once the settings are complete."""
+        if self.cfg.telegram_bot_token:
+            self.spawn(self._start_telegram())
+        if self.missing():
+            log.info("%s: waiting for settings (%s) before coaching", self.name, ", ".join(self.missing()))
+            return
+        self.scheduler = self.schedule()
+        if self.store.get("profile"):
+            self.spawn(self.staff._refresh_gaps_quietly())
+            self.spawn(self.seed_log_quietly())
+        if not self.store.get("greeted"):
+            self.store.set("greeted", True)
+            await self.send(self.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
+            if not self.store.get("profile"):
+                self.spawn(self.begin_intake(self.bot))
+
+    async def _start_telegram(self) -> None:
+        delay = 30
+        while True:
+            app = self.build()
+            try:
+                await app.initialize()
+                await self.post_init(app)
+                await app.start()
+                await app.updater.start_polling(allowed_updates=["message", "callback_query"])
+                self.bot, self.telegram_on, self.telegram_error = app.bot, True, ""
+                log.info("%s: Telegram connected", self.name)
+                if not self.chat_id:
+                    log.info("%s: no Telegram chat id yet: send the bot a message to get it.", self.name)
+                return
+            except InvalidToken:
+                self.telegram_error = "token"
+                log.error("%s: Telegram refused the bot token. The panel keeps working.", self.name)
+                return
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                self.telegram_error = "network"
+                log.warning("%s: could not connect to Telegram (%s); trying again in %s s", self.name, e, delay)
+                try:
+                    await app.shutdown()
+                except Exception:
+                    pass
+                self.app = None
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 600)
+
+    async def stop(self) -> None:
+        if self.scheduler:
+            self.scheduler.stop()
+            self.scheduler = None
+        for task in list(self.tasks):
+            task.cancel()
+        app, self.app, self.telegram_on = self.app, None, False
+        self.bot = NoTelegram()
+        if app:
+            for step in (lambda: app.updater.stop() if app.updater and app.updater.running else None,
+                         lambda: app.stop() if app.running else None, app.shutdown):
+                try:
+                    result = step()
+                    if result is not None:
+                        await result
+                except Exception:
+                    log.debug("Stopping Telegram", exc_info=True)
 
     async def wellbeing_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         """A short 'how are you?' from the head coach; the answer flows into the normal chat and reaches the team."""
@@ -260,28 +403,10 @@ class CoachBot:
             await self.send(ctx.bot, self.t("☀️ Good morning!") + "\n\n" + "\n\n".join(messages))
 
     async def post_init(self, app: Application) -> None:
-        self.bot = app.bot
         try:
             await app.bot.set_my_commands([BotCommand(c, self.t(d)) for c, d in MENU_COMMANDS])
         except Exception:
             log.warning("Could not set the Telegram command menu")
-        try:
-            self.panel = await panel.start(self)
-        except Exception:
-            log.exception("Could not start the Home Assistant panel")
-            self.panel = None
-        if self.store.get("profile"):
-            app.create_task(self.staff._refresh_gaps_quietly())
-            app.create_task(self.seed_log_quietly())
-        if self.chat_id and not self.store.get("greeted"):
-            self.store.set("greeted", True)
-            await self.send(app.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
-            if not self.store.get("profile"):
-                app.create_task(self.begin_intake(app.bot))
-
-    async def post_shutdown(self, app: Application) -> None:
-        if getattr(self, "panel", None):
-            await self.panel.cleanup()
 
     async def begin_intake(self, bot) -> None:
         await self.send(bot, self.t("🤝 Let's start with an intake, like a first meeting with a new coach. "
@@ -296,7 +421,7 @@ class CoachBot:
         if update.effective_chat:
             await update.effective_chat.send_message(
                 f"Hi! Your chat id is {update.effective_chat.id}.\n"
-                "Put it on the add-on Configuration tab under Telegram → Chat ID and restart the add-on.")
+                "Put it in the Coach panel in Home Assistant: ⚙️ Settings → Telegram → Chat ID.")
 
     async def on_error(self, update: object, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         log.error("Unhandled error", exc_info=ctx.error)
@@ -692,6 +817,7 @@ class CoachBot:
         q = update.callback_query
         if not q or q.message is None or q.message.chat.id != self.chat_id:
             return
+        self.last_active = time.time()
         kind, _, arg = (q.data or "").partition(":")
         bot = ctx.bot
 

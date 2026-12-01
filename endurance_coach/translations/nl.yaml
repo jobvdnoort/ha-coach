@@ -117,3 +117,31 @@ configuration:
   ignore_types:
     name: Geen check-in voor
     description: Activiteitsoorten die geen check-in krijgen, bijv. Walk.
+  notify:
+    name: Meldingen in de Home Assistant-app
+    description: >-
+      Optioneel. De meldingsdienst van je telefoon, bijv. mobile_app_pixel_8 (Ontwikkelhulpmiddelen → Acties →
+      notify.mobile_app_…). Je krijgt een melding als de coach schrijft en je niet in de chat zit. Kan ook in het Coach-paneel.
+    fields:
+      service:
+        name: Meldingsdienst
+        description: bijv. mobile_app_pixel_8. Leeg = geen meldingen.
+  access:
+    name: Gebruikers
+    description: >-
+      Wie er een coach krijgt. Iedereen heeft een eigen gesprek, eigen gegevens en instellingen, en ziet alleen die
+      van zichzelf. Andere gebruikers vullen hun intervals.icu en andere instellingen zelf in, in het Coach-paneel (⚙️).
+    fields:
+      owner:
+        name: Jij (de eigenaar)
+        description: >-
+          Je gebruikersnaam in Home Assistant. De instellingen op deze pagina en het bestaande gesprek zijn van jou.
+          Leeg = het eigenaar-account van Home Assistant.
+      users:
+        name: Andere gebruikers
+        description: Gebruikersnamen in Home Assistant van de anderen die een eigen coach krijgen, bijv. je partner.
+      share_ai_key:
+        name: AI-sleutel delen
+        description: >-
+          Aan = andere gebruikers mogen de AI-sleutel van deze pagina gebruiken (de kosten lopen via jouw account).
+          Ze kunnen in het paneel altijd ook een eigen sleutel invullen. Uit = ze moeten een eigen sleutel gebruiken.

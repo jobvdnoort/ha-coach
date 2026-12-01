@@ -1,5 +1,5 @@
 name: Endurance Coach
-version: "1.0.2"
+version: "1.1.0"
 slug: endurance_coach
 description: AI triathlon coaching staff, powered by your intervals.icu data
 arch:
@@ -10,8 +10,12 @@ startup: application
 boot: auto
 # Needed to carry settings over from older versions.
 hassio_api: true
-# The Coach item in the Home Assistant sidebar: the same conversation as in Telegram.
+# Notifications in the Home Assistant app, and finding the Home Assistant owner account.
+homeassistant_api: true
+# The Coach item in the Home Assistant sidebar. Also for users who aren't administrators: the add-on itself
+# decides who gets a coach (access → owner / users) and shows everyone only their own conversation.
 ingress: true
+panel_admin: false
 ingress_port: 8099
 panel_icon: mdi:run-fast
 panel_title: Coach
@@ -61,6 +65,12 @@ options:
     heart_rate_guidance: true
   ignore_types:
     - Walk
+  notify:
+    service: ""
+  access:
+    owner: ""
+    users: []
+    share_ai_key: true
 schema:
   intervals:
     api_key: password
@@ -99,3 +109,10 @@ schema:
     heart_rate_guidance: bool
   ignore_types:
     - str
+  notify:
+    service: str?
+  access:
+    owner: str?
+    users:
+      - str
+    share_ai_key: bool

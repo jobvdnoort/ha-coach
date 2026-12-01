@@ -79,7 +79,46 @@
   }
   .error { color: #d9534f; font-size: 13px; padding: 0 4px 6px; display: none; }
   .error.on { display: block; }
-  @media (max-width: 520px) { #log { padding: 12px; } .msg, .buttons { max-width: 92%; } }
+  header .grow { flex: 1; min-width: 0; }
+  header .icon-btn {
+    flex: none; font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 12px; cursor: pointer;
+    background: var(--button); color: var(--button-text); border: 1px solid var(--border);
+  }
+  header .icon-btn:hover { border-color: var(--accent); }
+  .hidden { display: none !important; }
+  #settings { flex: 1; overflow-y: auto; padding: 16px; }
+  #settings .wrap { padding-bottom: 0; }
+  .intro { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px;
+           margin-bottom: 14px; line-height: 1.45; font-size: 14.5px; }
+  fieldset { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; margin: 0 0 14px;
+             padding: 12px 14px 14px; min-width: 0; }
+  legend { font-weight: 600; padding: 0 6px; font-size: 15px; }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 2px 0 0; line-height: 1.4; }
+  label.field { display: block; margin-top: 10px; font-size: 14px; }
+  label.field > span { display: block; margin-bottom: 4px; }
+  .field input[type=text], .field input[type=password], .field input[type=number], .field input[type=time], .field select {
+    width: 100%; font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .checks label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px;
+                  border: 1px solid var(--border); background: var(--bg); font-size: 14px; cursor: pointer; }
+  .switch { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; cursor: pointer; }
+  .inline { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .small-btn { font: inherit; font-size: 13.5px; padding: 7px 12px; border-radius: 10px; cursor: pointer;
+               background: var(--button); color: var(--button-text); border: 1px solid var(--border); }
+  .status { font-size: 13px; color: var(--muted); }
+  .status.ok { color: #2e9d5b; } .status.bad { color: #d9534f; }
+  .savebar { position: sticky; bottom: -16px; background: var(--bg); padding: 10px 0 18px; display: flex; gap: 10px;
+             align-items: center; }
+  .savebar button { height: 44px; padding: 0 22px; border-radius: 14px; border: 0; cursor: pointer;
+                    background: var(--accent); color: #fff; font: inherit; font-weight: 600; }
+  .noaccess { text-align: center; color: var(--muted); margin: 18vh auto 0; padding: 0 20px; line-height: 1.6;
+              max-width: 520px; }
+  .noaccess b { color: var(--text); }
+  @media (max-width: 520px) { #log, #settings { padding: 12px; } .msg, .buttons { max-width: 92%; }
+                              .grid2 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -94,10 +133,13 @@
     <polyline points="38,66 52,66 58,52 66,80 73,60 78,66 90,66" fill="none" stroke="#fff" stroke-width="6"
               stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
-  <div><h1>Endurance Coach</h1><div class="sub" id="sub"></div></div>
+  <div class="grow"><h1>Endurance Coach</h1><div class="sub" id="sub"></div></div>
+  <button type="button" class="icon-btn hidden" id="toggle"></button>
 </header>
+<div id="noaccess" class="noaccess hidden"></div>
+<div id="settings" class="hidden"><div class="wrap" id="settingsForm"></div></div>
 <div id="log"><div class="wrap" id="list"></div><div class="wrap"><div class="typing" id="typing"></div></div></div>
-<footer>
+<footer id="footer">
   <div class="wrap">
     <div class="error" id="error"></div>
     <div class="chips" id="chips"></div>
@@ -109,31 +151,112 @@
 </footer>
 <script>
 const T = {
-  en: { sub: "The same conversation as in Telegram", placeholder: "Message your coach…", send: "Send",
-        typing: "The coach is typing", empty: "No messages yet.\nEverything you and your coach write from now on, in Telegram or here, appears in this conversation.",
-        telegram: "Finish the Telegram setup first (Configuration tab → Telegram → Chat ID).", offline: "Can't reach the coach. Is the app running?",
+  en: { sub: "Your own conversation with your coach",
+        placeholder: "Message your coach…", send: "Send",
+        typing: "The coach is typing", empty: "No messages yet.\nEverything you and your coach write from now on, here or in Telegram, appears in this conversation.",
+        setup: "Fill in your settings first (⚙️ Settings).", offline: "Can't reach the coach. Is the app running?",
+        settings: "⚙️ Settings", chat: "💬 Chat",
+        noaccess: (u) => `<b>${u ? esc(u) + ", y" : "Y"}ou don't have a coach yet.</b><br>Ask the person who manages Home Assistant to add your username to the Endurance Coach add-on: Configuration → Users → Other users.`,
         chips: [["/goals", "🎯 Goals", "races, weight, fitter"], ["/plan", "📅 My plan", "this week's sessions"], ["/log", "📓 Logbook", "injuries, lessons, history"],
                 ["/status", "📊 How am I doing", "fitness, fatigue, volume"], ["/fixed", "📌 Fixed sessions", "the same every week"],
                 ["/profile", "👤 Profile", "what the coach knows"], ["/meeting", "👥 Staff meeting", "review, or a check mid-week"],
-                ["/help", "❓ Help", "all commands"]] },
-  nl: { sub: "Hetzelfde gesprek als in Telegram", placeholder: "Bericht aan je coach…", send: "Stuur",
-        typing: "De coach typt", empty: "Nog geen berichten.\nAlles wat jij en je coach vanaf nu schrijven, in Telegram of hier, komt in dit gesprek.",
-        telegram: "Rond eerst de Telegram-instelling af (tab Configuratie → Telegram → Chat-ID).", offline: "De coach is niet bereikbaar. Draait de app?",
+                ["/help", "❓ Help", "all commands"]],
+        s: {
+          welcome: "👋 Welcome! Before your coaching staff can start, connect your intervals.icu account" ,
+          welcomeAi: " and choose which AI key to use",
+          welcomeEnd: ". Then save: the coach says hello in the chat and starts with an intake.",
+          ownerNote: "These are your own settings; they're the same as on the add-on's Configuration tab. The AI and who gets a coach are set there.",
+          intervals: "intervals.icu", ivKey: "API key", ivKeyHint: "intervals.icu → Settings → Developer Settings → API key.",
+          ivId: "Athlete ID", ivIdHint: "Next to the API key, e.g. i123456. 0 = the owner of the key.",
+          notes: "Save my check-in answers in the activity description in intervals.icu", test: "Test connection",
+          testOk: (n) => `✓ Connected${n ? " as " + n : ""}`, testKey: "✗ The key isn't accepted", testNet: "✗ Can't reach intervals.icu",
+          saved: "•••••• saved (leave empty to keep)",
+          ai: "AI", aiShared: (p) => `Use the shared key of the household (${p})`, aiOwn: "Use my own key",
+          aiNoShared: "There's no shared AI key: fill in your own key.", provider: "Provider", aiKey: "API key", level: "Level",
+          levelHint: "recommended = best for coaching at a fair price; cheaper/cheapest = less thorough plans.",
+          coach: "Coach", language: "Language", timezone: "Timezone", tzAuto: "auto (Home Assistant's)",
+          team: "Your team", teamHint: "The head coach is always there.",
+          notify: "Notifications", notifyHint: "A notification on your phone (Home Assistant app) when the coach writes and you're not in the chat.",
+          device: "Phone", none: "— no notifications —", testNotify: "Send a test", notifyOk: "✓ Sent", notifyBad: "✗ Didn't work",
+          noDevices: "No phones with the Home Assistant app found. Install the app and log in, then reload this page.",
+          planning: "Planning", meetingDays: "Staff meeting days", meetingDaysHint: "The weekly meeting starts after your long session on one of these days.",
+          meetingTime: "Fallback meeting time", meetingTimeHint: "If there was no long session, the meeting is the day after, at this time.",
+          longSession: "Long session from (minutes)", longSessionHint: "0 = automatic, from your own long sessions.",
+          morning: "Morning message at", wellbeingDays: "Wellbeing questions on", wellbeingTime: "Wellbeing questions at",
+          missed: "Missed-session check at", missedHint: "Empty = off.", reminder: "Reminder after (hours)", reminderHint: "0 = no reminders.",
+          review: "Plan review", poll: "Check for new activities every (minutes)",
+          targets: "Training targets", swim: "Swim", bike: "Bike", run: "Run", hr: "Heart-rate advice",
+          ignore: "No check-in for", ignoreHint: "Activity types, comma separated, e.g. Walk, Yoga.",
+          telegram: "Telegram (optional)", telegramHint: "Also chat with your coach in Telegram. Create a bot with @BotFather and fill in its token; leave the chat ID at 0, save, and send your bot a message: it replies with your chat ID.",
+          botToken: "Bot token", chatId: "Chat ID", tgRemove: "Stop using Telegram",
+          tg: { off: "", connected: "✓ Connected", chat_id: "Connected. Send your bot a message to get your chat ID.", token: "✗ Telegram doesn't accept this token", network: "Can't reach Telegram, trying again…", connecting: "Connecting…" },
+          save: "Save", saving: "Saving…", savedOk: "✓ Saved", errors: "Please check: ",
+          err: { "telegram.in_use": "this Telegram bot is already used by someone else; make your own bot", save: "Home Assistant didn't accept the settings" },
+          days: { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" },
+          levels: { "recommended": "recommended", "most capable": "most capable", "cheaper": "cheaper", "cheapest": "cheapest" },
+          reviewOpts: { "session by session": "session by session", "all at once": "all at once" },
+        } },
+  nl: { sub: "Je eigen gesprek met je coach",
+        placeholder: "Bericht aan je coach…", send: "Stuur",
+        typing: "De coach typt", empty: "Nog geen berichten.\nAlles wat jij en je coach vanaf nu schrijven, hier of in Telegram, komt in dit gesprek.",
+        setup: "Vul eerst je instellingen in (⚙️ Instellingen).", offline: "De coach is niet bereikbaar. Draait de app?",
+        settings: "⚙️ Instellingen", chat: "💬 Chat",
+        noaccess: (u) => `<b>${u ? esc(u) + ", j" : "J"}e hebt nog geen coach.</b><br>Vraag degene die Home Assistant beheert om je gebruikersnaam toe te voegen in de add-on Endurance Coach: Configuratie → Gebruikers → Andere gebruikers.`,
         chips: [["/goals", "🎯 Doelen", "wedstrijd, afvallen, fitter"], ["/plan", "📅 Mijn plan", "trainingen van deze week"], ["/log", "📓 Logboek", "blessures, lessen, geschiedenis"],
                 ["/status", "📊 Hoe sta ik ervoor", "fitheid, vermoeidheid, volume"], ["/fixed", "📌 Vaste trainingen", "elke week hetzelfde"],
                 ["/profile", "👤 Profiel", "wat de coach van je weet"], ["/meeting", "👥 Stafvergadering", "terugblik, of een check midweek"],
-                ["/help", "❓ Uitleg", "alle commando's"]] },
+                ["/help", "❓ Uitleg", "alle commando's"]],
+        s: {
+          welcome: "👋 Welkom! Voordat je coachingstaf kan beginnen, koppel je je intervals.icu-account",
+          welcomeAi: " en kies je welke AI-sleutel je gebruikt",
+          welcomeEnd: ". Sla daarna op: de coach zegt hallo in de chat en begint met een intake.",
+          ownerNote: "Dit zijn je eigen instellingen; dezelfde als op de tab Configuratie van de add-on. De AI en wie er een coach krijgt, stel je daar in.",
+          intervals: "intervals.icu", ivKey: "API-sleutel", ivKeyHint: "intervals.icu → Settings → Developer Settings → API key.",
+          ivId: "Atleet-ID", ivIdHint: "Staat naast de API-sleutel, bijv. i123456. 0 = de eigenaar van de sleutel.",
+          notes: "Mijn antwoorden op de check-ins bewaren in de beschrijving van de activiteit in intervals.icu", test: "Verbinding testen",
+          testOk: (n) => `✓ Verbonden${n ? " als " + n : ""}`, testKey: "✗ De sleutel wordt niet geaccepteerd", testNet: "✗ intervals.icu is niet bereikbaar",
+          saved: "•••••• opgeslagen (leeg laten om te houden)",
+          ai: "AI", aiShared: (p) => `De gedeelde sleutel van het huishouden gebruiken (${p})`, aiOwn: "Mijn eigen sleutel gebruiken",
+          aiNoShared: "Er is geen gedeelde AI-sleutel: vul je eigen sleutel in.", provider: "Aanbieder", aiKey: "API-sleutel", level: "Niveau",
+          levelHint: "recommended = beste voor coaching tegen een redelijke prijs; cheaper/cheapest = minder grondige plannen.",
+          coach: "Coach", language: "Taal", timezone: "Tijdzone", tzAuto: "auto (die van Home Assistant)",
+          team: "Je team", teamHint: "De hoofdcoach is er altijd.",
+          notify: "Meldingen", notifyHint: "Een melding op je telefoon (Home Assistant-app) als de coach schrijft en je niet in de chat zit.",
+          device: "Telefoon", none: "— geen meldingen —", testNotify: "Stuur een test", notifyOk: "✓ Verstuurd", notifyBad: "✗ Lukte niet",
+          noDevices: "Geen telefoons met de Home Assistant-app gevonden. Installeer de app en log in, en laad deze pagina opnieuw.",
+          planning: "Planning", meetingDays: "Dagen van de stafvergadering", meetingDaysHint: "De wekelijkse vergadering begint na je lange training op een van deze dagen.",
+          meetingTime: "Tijd van de reservevergadering", meetingTimeHint: "Was er geen lange training, dan is de vergadering de dag erna, op deze tijd.",
+          longSession: "Lange training vanaf (minuten)", longSessionHint: "0 = automatisch, op basis van je eigen lange trainingen.",
+          morning: "Ochtendbericht om", wellbeingDays: "Welzijnsvragen op", wellbeingTime: "Welzijnsvragen om",
+          missed: "Controle gemiste training om", missedHint: "Leeg = uit.", reminder: "Herinnering na (uur)", reminderHint: "0 = geen herinneringen.",
+          review: "Plan doornemen", poll: "Nieuwe activiteiten zoeken elke (minuten)",
+          targets: "Trainingsdoelen", swim: "Zwemmen", bike: "Fietsen", run: "Lopen", hr: "Hartslagadvies",
+          ignore: "Geen check-in voor", ignoreHint: "Activiteitsoorten, met komma's, bijv. Walk, Yoga.",
+          telegram: "Telegram (optioneel)", telegramHint: "Ook via Telegram met je coach praten. Maak een bot met @BotFather en vul het token in; laat de chat-ID op 0, sla op en stuur je bot een bericht: hij antwoordt met je chat-ID.",
+          botToken: "Bot-token", chatId: "Chat-ID", tgRemove: "Telegram niet meer gebruiken",
+          tg: { off: "", connected: "✓ Verbonden", chat_id: "Verbonden. Stuur je bot een bericht om je chat-ID te krijgen.", token: "✗ Telegram accepteert dit token niet", network: "Telegram is niet bereikbaar, ik probeer het opnieuw…", connecting: "Verbinden…" },
+          save: "Opslaan", saving: "Opslaan…", savedOk: "✓ Opgeslagen", errors: "Controleer: ",
+          err: { "telegram.in_use": "deze Telegram-bot gebruikt iemand anders al; maak je eigen bot", save: "Home Assistant accepteerde de instellingen niet" },
+          days: { mon: "ma", tue: "di", wed: "wo", thu: "do", fri: "vr", sat: "za", sun: "zo" },
+          levels: { "recommended": "aanbevolen", "most capable": "sterkste", "cheaper": "goedkoper", "cheapest": "goedkoopst" },
+          reviewOpts: { "session by session": "training voor training", "all at once": "alles tegelijk" },
+          roles: { analyst: "Sportwetenschapper", recovery: "Herstelcoach", nutrition: "Voedingscoach", swim: "Zwemcoach",
+                   bike: "Fietscoach", run: "Hardloopcoach", triathlon: "Triatloncoach", strength: "Kracht- en mobiliteitscoach",
+                   mental: "Mentale coach" },
+        } },
 };
 let lang = (navigator.language || "en").toLowerCase().startsWith("nl") ? "nl" : "en";
-let rev = 0, ready = true, polling = null;
+let rev = 0, ready = true, polling = null, view = "chat", user = "", missing = [], settingsData = null, firstLoad = true;
 const byId = new Map();
 const $ = (id) => document.getElementById(id);
 const list = $("list"), logEl = $("log"), input = $("input");
+function esc(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
 
 function applyLang() {
   const t = T[lang];
   $("sub").textContent = t.sub; input.placeholder = t.placeholder; $("send").textContent = t.send;
   $("typing").innerHTML = `${t.typing}<span class="dots"><span>.</span><span>.</span><span>.</span></span>`;
+  $("toggle").textContent = view === "chat" ? t.settings : t.chat;
   $("chips").innerHTML = "";
   for (const [cmd, label, hint] of t.chips) {
     const b = document.createElement("button"); b.type = "button"; b.title = cmd;
@@ -141,6 +264,16 @@ function applyLang() {
     b.onclick = () => sendText(cmd); $("chips").appendChild(b);
   }
 }
+
+function setView(v) {
+  view = v;
+  $("log").classList.toggle("hidden", v !== "chat"); $("footer").classList.toggle("hidden", v !== "chat");
+  $("settings").classList.toggle("hidden", v !== "settings");
+  $("toggle").textContent = v === "chat" ? T[lang].settings : T[lang].chat;
+  if (v === "settings") loadSettings();
+  else toBottom();
+}
+$("toggle").onclick = () => setView(view === "chat" ? "settings" : "chat");
 
 function timeOf(ts) {
   const d = new Date(ts * 1000), now = new Date();
@@ -180,13 +313,25 @@ function toBottom() { logEl.scrollTop = logEl.scrollHeight; }
 
 function showError(text) { const e = $("error"); e.textContent = text || ""; e.classList.toggle("on", !!text); }
 
+function noAccess(u) {
+  clearTimeout(polling);
+  for (const id of ["log", "footer", "settings", "toggle"]) $(id).classList.add("hidden");
+  $("noaccess").classList.remove("hidden"); $("noaccess").innerHTML = T[lang].noaccess(u);
+}
+
 async function poll() {
   try {
-    const r = await fetch(`api/messages?rev=${rev}`, { cache: "no-store" });
+    const visible = !document.hidden && view === "chat" ? 1 : 0;
+    const r = await fetch(`api/messages?rev=${rev}&visible=${visible}`, { cache: "no-store" });
+    if (r.status === 403) { const d = await r.json().catch(() => ({})); noAccess(d.user); return; }
     if (!r.ok) throw new Error(r.status);
     const data = await r.json();
     if (data.lang && data.lang !== lang) { lang = data.lang; applyLang(); }
+    $("toggle").classList.remove("hidden");
+    user = data.user || ""; missing = data.missing || [];
+    $("sub").textContent = (user ? user + " · " : "") + T[lang].sub;
     ready = data.ready;
+    if (firstLoad) { firstLoad = false; if (missing.length) setView("settings"); }
     const stick = nearBottom() || rev === 0;
     let added = false;
     for (const m of data.messages) { added = render(m) || added; rev = Math.max(rev, m.rev); }
@@ -194,8 +339,8 @@ async function poll() {
     const empty = list.querySelector(".empty");
     if (!byId.size && !empty) list.innerHTML = `<div class="empty">${T[lang].empty.replace("\n", "<br>")}</div>`;
     if (byId.size && empty) empty.remove();
-    showError(ready ? "" : T[lang].telegram);
-    if ((added || data.typing) && stick) toBottom();
+    showError(ready ? "" : T[lang].setup);
+    if ((added || data.typing) && stick && view === "chat") toBottom();
     schedule(data.typing ? 1000 : 2500);
   } catch (e) {
     showError(T[lang].offline); schedule(5000);
@@ -206,7 +351,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) sche
 
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (r.status === 409) showError(T[lang].telegram);
+  if (r.status === 409) showError(T[lang].setup);
+  else if (r.status === 403) noAccess(user);
   else if (!r.ok) showError(T[lang].offline);
   schedule(300);
 }
@@ -226,6 +372,182 @@ input.addEventListener("keydown", (e) => {
 });
 function resize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; }
 input.addEventListener("input", resize);
+
+// ------------------------------------------------------------------ settings
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") el.className = v; else if (k.startsWith("on")) el[k] = v;
+    else if (k === "checked" || k === "value" || k === "disabled") el[k] = v; else el.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) el.append(k);
+  return el;
+}
+function field(label, control, hint) {
+  return h("label", { class: "field" }, h("span", {}, label), control, hint ? h("p", { class: "hint" }, hint) : null);
+}
+function select(id, options, value) {
+  return h("select", { id }, options.map(([v, l]) => h("option", { value: v, ...(v === value ? { selected: "" } : {}) }, l)));
+}
+function checks(name, items, values) {
+  return h("div", { class: "checks" }, items.map(([v, l]) =>
+    h("label", {}, h("input", { type: "checkbox", name, value: v, checked: values.includes(v) }), l)));
+}
+function sw(id, label, on) { return h("label", { class: "switch" }, h("input", { type: "checkbox", id, checked: !!on }), label); }
+function val(id) { const el = $(id); return el ? el.value : undefined; }
+function on(id) { const el = $(id); return el ? el.checked : undefined; }
+function checked(name) { return [...document.querySelectorAll(`input[name=${name}]:checked`)].map((e) => e.value); }
+
+async function loadSettings(note) {
+  const box = $("settingsForm");
+  try {
+    const r = await fetch("api/settings", { cache: "no-store" });
+    if (r.status === 403) { noAccess(user); return; }
+    settingsData = await r.json();
+  } catch (e) { box.textContent = T[lang].offline; return; }
+  if (settingsData.lang && settingsData.lang !== lang) { lang = settingsData.lang; applyLang(); }
+  renderSettings(note);
+}
+
+function renderSettings(note) {
+  const d = settingsData, st = d.settings, c = d.choices, s = T[lang].s, box = $("settingsForm");
+  box.innerHTML = "";
+  if (d.missing.length) {
+    box.append(h("div", { class: "intro" }, s.welcome + (d.missing.includes("ai") && !d.owner ? s.welcomeAi : "") + s.welcomeEnd));
+  } else if (d.owner) {
+    box.append(h("div", { class: "intro" }, s.ownerNote));
+  }
+  const secret = (id, set) => h("input", { type: "password", id, autocomplete: "off", placeholder: set ? s.saved : "" });
+
+  // intervals.icu
+  const ivStatus = h("span", { class: "status" });
+  box.append(h("fieldset", {}, h("legend", {}, s.intervals),
+    field(s.ivKey, secret("iv_key", st.intervals.api_key_set), s.ivKeyHint),
+    field(s.ivId, h("input", { type: "text", id: "iv_id", value: st.intervals.athlete_id }), s.ivIdHint),
+    sw("iv_notes", s.notes, st.intervals.write_notes),
+    h("div", { class: "inline" }, h("button", { type: "button", class: "small-btn", onclick: async () => {
+      ivStatus.className = "status"; ivStatus.textContent = "…";
+      const r = await (await fetch("api/test-intervals", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ api_key: val("iv_key"), athlete_id: val("iv_id") }) })).json().catch(() => ({ ok: false, error: "network" }));
+      ivStatus.className = "status " + (r.ok ? "ok" : "bad");
+      ivStatus.textContent = r.ok ? s.testOk(r.name) : r.error === "key" ? s.testKey : s.testNet;
+    } }, s.test), ivStatus)));
+
+  // AI (not for the owner: that's on the Configuration tab)
+  if (!d.owner) {
+    const ai = st.ai || {};
+    const ownBox = h("div", {},
+      field(s.provider, select("ai_provider", c.providers.map((p) => [p.id, p.label]), ai.provider || "anthropic")),
+      field(s.aiKey, secret("ai_key", ai.api_key_set)),
+      field(s.level, select("ai_level", c.levels.map((l) => [l, s.levels[l] || l]), ai.level || "recommended"), s.levelHint));
+    const own = !d.shared_ai || ai.own;
+    const radios = d.shared_ai ? h("div", {},
+      h("label", { class: "switch" }, h("input", { type: "radio", name: "ai_mode", value: "shared", checked: !own,
+        onchange: () => ownBox.classList.add("hidden") }), s.aiShared(d.shared_provider)),
+      h("label", { class: "switch" }, h("input", { type: "radio", name: "ai_mode", value: "own", checked: own,
+        onchange: () => ownBox.classList.remove("hidden") }), s.aiOwn)) : h("p", { class: "hint" }, s.aiNoShared);
+    if (!own) ownBox.classList.add("hidden");
+    box.append(h("fieldset", {}, h("legend", {}, s.ai), radios, ownBox));
+  }
+
+  // coach & team
+  box.append(h("fieldset", {}, h("legend", {}, s.coach), h("div", { class: "grid2" },
+    field(s.language, select("co_lang", c.languages.map((l) => [l, l]), st.coach.language)),
+    field(s.timezone, select("co_tz", c.timezones.map((z) => [z, z === "auto" ? s.tzAuto : z]), st.coach.timezone)))));
+  box.append(h("fieldset", {}, h("legend", {}, s.team), h("p", { class: "hint" }, s.teamHint),
+    checks("team", c.roles.map((r) => [r.id, `${r.emoji} ${(s.roles || {})[r.id] || r.title}`]), st.team)));
+
+  // notifications
+  const nStatus = h("span", { class: "status" });
+  const nBox = h("div", {}, h("p", { class: "hint" }, "…"));
+  box.append(h("fieldset", {}, h("legend", {}, s.notify), h("p", { class: "hint" }, s.notifyHint), nBox));
+  fetch("api/devices").then((r) => r.json()).then((dev) => {
+    nBox.innerHTML = "";
+    const current = st.notify.service || "";
+    const opts = [["", s.none], ...dev.devices.map((n) => [n, n.replace(/^mobile_app_/, "📱 ")])];
+    if (current && !dev.devices.includes(current)) opts.push([current, current]);
+    nBox.append(field(s.device, select("notify", opts, current)),
+      dev.devices.length ? null : h("p", { class: "hint" }, s.noDevices),
+      h("div", { class: "inline" }, h("button", { type: "button", class: "small-btn", onclick: async () => {
+        nStatus.className = "status"; nStatus.textContent = "…";
+        const r = await fetch("api/test-notify", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ service: val("notify") }) }).then((x) => x.json()).catch(() => ({ ok: false }));
+        nStatus.className = "status " + (r.ok ? "ok" : "bad"); nStatus.textContent = r.ok ? s.notifyOk : s.notifyBad;
+      } }, s.testNotify), nStatus));
+  }).catch(() => { nBox.innerHTML = ""; nBox.append(h("p", { class: "hint" }, s.noDevices)); });
+
+  // planning
+  const pl = st.planning, days = c.days.map((x) => [x, s.days[x]]);
+  box.append(h("fieldset", {}, h("legend", {}, s.planning),
+    field(s.meetingDays, checks("meeting_days", days, st.meeting_days), s.meetingDaysHint),
+    h("div", { class: "grid2" },
+      field(s.meetingTime, h("input", { type: "time", id: "pl_meeting", value: pl.meeting_time }), s.meetingTimeHint),
+      field(s.longSession, h("input", { type: "number", id: "pl_long", min: 0, max: 600, value: pl.long_session_minutes }), s.longSessionHint),
+      field(s.morning, h("input", { type: "time", id: "pl_morning", value: pl.morning_time })),
+      field(s.missed, h("input", { type: "time", id: "pl_missed", value: pl.missed_check_time }), s.missedHint)),
+    field(s.wellbeingDays, checks("wellbeing_days", days, st.wellbeing_days)),
+    h("div", { class: "grid2" },
+      field(s.wellbeingTime, h("input", { type: "time", id: "pl_wellbeing", value: pl.wellbeing_time })),
+      field(s.reminder, h("input", { type: "number", id: "pl_reminder", min: 0, max: 12, value: pl.reminder_hours }), s.reminderHint),
+      field(s.review, select("pl_review", c.plan_review.map((x) => [x, s.reviewOpts[x] || x]), pl.plan_review)),
+      field(s.poll, h("input", { type: "number", id: "pl_poll", min: 2, max: 120, value: pl.poll_minutes })))));
+
+  // targets
+  const tg = st.targets;
+  box.append(h("fieldset", {}, h("legend", {}, s.targets), h("div", { class: "grid2" },
+    ...["swim", "bike", "run"].map((sp) => field(s[sp], select("tg_" + sp, c.targets[sp].map((x) => [x, x]), tg[sp])))),
+    sw("tg_hr", s.hr, tg.heart_rate_guidance),
+    field(s.ignore, h("input", { type: "text", id: "ignore", value: (st.ignore_types || []).join(", ") }), s.ignoreHint)));
+
+  // telegram
+  const tgStatus = s.tg[d.telegram] || "";
+  box.append(h("fieldset", {}, h("legend", {}, s.telegram), h("p", { class: "hint" }, s.telegramHint),
+    h("div", { class: "grid2" },
+      field(s.botToken, secret("tg_token", st.telegram.bot_token_set)),
+      field(s.chatId, h("input", { type: "text", id: "tg_chat", inputmode: "numeric", value: String(st.telegram.chat_id || 0) }))),
+    tgStatus ? h("p", { class: "status " + (d.telegram === "connected" ? "ok" : d.telegram === "token" ? "bad" : "") }, tgStatus) : null,
+    st.telegram.bot_token_set ? sw("tg_remove", s.tgRemove, false) : null));
+
+  const saveStatus = h("span", { class: "status" + (note ? " ok" : "") }, note || "");
+  box.append(h("div", { class: "savebar" }, h("button", { type: "button", onclick: () => save(saveStatus) }, s.save), saveStatus));
+}
+
+async function save(status) {
+  const s = T[lang].s, d = settingsData;
+  const out = {
+    intervals: { api_key: val("iv_key"), athlete_id: val("iv_id"), write_notes: on("iv_notes") },
+    coach: { language: val("co_lang"), timezone: val("co_tz") },
+    team: checked("team"), meeting_days: checked("meeting_days"), wellbeing_days: checked("wellbeing_days"),
+    planning: { meeting_time: val("pl_meeting"), long_session_minutes: val("pl_long"), morning_time: val("pl_morning"),
+                missed_check_time: val("pl_missed"), wellbeing_time: val("pl_wellbeing"), reminder_hours: val("pl_reminder"),
+                plan_review: val("pl_review"), poll_minutes: val("pl_poll") },
+    targets: { swim: val("tg_swim"), bike: val("tg_bike"), run: val("tg_run"), heart_rate_guidance: on("tg_hr") },
+    ignore_types: (val("ignore") || "").split(",").map((x) => x.trim()).filter(Boolean),
+    telegram: { bot_token: val("tg_token"), chat_id: val("tg_chat"), remove: !!on("tg_remove") },
+  };
+  if ($("notify")) out.notify = { service: val("notify") };
+  if (!d.owner) {
+    const mode = document.querySelector("input[name=ai_mode]:checked");
+    out.ai = { own: mode ? mode.value === "own" : true, provider: val("ai_provider"), api_key: val("ai_key"), level: val("ai_level") };
+  }
+  status.className = "status"; status.textContent = s.saving;
+  let r;
+  try {
+    r = await fetch("api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: out }) });
+  } catch (e) { status.className = "status bad"; status.textContent = T[lang].offline; return; }
+  const res = await r.json().catch(() => ({}));
+  if (!r.ok || !res.ok) {
+    status.className = "status bad";
+    status.textContent = s.errors + (res.errors || ["?"]).map((e) => s.err[e] || e).join(", ");
+    return;
+  }
+  status.className = "status ok"; status.textContent = s.savedOk;
+  const wasMissing = missing.length;
+  missing = res.missing || [];
+  await loadSettings(s.savedOk);
+  if (wasMissing && !missing.length) setTimeout(() => setView("chat"), 900);
+  schedule(300);
+}
 
 applyLang();
 poll();
