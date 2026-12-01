@@ -9,26 +9,51 @@ Your AI coaching staff (head coach, sports scientist, recovery, nutrition, swim,
 
 ## Setup
 
-### 1. Create the Telegram bot
-1. In Telegram, open **@BotFather** and send `/newbot`.
-2. Choose a name and a username. BotFather gives you a **bot token**.
-3. Use a new bot for this add-on, not one Home Assistant already uses.
+You need three things before you start: a Telegram bot, an intervals.icu API key and an AI API key. It takes about 10 minutes. Keep a note open to paste the values into.
 
-### 2. intervals.icu API key
-1. intervals.icu → **Settings** → **Developer Settings**.
-2. Generate an **API key**. Your athlete id (e.g. `i123456`) is shown there too. You can also leave the athlete id as `0`, which means "the owner of this key".
-3. Optional: under Settings → Garmin Connect, turn on wellness/sleep/HRV import so the recovery coach gets that data.
+### 1. Telegram bot (bot token)
+1. Open Telegram on your phone or computer and search for **@BotFather** (the official one has a blue check mark).
+2. Tap **Start** and send `/newbot`.
+3. BotFather asks for a **name**: anything you like, e.g. `My Coach`.
+4. Then a **username**: it must end in `bot`, e.g. `jan_coach_bot`. If it's taken, try another.
+5. BotFather replies with a message containing your **bot token**, a long code like `7123456789:AAH4x...`. Copy it.
+   - Lost it? Send `/mybots` to BotFather → choose your bot → **API Token**.
+   - Keep the token secret: anyone with it can control your bot.
+6. Open your new bot (BotFather links to it, or search its username) and tap **Start**. Telegram bots can only message you after you've done this once.
+
+Use a new bot for this add-on, not one Home Assistant or something else already uses.
+
+Your **chat ID** comes later (step 4): the bot tells you.
+
+### 2. intervals.icu (API key and athlete ID)
+1. Log in at intervals.icu and click your name / the gear icon → **Settings**.
+2. Scroll all the way down to **Developer Settings**.
+3. Next to **API Key**, click **View** (or **Generate** if there is none yet) and copy the key.
+4. Your **Athlete ID** is shown in the same place, e.g. `i123456`. It's also in the address bar when you look at your own profile. You can also use `0`, which means "the owner of this key".
+5. Optional: under **Settings → Garmin Connect** (or your watch brand), turn on the import of wellness, sleep and HRV, so the recovery coach gets that data.
 
 ### 3. AI API key
-1. Go to console.anthropic.com, add credit, and create an API key. (More AI providers are coming.)
-2. Expected cost: roughly €5–10 a month (about €0.50–1 per weekend meeting, a few cents per check-in or chat message).
+1. Go to **console.anthropic.com** and create an account.
+2. Under **Billing**, add credit (€10 is plenty to start).
+3. Under **API Keys**, click **Create Key**, give it a name (e.g. `coach`) and copy the key (it starts with `sk-ant-`). You only see it once.
+4. Expected cost with the recommended model: roughly €5–10 a month (about €0.50–1 per weekend meeting, a few cents per check-in or chat message). Cheaper models are in the **Model** dropdown.
 
-### 4. Install the add-on
-1. **Settings → Add-ons → Add-on Store** → ⋮ (top right) → **Repositories**, and add `https://github.com/jobvdnoort/ha-coach`.
+More AI providers are coming.
+
+### 4. Install and configure the add-on
+1. In Home Assistant: **Settings → Apps** (older versions: **Add-ons**) → **App store** (Add-on Store) → ⋮ (top right) → **Repositories**, and add `https://github.com/jobvdnoort/ha-coach`.
 2. Open **Endurance Coach** in the store and click **Install**. Home Assistant builds it on your machine, which takes a few minutes.
-3. On the **Configuration** tab, fill in **intervals.icu** (API key and athlete ID), **AI** (API key and model) and **Telegram** (bot token). Leave the Telegram **Chat ID** at `0` for now.
-4. **Start** the add-on and send any message to your bot. It replies with your **chat id**.
-5. Put that chat id in **Telegram → Chat ID**, save and **restart** the add-on. From then on the bot only talks to you.
+3. Open the **Configuration** tab and fill in:
+   - **intervals.icu** → API key and Athlete ID (step 2)
+   - **AI** → API key (step 3), and pick a model
+   - **Telegram** → Bot token (step 1). Leave **Chat ID** at `0` for now.
+   - **Coach** → your language
+   
+   Click **Save**.
+4. Go to the **Info** tab and click **Start**. Then send any message (e.g. `hi`) to your bot in Telegram. It replies with **"Hi! Your chat id is 123456789"**.
+5. Back on the **Configuration** tab, put that number in **Telegram → Chat ID**, click **Save**, and on the **Info** tab click **Restart**. From then on the bot only talks to you, and the intake starts.
+
+Something not working? Open the **Log** tab: the add-on says there which setting is missing or rejected.
 
 ### 5. Intake
 On first start the head coach opens an **intake conversation**: your goals and races, your history in each sport, how the last months went, availability, health, nutrition and how you like to be coached. It has already looked at your last 12 months in intervals.icu and asks about what it sees.
