@@ -133,6 +133,6 @@ configuratiescherm niet per aanbieder hoeft te veranderen. Een eigen model-ID ka
 
 ## Na 1.0
 
-- 1.1: Telegram optioneel: de coach ook zonder Telegram gebruiken, alleen via het chatvenster in Home Assistant.
+- ✅ 1.1: Telegram optioneel, meerdere gebruikers met elk een eigen coach, instellingen in het paneel, meldingen via de Home Assistant-app.
 - Later: een dashboard-kaart met het plan van vandaag en de laatste berichten.
 - Idee: actieve blessures en vakanties ook als notitie in de intervals.icu-kalender zetten.

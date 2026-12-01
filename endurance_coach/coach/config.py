@@ -10,6 +10,7 @@ import copy
 import json
 import logging
 import os
+import re
 from dataclasses import dataclass, field
 
 import httpx
@@ -47,7 +48,19 @@ DEFAULTS: dict = {
     },
     "targets": {"swim": "pace zone", "bike": "power range", "run": "pace range", "heart_rate_guidance": True},
     "ignore_types": ["Walk"],
+    "notify": {"service": ""},
+    "access": {"owner": "", "users": [], "share_ai_key": True},
 }
+
+# Settings that belong to one athlete. Everyone else sets these in the Coach panel; the owner's are the add-on
+# options (the panel writes them back there). The rest (ai, access) is shared and only on the Configuration tab.
+ATHLETE_GROUPS = ("intervals", "telegram", "coach", "team", "meeting_days", "wellbeing_days", "planning", "targets",
+                  "ignore_types", "notify")
+ROLES = ["analyst", "recovery", "nutrition", "swim", "bike", "run", "triathlon", "strength", "mental"]
+TARGET_CHOICES = {"swim": ["pace zone", "pace range", "heart rate zone", "heart rate range"],
+                  "bike": ["power zone", "power range", "heart rate zone", "heart rate range"],
+                  "run": ["pace zone", "pace range", "heart rate zone", "heart rate range"]}
+PLAN_REVIEW = ["session by session", "all at once"]
 
 LANGUAGES = ["English", "Nederlands", "Deutsch", "Français", "Español", "Italiano"]
 TIMEZONES = ["Europe/Amsterdam", "Europe/Brussels", "Europe/Luxembourg", "Europe/London", "Europe/Dublin",
@@ -78,12 +91,12 @@ LANGUAGE_ALIASES = {
 
 @dataclass
 class Config:
-    """The options in the flat form the rest of the code uses."""
-    telegram_bot_token: str
-    telegram_chat_id: int
-    intervals_api_key: str
-    intervals_athlete_id: str
-    ai_api_key: str
+    """The options of one athlete in the flat form the rest of the code uses."""
+    telegram_bot_token: str = ""
+    telegram_chat_id: int = 0
+    intervals_api_key: str = ""
+    intervals_athlete_id: str = "0"
+    ai_api_key: str = ""
     ai_provider: str = "anthropic"
     model: str = "claude-opus-5-5"
     language: str = "English"
@@ -105,6 +118,7 @@ class Config:
     missed_check_time: str = "21:30"  # empty = off
     write_notes_to_intervals: bool = True
     ignore_types: list[str] = field(default_factory=lambda: ["Walk"])
+    notify_service: str = ""  # e.g. mobile_app_pixel_8: Home Assistant companion app notifications
 
     @property
     def meeting_weekdays(self) -> list[int]:
@@ -311,10 +325,12 @@ def from_options(options: dict) -> Config:
         missed_check_time=pl["missed_check_time"] or "",
         write_notes_to_intervals=bool(iv["write_notes"]),
         ignore_types=list(o["ignore_types"] or []),
+        notify_service=str((o.get("notify") or {}).get("service") or "").strip().removeprefix("notify."),
     )
 
 
-def load() -> Config:
+def load_options() -> dict:
+    """The add-on options, with the settings of older versions carried over."""
     with open(OPTIONS_PATH, encoding="utf-8") as f:
         options = json.load(f)
     supervisor = Supervisor.from_env()
@@ -333,12 +349,156 @@ def load() -> Config:
             log.exception("Could not read the stored settings from Home Assistant")
     if is_legacy(options):  # running outside Home Assistant with an old options file
         options = carry_over(options, None)
+    return _merged(upgrade_options(options)[0])
 
-    cfg = from_options(options)
-    missing = [label for label, value in (("Telegram → Bot token", cfg.telegram_bot_token),
-                                          ("intervals.icu → API key", cfg.intervals_api_key),
-                                          ("AI → API key", cfg.ai_api_key)) if not value]
+
+def load() -> Config:
+    """The owner's settings (the add-on options)."""
+    cfg = from_options(load_options())
     log.info("AI: %s, model %s", PROVIDERS.get(cfg.ai_provider, {}).get("label", cfg.ai_provider), cfg.model)
-    if missing:
-        raise SystemExit(f"Missing settings: {', '.join(missing)}. Fill them in on the add-on Configuration tab.")
     return cfg
+
+
+def missing_settings(cfg: Config) -> list[str]:
+    """What an athlete still has to fill in before the coach can work."""
+    return [key for key, value in (("intervals", cfg.intervals_api_key), ("ai", cfg.ai_api_key)) if not value]
+
+
+# ------------------------------------------------------------------ athletes
+def athlete_part(options: dict) -> dict:
+    """The athlete's own groups out of a full set of options."""
+    o = _merged(options)
+    return {k: copy.deepcopy(o[k]) for k in ATHLETE_GROUPS}
+
+
+def for_athlete(shared: dict, settings: dict) -> dict:
+    """Full options for an athlete other than the owner: their own settings, the shared AI unless they use their
+    own key (or the owner doesn't share it)."""
+    out = _merged({**{k: v for k, v in shared.items() if k not in ATHLETE_GROUPS},
+                   **{k: v for k, v in (settings or {}).items() if k in ATHLETE_GROUPS}})
+    own = (settings or {}).get("ai") or {}
+    if own.get("own") and str(own.get("api_key") or "").strip():
+        out["ai"] = {"provider": own.get("provider") or "anthropic", "api_key": own["api_key"],
+                     "level": own.get("level") or "recommended", "model": own.get("model") or ""}
+    elif not out["access"]["share_ai_key"]:
+        out["ai"] = {**out["ai"], "api_key": ""}
+    return out
+
+
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def clean_settings(new: dict, old: dict) -> tuple[dict, list[str]]:
+    """Checks athlete settings sent from the panel against the same rules as the Configuration tab.
+    Secret fields left empty keep their old value. Returns (settings, errors)."""
+    old = copy.deepcopy(old or {})
+    base = _merged({k: v for k, v in old.items() if k in ATHLETE_GROUPS})
+    out = {k: copy.deepcopy(base[k]) for k in ATHLETE_GROUPS}
+    errors: list[str] = []
+    new = new if isinstance(new, dict) else {}
+
+    def group(name: str) -> dict:
+        g = new.get(name)
+        return g if isinstance(g, dict) else {}
+
+    def secret(value, current: str) -> str:
+        value = str(value or "").strip()
+        return value or current
+
+    iv = group("intervals")
+    out["intervals"]["api_key"] = secret(iv.get("api_key"), out["intervals"]["api_key"])
+    if "athlete_id" in iv:
+        out["intervals"]["athlete_id"] = str(iv["athlete_id"] or "0").strip() or "0"
+    if "write_notes" in iv:
+        out["intervals"]["write_notes"] = bool(iv["write_notes"])
+
+    tg = group("telegram")
+    if tg.get("remove"):
+        out["telegram"] = {"bot_token": "", "chat_id": 0}
+    else:
+        out["telegram"]["bot_token"] = secret(tg.get("bot_token"), out["telegram"]["bot_token"])
+        if "chat_id" in tg:
+            try:
+                out["telegram"]["chat_id"] = int(str(tg["chat_id"] or 0).strip())
+            except ValueError:
+                errors.append("telegram.chat_id")
+
+    co = group("coach")
+    if co.get("language") in LANGUAGES:
+        out["coach"]["language"] = co["language"]
+    elif "language" in co:
+        errors.append("coach.language")
+    if co.get("timezone") in ["auto", *TIMEZONES]:
+        out["coach"]["timezone"] = co["timezone"]
+    elif "timezone" in co:
+        errors.append("coach.timezone")
+
+    if isinstance(new.get("team"), list):
+        out["team"] = [r for r in ROLES if r in new["team"]]
+    for key in ("meeting_days", "wellbeing_days"):
+        if isinstance(new.get(key), list):
+            out[key] = [d for d in DAY_NAMES if d in new[key]]
+
+    pl = group("planning")
+    for key in ("meeting_time", "morning_time", "wellbeing_time"):
+        if key in pl:
+            if TIME_RE.match(str(pl[key])):
+                out["planning"][key] = str(pl[key])
+            else:
+                errors.append(f"planning.{key}")
+    if "missed_check_time" in pl:
+        if not pl["missed_check_time"] or TIME_RE.match(str(pl["missed_check_time"])):
+            out["planning"]["missed_check_time"] = str(pl["missed_check_time"] or "")
+        else:
+            errors.append("planning.missed_check_time")
+    for key, low, high in (("long_session_minutes", 0, 600), ("reminder_hours", 0, 12), ("poll_minutes", 2, 120)):
+        if key in pl:
+            try:
+                value = int(pl[key])
+                if not low <= value <= high:
+                    raise ValueError
+                out["planning"][key] = value
+            except (TypeError, ValueError):
+                errors.append(f"planning.{key}")
+    if "plan_review" in pl:
+        if pl["plan_review"] in PLAN_REVIEW:
+            out["planning"]["plan_review"] = pl["plan_review"]
+        else:
+            errors.append("planning.plan_review")
+
+    ta = group("targets")
+    for sport, choices in TARGET_CHOICES.items():
+        if sport in ta:
+            if ta[sport] in choices:
+                out["targets"][sport] = ta[sport]
+            else:
+                errors.append(f"targets.{sport}")
+    if "heart_rate_guidance" in ta:
+        out["targets"]["heart_rate_guidance"] = bool(ta["heart_rate_guidance"])
+
+    if isinstance(new.get("ignore_types"), list):
+        out["ignore_types"] = [str(x).strip() for x in new["ignore_types"] if str(x).strip()][:30]
+
+    if "notify" in new:
+        out["notify"]["service"] = str(group("notify").get("service") or "").strip().removeprefix("notify.")
+
+    # Someone else's own AI key (not part of the add-on options).
+    ai_old = old.get("ai") if isinstance(old.get("ai"), dict) else {}
+    ai = group("ai")
+    if ai or ai_old:
+        own = bool(ai.get("own", ai_old.get("own", False)))
+        provider = ai.get("provider", ai_old.get("provider", "anthropic"))
+        level = ai.get("level", ai_old.get("level", "recommended"))
+        if provider not in PROVIDERS:
+            errors.append("ai.provider")
+            provider = ai_old.get("provider", "anthropic")
+        if level not in LEVELS:
+            errors.append("ai.level")
+            level = ai_old.get("level", "recommended")
+        key = secret(ai.get("api_key"), str(ai_old.get("api_key") or ""))
+        if ai_old.get("provider") not in (None, provider) and not str(ai.get("api_key") or "").strip():
+            key = ""  # a key of another provider doesn't work
+        out["ai"] = {"own": own, "provider": provider, "api_key": key, "level": level,
+                     "model": str(ai.get("model", ai_old.get("model", "")) or "").strip()}
+    return out, errors
+

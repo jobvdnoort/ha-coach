@@ -9,6 +9,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from coach import config, panel
+from coach.athletes import Hub
 from coach.bot import CoachBot
 from coach.storage import Store
 
@@ -38,7 +39,8 @@ def coach(tmp_path, request):
     opts["telegram"].update(bot_token="123456:ABCdefGHIjklMNOpqrSTUvwxYZ", chat_id=42)
     c = CoachBot(config.from_options(opts), Store(str(tmp_path)))
     c.build()
-    c.bot = FakeTelegram()
+    c.bot, c.telegram_on = FakeTelegram(), True
+    c.options = opts
 
     async def chat(text, today):
         return {"reply": f"Coach heard: {text}", "change_request": ""}
@@ -57,11 +59,18 @@ def run(coro):
     return asyncio.run(coro)
 
 
+def hub_for(coach, tmp_path=None):
+    """A hub with this coach as the owner's."""
+    hub = Hub(coach.options, coach.store.db.execute("PRAGMA database_list").fetchone()["file"].rsplit("/", 1)[0])
+    hub.coaches["owner"], hub.stores["owner"] = coach, coach.store
+    return hub
+
+
 def test_panel_only_for_home_assistant(coach, monkeypatch):
     monkeypatch.delenv("COACH_PANEL_OPEN", raising=False)
 
     async def go():
-        async with TestClient(TestServer(panel.make_app(coach))) as client:
+        async with TestClient(TestServer(panel.make_app(hub_for(coach)))) as client:
             assert (await client.get("/")).status == 403
     run(go())
 
@@ -70,7 +79,7 @@ def test_text_from_panel_is_the_same_conversation(coach, monkeypatch):
     monkeypatch.setenv("COACH_PANEL_OPEN", "1")
 
     async def go():
-        async with TestClient(TestServer(panel.make_app(coach))) as client:
+        async with TestClient(TestServer(panel.make_app(hub_for(coach)))) as client:
             page = await client.get("/")
             assert page.status == 200 and "Endurance Coach" in await page.text()
             assert (await client.post("/api/send", json={"text": "Legs feel heavy"})).status == 200

@@ -116,3 +116,31 @@ configuration:
   ignore_types:
     name: No check-in for
     description: Activity types that don't get a check-in, e.g. Walk.
+  notify:
+    name: Notifications in the Home Assistant app
+    description: >-
+      Optional. Your phone's notify service, e.g. mobile_app_pixel_8 (Developer tools → Actions → notify.mobile_app_…).
+      You get a notification when the coach writes and you're not in the chat. You can also pick it in the Coach panel.
+    fields:
+      service:
+        name: Notify service
+        description: e.g. mobile_app_pixel_8. Empty = no notifications.
+  access:
+    name: Users
+    description: >-
+      Who gets a coach. Everyone has their own conversation, data and settings, and only sees their own.
+      Other users fill in their own intervals.icu and other settings in the Coach panel (⚙️).
+    fields:
+      owner:
+        name: You (the owner)
+        description: >-
+          Your Home Assistant username. The settings on this page and the existing conversation are yours.
+          Empty = the owner account of Home Assistant.
+      users:
+        name: Other users
+        description: Home Assistant usernames of the others who get their own coach, e.g. your partner.
+      share_ai_key:
+        name: Share the AI key
+        description: >-
+          On = other users may use the AI key on this page (the costs are on your account). They can always enter
+          their own key in the panel instead. Off = they must use their own key.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+- **Several users**: everyone in the household with a Home Assistant account can get their own coach, e.g. your partner. Each has their own conversation, data and settings and only sees their own. Choose who on the Configuration tab: **Users → You (the owner)** and **Other users**. Your existing conversation, profile, goals, logbook and plans stay yours and stay where they were; others get their own folder in `/data/athletes/`
+- **Settings in the panel**: ⚙️ Settings in the Coach panel, for everyone: intervals.icu (with a connection test), team, meeting and wellbeing days, times, training targets, notifications, Telegram. The owner's settings are the same as on the Configuration tab and are saved there. The AI is shared by default (**Share the AI key**); others can enter their own key instead
+- **Telegram is optional**: talk to the coach only in Home Assistant if you like. The coach keeps its own schedule (check-ins, meetings, morning messages) without Telegram; a Telegram outage no longer stops anything
+- **Notifications in the Home Assistant app**: pick your phone under ⚙️ Settings → Notifications. You get one when the coach writes while you're not in the chat; tapping it opens the chat
+- The Coach panel is now in the sidebar for users who aren't administrators too; who gets a coach is decided by the list of users
+- Fixed: "typing…" in Telegram didn't show
+
 ## 1.0.2
 - `/restore` put back several versions of the same session when the week had been planned more than once (it matched old sessions by name). Now only the newest version of each session comes back, once
 - Sessions you remove by hand in intervals.icu are forgotten by the coach: no "you didn't do …" question, no moving or offering them again
