@@ -211,6 +211,18 @@ RACES_SCHEMA = {
     "additionalProperties": False,
 }
 
+SMART_PARTS = ["specific", "measurable", "acceptable", "realistic", "time_bound"]
+
+SMART_PROPOSAL = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"}, "target": {"type": "string"}, "measure": {"type": "string"},
+        "target_value": {"type": "string"}, "target_date": {"type": "string", "description": "YYYY-MM-DD"},
+    },
+    "required": ["title", "target", "measure", "target_value", "target_date"],
+    "additionalProperties": False,
+}
+
 GOAL = {
     "type": "object",
     "properties": {
@@ -220,10 +232,32 @@ GOAL = {
         "target_date": {"type": "string", "description": "YYYY-MM-DD, or empty"},
         "why": {"type": "string", "description": "why it matters to them, or empty"},
         "start_test": {"type": "string", "description": "a simple start test to measure progress, or empty"},
+        "measure": {"type": "string", "description": "how success is measured, e.g. 'body weight (kg)', '5 km time trial'"},
+        "start_value": {"type": "string", "description": "where the athlete starts on that measure, if known, or empty"},
+        "target_value": {"type": "string", "description": "the value that means the goal is reached, or empty"},
+        "start_date": {"type": "string", "description": "YYYY-MM-DD"},
+        "realistic": {"type": "string", "description": "one sentence: is it achievable with their time, level and data"},
+        "smart_missing": {"type": "array", "items": {"type": "string", "enum": SMART_PARTS}},
+        "proposal": {"anyOf": [SMART_PROPOSAL, {"type": "null"}]},
     },
-    "required": ["kind", "title", "target", "target_date", "why", "start_test"],
+    "required": ["kind", "title", "target", "target_date", "why", "start_test", "measure", "start_value",
+                 "target_value", "start_date", "realistic", "smart_missing", "proposal"],
     "additionalProperties": False,
 }
+
+SMART_RULES = """Goals that are not races must be SMART:
+- specific: what exactly, and what the situation looks like when it's reached;
+- measurable: a measure (body weight, a 5 km test time, FTP, resting heart rate, sessions per week) with a target value;
+- acceptable: it fits their life and they want it (they confirm it themselves; mark it missing only when the goal
+  clashes with what you know, e.g. 6 sessions a week with 3 hours available);
+- realistic: achievable with their time, level and data. Use safe rates: weight loss about 0.5-1% of body weight per
+  week, fitness (CTL) about +3 to +5 per month, a faster 5 km a few percent per 6-8 weeks for a trained runner (more
+  for a beginner). Write your judgement in realistic;
+- time_bound: a start date (today unless they said otherwise) and a target date.
+smart_missing lists the parts that are missing or not realistic. When it isn't empty, give a proposal: the same goal
+made SMART, as close to what the athlete wants as is safe and realistic (e.g. "Fitter" -> "Run 5 km without stopping
+in under 30 minutes by 1 March, measured with a 5 km test"), in their language. When the goal is SMART, proposal is
+null. Never invent the athlete's current numbers: take start_value from the measurements given, or leave it empty."""
 
 GOALS_SCHEMA = {
     "type": "object",
@@ -246,8 +280,29 @@ upcoming one.
   numbers already measure.
 Return empty lists when there is nothing.
 
+{smart}
+
+The athlete's current numbers from intervals.icu:
+{metrics}
+
 Text:
 {text}"""
+
+GOAL_REVISE_TASK = """The athlete wants to change one of their goals. Today is {today}. Return the goal as it should be now,
+with the athlete's change applied, and check it again. Write title, target and proposal in {language}.
+
+{smart}
+
+The athlete's current numbers from intervals.icu:
+{metrics}
+
+Current goal:
+{goal}
+
+What the athlete said:
+{text}"""
+
+GOAL_REVISE_SCHEMA = {"type": "object", "properties": {"goal": GOAL}, "required": ["goal"], "additionalProperties": False}
 
 RACES_TASK = """Extract the athlete's races from the text below as structured races. Only races with a known date
 (today is {today}; a date without a year is the next upcoming one). priority: A = the main goal of the season,
@@ -545,7 +600,9 @@ Rules:
   distance and goal time when the athlete mentions a race without them. Empty list if there are none.
 - goals (only when done): every goal that is not a race, with kind, title, target, target_date and why as the
   athlete said them, and for fitness and performance goals a simple start_test that fits their level. Empty list if
-  there are none.
+  there are none. While talking about goals, help the athlete make them SMART (what exactly, how it's measured, by
+  when, and whether it's realistic with their time), and fill the SMART fields:
+{smart}
 - fixed_sessions (only when done): sessions the athlete says are always the same on the same day, with their exact
   duration and pace (e.g. Friday 35 min social run at 6:15/km). Description in intervals.icu text ("- 35m 6:15/km Pace").
   Ask for duration and pace when the athlete mentions such a session without them. Empty list if there are none.

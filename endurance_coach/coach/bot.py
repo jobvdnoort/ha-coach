@@ -704,6 +704,27 @@ class CoachBot:
                 title, emoji = prompts.ROLES[role][:2]
                 await self.send(bot, f"{emoji} {title}\n\n{text}")
 
+        elif kind == "g":
+            action, _, goal_id = arg.partition(":")
+            goal = self.staff.goal_by_id(goal_id)
+            if not goal or goal.get("status", "active") != "active":
+                await q.answer(self.t("This goal is not open anymore."))
+                return
+            await q.answer()
+            await self.set_markup(q, None)
+            if action == "a":
+                goal = self.staff.accept_proposal(goal_id)
+                if goal:
+                    await self.send(bot, "✅ " + self.t("Goal set: {title}", title=goal["title"]) + "\n\n"
+                                    + "\n".join(self.smart_lines(goal)))
+            elif action == "k":
+                self.staff.keep_goal(goal_id)
+                await self.send(bot, self.t("OK, we keep your goal as you said it. You can always sharpen it later."))
+            elif action == "e":
+                self.store.set("awaiting_goal_edit", goal_id)
+                await self.send(bot, self.t("What would you like to change? For example the target, the date, or how "
+                                            "we measure it."))
+
         elif kind == "s":
             row = self.store.activity(arg)
             if row and row["state"] in ("asked", "followup", "queued"):
@@ -725,6 +746,9 @@ class CoachBot:
                 if not self.staff.intake_active():
                     if self.staff.upcoming_races(self.today()) or self.staff.active_goals():
                         await self.send_goals(bot)
+                    for g in self.staff.active_goals():
+                        if not g.get("smart_ok", True) and g.get("proposal"):
+                            await self.present_goal(bot, g, new=False)
                     await self.run_meeting(bot, "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. "
                                                 "Your first assessment and plan follow in a few minutes.", initial=True)
                     await self.ask_next(bot)
@@ -732,6 +756,14 @@ class CoachBot:
 
             if self.store.get("review") and not self.store.get("awaiting_feedback"):
                 await self.review_text(bot, text)
+                return
+
+            goal_id = self.store.get("awaiting_goal_edit")
+            if goal_id:
+                self.store.delete("awaiting_goal_edit")
+                goal = await self.staff.revise_goal(goal_id, text, self.today())
+                if goal:
+                    await self.present_goal(bot, goal, new=False)
                 return
 
             plan_id = self.store.get("awaiting_feedback")
@@ -838,6 +870,9 @@ class CoachBot:
                 except ValueError:
                     pass
             lines.append(head)
+            lines += ["   " + x for x in self.smart_lines(g) if not x.startswith("⚖️")]
+            if not g.get("smart_ok", True) and not g.get("kept_as_is"):
+                lines.append("   " + self.t("⚠️ Not SMART yet: a proposal is waiting for you."))
             start = g.get("start") or {}
             for key, value in (start.get("metrics") or {}).items():
                 label, fmt = METRIC_LABELS.get(key, (key, "{}"))
@@ -861,25 +896,60 @@ class CoachBot:
             markup = InlineKeyboardMarkup([[InlineKeyboardButton(self.t("📅 Add races to intervals.icu"), callback_data="r:w")]])
         await self.send(bot, "\n".join(lines), markup)
 
+    def smart_lines(self, g: dict) -> list[str]:
+        """The SMART parts of a goal, as the athlete sees them."""
+        lines = []
+        if g.get("measure") or g.get("target_value"):
+            lines.append("📐 " + self.t("Measured by") + f": {g.get('measure') or '?'} · "
+                         + (g.get("start_value") or self.t("start still unknown")) + " → " + (g.get("target_value") or "?"))
+        if g.get("target_date"):
+            start = (g.get("start") or {}).get("date") or g.get("start_date") or self.today().isoformat()
+            lines.append("🗓️ " + self.t.day(start) + " → " + self.t.day(g["target_date"]))
+        if g.get("realistic"):
+            lines.append("⚖️ " + g["realistic"])
+        return lines
+
+    async def present_goal(self, bot, g: dict, new: bool = True) -> None:
+        """A goal with its SMART check; when it isn't SMART yet, a proposal with buttons."""
+        head = self.t("New goal: {title}", title=g["title"]) if new else g["title"]
+        msg = [f"{GOAL_EMOJI.get(g.get('kind'), '🎯')} {head}" + (f"\n{g['target']}" if g.get("target") else "")]
+        smart = self.smart_lines(g)
+        if smart:
+            msg.append("\n".join(smart))
+        metrics = (g.get("start") or {}).get("metrics") or {}
+        if metrics and new:
+            msg.append(self.t("📏 Start measurement from intervals.icu:") + "\n"
+                       + "\n".join("   " + self.metric(k, v) for k, v in metrics.items()))
+        markup = None
+        proposal = g.get("proposal")
+        if not g.get("smart_ok", True) and proposal:
+            missing = ", ".join(self.t(p) for p in g.get("smart_missing") or [])
+            msg.append(self.t("This goal isn't SMART yet ({missing}). My proposal:", missing=missing) + "\n"
+                       + f"👉 {proposal.get('target') or proposal.get('title')}"
+                       + (f"\n📐 {proposal['measure']}: {proposal['target_value']}" if proposal.get("measure") else "")
+                       + (f"\n🗓️ {self.t.day(proposal['target_date'])}" if proposal.get("target_date") else ""))
+            markup = InlineKeyboardMarkup([
+                [InlineKeyboardButton(self.t("✅ Take this proposal"), callback_data=f"g:a:{g['id']}")],
+                [InlineKeyboardButton(self.t("✏️ I'll adjust it"), callback_data=f"g:e:{g['id']}"),
+                 InlineKeyboardButton(self.t("Keep my goal"), callback_data=f"g:k:{g['id']}")]])
+        elif g.get("smart_ok", True):
+            msg.append("✅ " + self.t("SMART: specific, measurable, realistic and with a date."))
+        if g.get("start_test") and not (g.get("start") or {}).get("test_result"):
+            msg.append(self.t("To see your progress, start with a test: {test}. The coach plans it in the coming "
+                              "week; done it already? Tell me the result.", test=g["start_test"]))
+        elif not metrics and not g.get("start_value") and new:
+            msg.append(self.t("I couldn't find numbers for this in intervals.icu. Where are you starting from? "
+                              "(e.g. your weight now)"))
+        await self.send(bot, "\n\n".join(msg), markup)
+
     async def add_goals_from_text(self, bot, text: str, announce_only: bool = False) -> None:
         today = self.today()
         parsed = await self.staff.parse_goals(text, today)
         if parsed.get("races"):
             self.staff.store_races(parsed["races"])
-        added = await self.staff.add_goals(parsed.get("goals") or [], today)
+        added = await self.staff.add_goals(parsed.get("goals") or [], today, parsed.get("snapshot"))
         for g in added:
-            metrics = (g.get("start") or {}).get("metrics") or {}
-            msg = [f"{GOAL_EMOJI.get(g.get('kind'), '🎯')} " + self.t("New goal: {title}", title=g["title"])]
-            if metrics:
-                msg.append(self.t("📏 Start measurement from intervals.icu:") + "\n"
-                           + "\n".join("   " + self.metric(k, v) for k, v in metrics.items()))
-            if g.get("start_test"):
-                msg.append(self.t("To see your progress, start with a test: {test}. The coach plans it in the coming "
-                                  "week; done it already? Tell me the result.", test=g["start_test"]))
-            elif not metrics:
-                msg.append(self.t("I couldn't find numbers for this in intervals.icu. Where are you starting from? "
-                                  "(e.g. your weight now)"))
-            await self.send(bot, "\n\n".join(msg))
+            await self.present_goal(bot, g)
         if parsed.get("races") and not announce_only:
             await self.send_races(bot)
         if not added and not parsed.get("races") and not announce_only:

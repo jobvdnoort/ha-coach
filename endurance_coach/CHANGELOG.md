@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.13.0
+- SMART goals: goals that aren't races are checked (specific, measurable, acceptable, realistic, time-bound). A vague goal gets a SMART proposal with buttons: take it, adjust it or keep your own. The coaches see each goal's measure, start and target value, dates and whether it's realistic
 - Fuller intake: health & medical first (the 7 standard PAR-Q questions, medical conditions, medication such as beta blockers, injuries), goals and motivation (why, what worked before), likes and dislikes, work, sleep and stress, allergies and diet, minutes per session, location and equipment, how you want contact
 - Safety: with a PAR-Q "yes", a heart condition or such medication and no doctor's clearance, the staff keeps the intensity low and advises seeing a doctor; with beta blockers no heart-rate targets
 - Missing information is asked later, one thing at a time (health first), in a morning check-in or when it fits in a conversation. Existing profiles are checked too

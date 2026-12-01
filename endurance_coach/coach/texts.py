@@ -183,6 +183,21 @@ NL = {
     "Do the intake conversation again": "De intake opnieuw doen",
     "All commands explained": "Alle commando's uitgelegd",
     # goals
+    "Measured by": "Gemeten met", "start still unknown": "start nog onbekend",
+    "specific": "specifiek", "measurable": "meetbaar", "acceptable": "acceptabel", "realistic": "realistisch",
+    "time_bound": "tijdgebonden",
+    "This goal isn't SMART yet ({missing}). My proposal:": "Dit doel is nog niet SMART ({missing}). Mijn voorstel:",
+    "✅ Take this proposal": "✅ Neem dit voorstel over",
+    "✏️ I'll adjust it": "✏️ Ik pas het aan",
+    "Keep my goal": "Laat mijn doel zo",
+    "SMART: specific, measurable, realistic and with a date.": "SMART: specifiek, meetbaar, realistisch en met een datum.",
+    "This goal is not open anymore.": "Dit doel staat niet meer open.",
+    "Goal set: {title}": "Doel vastgelegd: {title}",
+    "OK, we keep your goal as you said it. You can always sharpen it later.":
+        "Oké, we houden je doel zoals je het zei. Je kunt het later altijd nog scherper maken.",
+    "What would you like to change? For example the target, the date, or how we measure it.":
+        "Wat wil je aanpassen? Bijvoorbeeld het doel zelf, de datum, of hoe we het meten.",
+    "⚠️ Not SMART yet: a proposal is waiting for you.": "⚠️ Nog niet SMART: er staat een voorstel voor je klaar.",
     "🎯 Your goals": "🎯 Je doelen",
     "Weight": "Gewicht", "Resting heart rate": "Rusthartslag", "Fitness (CTL)": "Fitheid (CTL)",
     "Threshold pace run": "Drempeltempo lopen", "Threshold pace swim": "Drempeltempo zwemmen",

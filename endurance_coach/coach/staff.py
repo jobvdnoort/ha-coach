@@ -138,11 +138,12 @@ class Staff:
     def active_goals(self) -> list[dict]:
         return [g for g in self.goals() if g.get("status", "active") == "active"]
 
-    async def add_goals(self, new: list[dict], today: date) -> list[dict]:
+    async def add_goals(self, new: list[dict], today: date, snapshot: dict | None = None) -> list[dict]:
         """Adds goals with a start measurement from intervals.icu. Returns the goals that were added."""
         if not new:
             return []
-        snapshot = await metrics_snapshot(self.iv, today)
+        if snapshot is None:
+            snapshot = await metrics_snapshot(self.iv, today)
         items, added = self.goals(), []
         for g in new:
             if not (g.get("title") or "").strip():
@@ -151,8 +152,9 @@ class Staff:
                 continue
             keys = GOAL_METRICS.get(g.get("kind"), GOAL_METRICS["other"])
             goal = {**g, "id": f"{today.isoformat()}-{len(items) + 1}", "status": "active", "created": today.isoformat(),
-                    "start": {"date": today.isoformat(), "metrics": {k: snapshot[k] for k in keys if k in snapshot}},
-                    "progress": []}
+                    "start": {"date": g.get("start_date") or today.isoformat(),
+                              "metrics": {k: snapshot[k] for k in keys if k in snapshot}},
+                    "progress": [], "smart_ok": not g.get("smart_missing")}
             items.append(goal)
             added.append(goal)
         self.store.set("goals", items)
@@ -211,6 +213,12 @@ class Staff:
                     when = f" by {g['target_date']}"
             lines.append(f"{i}. [{g.get('kind')}] {g['title']}" + (f": {g['target']}" if g.get("target") else "") + when
                          + (f". Why: {g['why']}" if g.get("why") else ""))
+            if g.get("measure"):
+                lines.append(f"   Measured by {g['measure']}: " + (g.get("start_value") or "?") + " -> "
+                             + (g.get("target_value") or "?") + (f". Realistic? {g['realistic']}" if g.get("realistic") else ""))
+            if not g.get("smart_ok", True) and not g.get("kept_as_is"):
+                lines.append("   Not SMART yet (" + ", ".join(g.get("smart_missing") or []) + "); a proposal is waiting "
+                             "for the athlete. Plan with care until the goal is clear.")
             start = g.get("start") or {}
             metrics = ", ".join(f"{k} {v}" for k, v in (start.get("metrics") or {}).items())
             parts = [metrics, start.get("manual") or ""]
@@ -223,9 +231,58 @@ class Staff:
         return "\n".join(lines)
 
     async def parse_goals(self, text: str, today: date) -> dict:
-        task = prompts.GOALS_TASK.format(today=today.isoformat(), language=self.language, text=text)
-        return await self.llm.json("You extract goals for a coaching staff.", [{"role": "user", "content": task}],
-                                   prompts.GOALS_SCHEMA, effort="low", max_tokens=3000)
+        """Races and SMART-checked goals from the athlete's words. The snapshot is returned for the start measurement."""
+        snapshot = await metrics_snapshot(self.iv, today)
+        task = prompts.GOALS_TASK.format(today=today.isoformat(), language=self.language, text=text,
+                                         smart=prompts.SMART_RULES, metrics=json.dumps(snapshot, ensure_ascii=False))
+        result = await self.llm.json(self.system(), [{"role": "user", "content": task}], prompts.GOALS_SCHEMA,
+                                     effort="medium", max_tokens=4000)
+        result["snapshot"] = snapshot
+        return result
+
+    def goal_by_id(self, goal_id: str) -> dict | None:
+        return next((g for g in self.goals() if g["id"] == goal_id), None)
+
+    def _save_goal(self, goal: dict) -> None:
+        self.store.set("goals", [goal if g["id"] == goal["id"] else g for g in self.goals()])
+
+    def accept_proposal(self, goal_id: str) -> dict | None:
+        """The athlete takes the SMART proposal: it becomes the goal."""
+        goal = self.goal_by_id(goal_id)
+        if not goal or not goal.get("proposal"):
+            return None
+        goal.update({k: v for k, v in goal["proposal"].items() if v})
+        goal.update(proposal=None, smart_missing=[], smart_ok=True, accepted=self.today().isoformat())
+        self._save_goal(goal)
+        return goal
+
+    def keep_goal(self, goal_id: str) -> dict | None:
+        """The athlete keeps the goal as they put it."""
+        goal = self.goal_by_id(goal_id)
+        if not goal:
+            return None
+        goal.update(proposal=None, accepted=self.today().isoformat(), kept_as_is=True)
+        self._save_goal(goal)
+        return goal
+
+    async def revise_goal(self, goal_id: str, text: str, today: date) -> dict | None:
+        goal = self.goal_by_id(goal_id)
+        if not goal:
+            return None
+        snapshot = await metrics_snapshot(self.iv, today)
+        fields = {k: goal.get(k) for k in prompts.GOAL["required"]}
+        task = prompts.GOAL_REVISE_TASK.format(today=today.isoformat(), language=self.language, text=text,
+                                               smart=prompts.SMART_RULES, goal=json.dumps(fields, ensure_ascii=False),
+                                               metrics=json.dumps(snapshot, ensure_ascii=False))
+        result = await self.llm.json(self.system(), [{"role": "user", "content": task}], prompts.GOAL_REVISE_SCHEMA,
+                                     effort="medium", max_tokens=3000)
+        new = result["goal"]
+        goal.update({k: v for k, v in new.items() if k in prompts.GOAL["required"]})
+        goal["smart_ok"] = not new.get("smart_missing")
+        if goal["smart_ok"]:
+            goal["accepted"] = today.isoformat()
+        self._save_goal(goal)
+        return goal
 
     # --- races -----------------------------------------------------------------
     RACE_CATEGORY = {"A": "RACE_A", "B": "RACE_B", "C": "RACE_C"}
@@ -689,6 +746,7 @@ class Staff:
             overview=self.store.get("intake_overview") or "{}",
             fixed=self.fixed_text(),
             headings=prompts.PROFILE_HEADINGS,
+            smart=prompts.SMART_RULES,
         )
         messages = history + [{"role": "user", "content": message}]
         result = await self.llm.json(system, messages, prompts.INTAKE_SCHEMA, effort="medium", max_tokens=6000)
