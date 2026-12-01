@@ -1,53 +1,10 @@
 # Endurance Coach
 
-🇳🇱 **Nederlands** hieronder · 🇬🇧 **English** further down this page
+🇳🇱 **Nederlands?** Lees de [Nederlandse versie op GitHub](https://github.com/jobvdnoort/ha-coach/blob/main/endurance_coach/README.nl.md).
 
-**Je eigen AI-coachingsteam voor zwemmen, fietsen en hardlopen.** Een hoofdcoach en een team specialisten volgen je trainingen in intervals.icu, vragen na elke training hoe het ging, vergaderen één keer per week en maken met jou het plan voor de volgende week.
+**Your own AI coaching staff for swimming, cycling and running.** A head coach and a team of specialists follow your training in intervals.icu, ask after every session how it went, meet once a week and plan your next week with you. Right in Home Assistant, and in Telegram if you like.
 
-![Een week met je coachingsteam](https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/week.png)
-
-## Wat het doet
-
-- **Check-in na elke training.** Zodra een training in intervals.icu staat, vraagt de coach hoe het ging, wat je at en dronk en of er iets pijn doet. Je antwoord wordt bij de activiteit bewaard.
-- **Elke week een teamvergadering.** Na je lange training bekijkt het team je week: belasting, vorm, herstel, voeding en elke sport. Je krijgt een korte terugblik en een plan voor de volgende week.
-- **Jij beslist.** De coach loopt het plan training voor training met je door. Akkoord, iets anders ("10 minuten korter", "kan dit op donderdag?") of overslaan. Alleen wat jij goedkeurt, komt in je intervals.icu-kalender, als gestructureerde training voor je horloge.
-- **Een gesprek, geen formulier.** Ochtendvragen, een avondcheck als een training ontbreekt, één herinnering als je niet antwoordde. Wat je vertelt (slaap, stress, een pijntje), hoort het hele team.
-- **Begint met een goede intake.** Gezondheid eerst (met de standaard PAR-Q-vragen), dan doelen en motivatie, ervaring, leefstijl en wat praktisch kan. Wat nog ontbreekt, vraagt de coach later.
-- **Je eigen doelen, niet alleen wedstrijden.** Afvallen, fitter worden, een snellere 5 km: de coach maakt het doel SMART, legt vast waar je begint en laat je vooruitgang zien.
-- **Een logboek dat jaren meegaat.** Blessures, ziekte, vakanties en wat voor jou werkt met voeding: elke coach onthoudt het en plant eromheen.
-- **Past in je leven.** Vaste trainingen (het rondje op vrijdag), flexibele trainingen die met je week meeschuiven, optionele trainingen met een advies op basis van HRV en slaap, en je wedstrijden als A-, B- of C-doel.
-- **In Home Assistant, en als je wilt in Telegram.** Open **Coach** in het zijmenu van Home Assistant (ook in de app op je telefoon), met een melding als de coach iets vraagt. Gebruik je ook Telegram, dan is het hetzelfde gesprek.
-- **Voor het hele huishouden.** Iedereen met een eigen Home Assistant-account kan een eigen coach krijgen, bijvoorbeeld je partner. Ieder heeft een eigen gesprek en eigen instellingen, en ziet alleen die van zichzelf.
-
-![Voorbeeldgesprek](https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/chat.png)
-
-## Je team
-
-De hoofdcoach is er altijd. De rest kies je zelf:
-
-| | |
-|---|---|
-| 📊 Sportwetenschapper | belasting, trends, drempels |
-| 😴 Herstelcoach | HRV, slaap, rusthartslag, hoe je je voelt |
-| 🍌 Voedingscoach | voeding voor, tijdens en na trainingen |
-| 🏊 🚴 🏃 Zwem-, fiets- en loopcoach | elke sport in detail |
-| 🏅 Triatloncoach | het hele plaatje richting je wedstrijd |
-| 🏋️ Kracht- & mobiliteitscoach | korte kracht- en mobiliteitsoefeningen |
-| 🧠 Mentale coach | motivatie, stress, wedstrijdzenuwen |
-
-## Wat heb je nodig
-
-- Een **intervals.icu**-account waar je horloge mee synchroniseert (gratis)
-- Een **AI-sleutel** van Anthropic (Claude), OpenAI (GPT), Google (Gemini) of Mistral: ongeveer €1–10 per maand, afhankelijk van de aanbieder
-- Optioneel: **Telegram**, als je ook daar met je coach wilt praten
-
-De tab **Documentatie** legt stap voor stap uit hoe je dit regelt en de app instelt. De coach is geen arts: bij pijn of twijfel ga je naar een arts of fysiotherapeut.
-
----
-
-# 🇬🇧 English
-
-**Your own AI coaching staff for swimming, cycling and running.** A head coach and a team of specialists follow your training in intervals.icu, ask after every session how it went, meet once a week and plan your next week with you.
+<img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/chat.png" alt="Your coach in Home Assistant" width="360">
 
 ## What it does
 
@@ -62,14 +19,42 @@ De tab **Documentatie** legt stap voor stap uit hoe je dit regelt en de app inst
 - **In Home Assistant, and in Telegram if you like.** Open **Coach** in the Home Assistant sidebar (also in the app on your phone), with a notification when the coach asks something. If you use Telegram too, it's the same conversation.
 - **For the whole household.** Everyone with their own Home Assistant account can get their own coach, e.g. your partner. Everyone has their own conversation and settings, and only sees their own.
 
+![A week with your coaching staff](https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/week.png)
+
+## You decide what goes in your calendar
+
+The coach goes through next week's plan with you, session by session. Tap **✅ OK** and it's in your intervals.icu calendar as a structured workout for your watch, or just say what you'd like different.
+
+<img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/plan.png" alt="Going through next week's plan" width="360">
+
 ## Your team
 
-The head coach is always there. You choose the rest: sports scientist (load, trends, thresholds), recovery coach (HRV, sleep, resting heart rate), nutrition coach, swim, bike and run coaches, triathlon coach, strength & mobility coach and mental coach.
+The head coach is always there. You choose the rest:
+
+| | |
+|---|---|
+| 📊 Sports scientist | load, trends, thresholds |
+| 😴 Recovery coach | HRV, sleep, resting heart rate, how you feel |
+| 🍌 Nutrition coach | food and drink before, during and after sessions |
+| 🏊 🚴 🏃 Swim, bike and run coaches | each sport in detail |
+| 🏅 Triathlon coach | the whole picture towards your race |
+| 🏋️ Strength & mobility coach | short strength and mobility routines |
+| 🧠 Mental coach | motivation, stress, race nerves |
+
+Choose your coaches, days, times and notifications yourself under **⚙️ Settings** in the app:
+
+<img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/team-notifications.png" alt="Settings: your team and notifications" width="360">
 
 ## What you need
 
+- **Home Assistant OS** or a **Supervised** installation
 - An **intervals.icu** account that your watch syncs to (free)
 - An **AI key** from Anthropic (Claude), OpenAI (GPT), Google (Gemini) or Mistral: roughly €1–10 a month depending on the provider
+- Recommended: the **Home Assistant app** on your phone, for notifications
 - Optional: **Telegram**, if you'd like to talk to your coach there too
 
-The **Documentation** tab explains step by step how to get these and set up the app. The coach is not a doctor: with pain or doubt, see a doctor or physiotherapist.
+## Get started
+
+[![Add the repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjobvdnoort%2Fha-coach)
+
+The **Documentation** tab takes you through the installation step by step (about 15 minutes). The coach is not a doctor: with pain or doubt, see a doctor or physiotherapist.

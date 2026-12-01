@@ -1,0 +1,60 @@
+# Endurance Coach
+
+🇬🇧 **English?** Read the [English version](https://github.com/jobvdnoort/ha-coach/blob/main/endurance_coach/README.md) (also on the Info tab of the app).
+
+**Je eigen AI-coachingsteam voor zwemmen, fietsen en hardlopen.** Een hoofdcoach en een team specialisten volgen je trainingen in intervals.icu, vragen na elke training hoe het ging, vergaderen één keer per week en maken met jou het plan voor de volgende week. Gewoon in Home Assistant, en als je wilt ook in Telegram.
+
+<img src="images/nl/chat.png" alt="Je coach in Home Assistant" width="360">
+
+## Wat het doet
+
+- **Check-in na elke training.** Zodra een training in intervals.icu staat, vraagt de coach hoe het ging, wat je at en dronk en of er iets pijn doet. Je antwoord wordt bij de activiteit bewaard.
+- **Elke week een teamvergadering.** Na je lange training bekijkt het team je week: belasting, vorm, herstel, voeding en elke sport. Je krijgt een korte terugblik en een plan voor de volgende week.
+- **Jij beslist.** De coach loopt het plan training voor training met je door. Akkoord, iets anders ("10 minuten korter", "kan dit op donderdag?") of overslaan. Alleen wat jij goedkeurt, komt in je intervals.icu-kalender, als gestructureerde training voor je horloge.
+- **Een gesprek, geen formulier.** Ochtendvragen, een avondcheck als een training ontbreekt, één herinnering als je niet antwoordde. Wat je vertelt (slaap, stress, een pijntje), hoort het hele team.
+- **Begint met een goede intake.** Gezondheid eerst (met de standaard PAR-Q-vragen), dan doelen en motivatie, ervaring, leefstijl en wat praktisch kan. Wat nog ontbreekt, vraagt de coach later.
+- **Je eigen doelen, niet alleen wedstrijden.** Afvallen, fitter worden, een snellere 5 km: de coach maakt het doel SMART, legt vast waar je begint en laat je vooruitgang zien.
+- **Een logboek dat jaren meegaat.** Blessures, ziekte, vakanties en wat voor jou werkt met voeding: elke coach onthoudt het en plant eromheen.
+- **Past in je leven.** Vaste trainingen (het rondje op vrijdag), flexibele trainingen die met je week meeschuiven, optionele trainingen met een advies op basis van HRV en slaap, en je wedstrijden als A-, B- of C-doel.
+- **In Home Assistant, en als je wilt in Telegram.** Open **Coach** in het zijmenu van Home Assistant (ook in de app op je telefoon), met een melding als de coach iets vraagt. Gebruik je ook Telegram, dan is het hetzelfde gesprek.
+- **Voor het hele huishouden.** Iedereen met een eigen Home Assistant-account kan een eigen coach krijgen, bijvoorbeeld je partner. Ieder heeft een eigen gesprek en eigen instellingen, en ziet alleen die van zichzelf.
+
+![Een week met je coachingsteam](images/nl/week.png)
+
+## Jij bepaalt wat er in je kalender komt
+
+De coach loopt het plan voor volgende week training voor training met je door. Tik op **✅ Akkoord** en hij staat in je intervals.icu-kalender als gestructureerde training voor je horloge, of zeg gewoon wat je anders wilt.
+
+<img src="images/nl/plan.png" alt="Het plan voor volgende week doornemen" width="360">
+
+## Je team
+
+De hoofdcoach is er altijd. De rest kies je zelf:
+
+| | |
+|---|---|
+| 📊 Sportwetenschapper | belasting, trends, drempels |
+| 😴 Herstelcoach | HRV, slaap, rusthartslag, hoe je je voelt |
+| 🍌 Voedingscoach | voeding voor, tijdens en na trainingen |
+| 🏊 🚴 🏃 Zwem-, fiets- en loopcoach | elke sport in detail |
+| 🏅 Triatloncoach | het hele plaatje richting je wedstrijd |
+| 🏋️ Kracht- & mobiliteitscoach | korte kracht- en mobiliteitsoefeningen |
+| 🧠 Mentale coach | motivatie, stress, wedstrijdzenuwen |
+
+Je coaches, dagen, tijden en meldingen kies je zelf bij **⚙️ Instellingen** in de app:
+
+<img src="images/nl/team-notifications.png" alt="Instellingen: je team en meldingen" width="360">
+
+## Wat heb je nodig
+
+- **Home Assistant OS** of een **Supervised**-installatie
+- Een **intervals.icu**-account waar je horloge mee synchroniseert (gratis)
+- Een **AI-sleutel** van Anthropic (Claude), OpenAI (GPT), Google (Gemini) of Mistral: ongeveer €1–10 per maand, afhankelijk van de aanbieder
+- Aanrader: de **Home Assistant-app** op je telefoon, voor meldingen
+- Optioneel: **Telegram**, als je ook daar met je coach wilt praten
+
+## Aan de slag
+
+[![Repository toevoegen aan je Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjobvdnoort%2Fha-coach)
+
+De [Nederlandse handleiding](DOCS.nl.md) neemt je stap voor stap mee door de installatie (ongeveer 15 minuten). De coach is geen arts: bij pijn of twijfel ga je naar een arts of fysiotherapeut.

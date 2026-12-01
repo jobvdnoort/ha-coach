@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Week</title>
+<style>
+  body { margin: 0; background: #0f1c20; color: #e6f0f2; font-family: Inter, Roboto, "Segoe UI", system-ui, sans-serif, "Noto Color Emoji"; }
+  .page { width: 1200px; padding: 36px 40px 40px; box-sizing: border-box; }
+  h1 { margin: 0 0 6px; font-size: 30px; font-weight: 700; }
+  p.sub { margin: 0 0 26px; color: #93b1b8; font-size: 17px; }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
+  .day { background: #142529; border: 1px solid #27434b; border-radius: 16px; padding: 14px 12px; min-height: 400px; }
+  .day h2 { margin: 0 0 12px; font-size: 15px; letter-spacing: .06em; color: #93b1b8; }
+  .card { background: #1b3237; border-radius: 10px; padding: 9px 11px; margin-bottom: 10px; border-left: 4px solid var(--c); }
+  .card small { display: block; color: #93b1b8; font-size: 12.5px; margin-bottom: 3px; }
+  .card div { font-size: 15px; line-height: 1.35; }
+  .card.team { background: #2a2550; }
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<script>
+const L = {
+  en: { title: "A week with your coaching staff",
+        sub: "Your coaches follow your data in intervals.icu and talk to you like a real team. Example week.",
+        days: ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"],
+        cards: [
+          [["#a78bfa", "08:00 · morning check-in", "☀️ \"How do the legs feel after Sunday?\""], ["#38bdf8", "after your swim", "🏊 \"How did it go? What did you eat?\""]],
+          [["#34d399", "after your run", "🏃 Check-in, your answer goes into intervals.icu"]],
+          [["#a78bfa", "08:00 · flexible session", "🔀 Not done yesterday? Moved to today"], ["#f59e0b", "after your ride", "🚴 Check-in"]],
+          [["#a78bfa", "08:00 · morning check-in", "💬 Slept badly? The whole team knows"], ["#a78bfa", "21:30 · evening check", "🤔 \"Your tempo run isn't in yet. All OK?\""]],
+          [["#34d399", "fixed session", "📌 Social run, always in the plan"]],
+          [["#a78bfa", "08:00 · optional session", "✅ Go or ⏸️ skip, based on HRV and sleep"]],
+          [["#f59e0b", "after the long ride", "🚴 Long session done"], ["#a78bfa", "staff meeting", "👥 Review of the week and a plan for the next", 1], ["#a78bfa", "plan review", "📅 Agree session by session, it goes straight into your calendar", 1]],
+        ] },
+  nl: { title: "Een week met je coachingsteam",
+        sub: "Je coaches volgen je gegevens in intervals.icu en praten met je als een echt team. Voorbeeldweek.",
+        days: ["MA", "DI", "WO", "DO", "VR", "ZA", "ZO"],
+        cards: [
+          [["#a78bfa", "08:00 · ochtendvraag", "☀️ \"Hoe voelen je benen na zondag?\""], ["#38bdf8", "na het zwemmen", "🏊 \"Hoe ging het? Wat heb je gegeten?\""]],
+          [["#34d399", "na je loopje", "🏃 Check-in, je antwoord komt in intervals.icu"]],
+          [["#a78bfa", "08:00 · flexibele training", "🔀 Gisteren niet gedaan? Doorgeschoven naar vandaag"], ["#f59e0b", "na je rit", "🚴 Check-in"]],
+          [["#a78bfa", "08:00 · ochtendvraag", "💬 Slecht geslapen? Het hele team weet het"], ["#a78bfa", "21:30 · avondcheck", "🤔 \"Je tempoloop is nog niet binnen. Alles oké?\""]],
+          [["#34d399", "vaste training", "📌 Rondje met collega's, altijd in het plan"]],
+          [["#a78bfa", "08:00 · optionele training", "✅ Gaan of ⏸️ overslaan, op basis van HRV en slaap"]],
+          [["#f59e0b", "na de lange rit", "🚴 Lange training gedaan"], ["#a78bfa", "stafvergadering", "👥 Terugblik op de week en een plan voor de volgende", 1], ["#a78bfa", "plan doornemen", "📅 Training voor training akkoord, meteen in je kalender", 1]],
+        ] },
+};
+const t = L[new URLSearchParams(location.search).get("lang") || "en"];
+const page = document.getElementById("page");
+page.innerHTML = `<h1></h1><p class="sub"></p><div class="week"></div>`;
+page.querySelector("h1").textContent = t.title;
+page.querySelector(".sub").textContent = t.sub;
+t.days.forEach((d, i) => {
+  const day = document.createElement("div"); day.className = "day";
+  day.innerHTML = "<h2></h2>"; day.querySelector("h2").textContent = d;
+  for (const [c, label, text, team] of t.cards[i]) {
+    const card = document.createElement("div"); card.className = "card" + (team ? " team" : "");
+    card.style.setProperty("--c", c);
+    card.innerHTML = "<small></small><div></div>";
+    card.querySelector("small").textContent = label; card.querySelector("div").textContent = text;
+    day.appendChild(card);
+  }
+  page.querySelector(".week").appendChild(day);
+});
+</script>
+</body>
+</html>

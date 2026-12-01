@@ -466,8 +466,9 @@ function renderSettings(note) {
     const current = st.notify.service || "";
     const opts = [["", s.none], ...dev.devices.map((n) => [n, n.replace(/^mobile_app_/, "📱 ")])];
     if (current && !dev.devices.includes(current)) opts.push([current, current]);
-    nBox.append(field(s.device, select("notify", opts, current)),
-      dev.devices.length ? null : h("p", { class: "hint" }, s.noDevices),
+    nBox.append(field(s.device, select("notify", opts, current)));
+    if (!dev.devices.length) nBox.append(h("p", { class: "hint" }, s.noDevices));
+    nBox.append(
       h("div", { class: "inline" }, h("button", { type: "button", class: "small-btn", onclick: async () => {
         nStatus.className = "status"; nStatus.textContent = "…";
         const r = await fetch("api/test-notify", { method: "POST", headers: { "Content-Type": "application/json" },

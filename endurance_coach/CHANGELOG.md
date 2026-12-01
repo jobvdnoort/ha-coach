@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+- The Info and Documentation tabs are in English, with a step-by-step installation and screenshots of the app. Dutch versions are on GitHub (README.nl.md, DOCS.nl.md)
+- Settings → Notifications no longer shows a stray "null" under the list of phones
+
 ## 1.1.0
 - **Several users**: everyone in the household with a Home Assistant account can get their own coach, e.g. your partner. Each has their own conversation, data and settings and only sees their own. Choose who on the Configuration tab: **Users → You (the owner)** and **Other users**. Your existing conversation, profile, goals, logbook and plans stay yours and stay where they were; others get their own folder in `/data/athletes/`
 - **Settings in the panel**: ⚙️ Settings in the Coach panel, for everyone: intervals.icu (with a connection test), team, meeting and wellbeing days, times, training targets, notifications, Telegram. The owner's settings are the same as on the Configuration tab and are saved there. The AI is shared by default (**Share the AI key**); others can enter their own key instead
