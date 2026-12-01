@@ -62,6 +62,13 @@ When the intake is done, the whole staff reviews your **last two months against 
 
 You can redo the intake anytime with `/intake`, or add details later with `/profile <text>`.
 
+### Coach in the Home Assistant sidebar
+The add-on adds a **Coach** item to the Home Assistant sidebar (turn on **Show in sidebar** on the Info tab if you don't see it). It's the same conversation as in Telegram:
+- Everything the coach sends, and everything you write in Telegram, appears there too (from the moment you install version 0.11; Telegram doesn't let bots read older messages).
+- What you type there is handled exactly as if you sent it in Telegram, and shows up in Telegram as "🏠 You (in Home Assistant): …". Buttons work the same way.
+- The chips above the text box are shortcuts for the commands (`/plan`, `/status`, `/races`, …).
+- It also works in the Home Assistant app on your phone.
+
 ### Busy weeks: fixed, flexible and optional sessions
 Tell the coach your weekly template in the intake, or later with `/profile`. For example:
 

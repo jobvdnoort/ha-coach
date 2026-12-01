@@ -166,6 +166,7 @@ NL = {
     "I see {names} from today isn't done (or hasn't come in yet). Everything OK?":
         "Ik zie dat je {names} van vandaag nog niet gedaan hebt (of hij is nog niet binnengekomen). Alles oké?",
     " and ": " en ",
+    "You (in Home Assistant)": "Jij (in Home Assistant)",
     "Fitness": "Fitheid", "Fatigue": "Vermoeidheid", "Form": "Vorm", "sleep": "slaap",
 }
 

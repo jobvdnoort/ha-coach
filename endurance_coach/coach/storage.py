@@ -38,6 +38,12 @@ CREATE TABLE IF NOT EXISTS workouts (
     approved INTEGER DEFAULT 1, event_id TEXT
 );
 CREATE TABLE IF NOT EXISTS meetings (week_key TEXT PRIMARY KEY, held_at REAL, plan_id INTEGER);
+-- v0.11: the conversation as you see it, shown in the Home Assistant panel (rev changes on every insert/update)
+CREATE TABLE IF NOT EXISTS conversation (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts REAL, role TEXT, text TEXT, buttons TEXT, tg_message_id INTEGER, rev INTEGER
+);
+CREATE INDEX IF NOT EXISTS conversation_rev ON conversation(rev);
 """
 
 
@@ -76,6 +82,37 @@ class Store:
     def delete(self, key: str) -> None:
         self.db.execute("DELETE FROM kv WHERE key=?", (key,))
         self.db.commit()
+
+    # --- conversation (what the athlete sees, in Telegram and the panel) -------------
+    def _next_rev(self) -> int:
+        return (self.db.execute("SELECT MAX(rev) FROM conversation").fetchone()[0] or 0) + 1
+
+    def log_message(self, role: str, text: str, buttons: list | None = None, tg_message_id: int | None = None) -> int:
+        cur = self.db.execute(
+            "INSERT INTO conversation(ts, role, text, buttons, tg_message_id, rev) VALUES(?, ?, ?, ?, ?, ?)",
+            (time.time(), role, text, json.dumps(buttons) if buttons else None, tg_message_id, self._next_rev()))
+        self.db.commit()
+        return cur.lastrowid
+
+    def set_message_buttons(self, log_id: int | None = None, tg_message_id: int | None = None,
+                            buttons: list | None = None) -> None:
+        where, arg = ("id=?", log_id) if log_id else ("tg_message_id=?", tg_message_id)
+        if arg is None:
+            return
+        self.db.execute(f"UPDATE conversation SET buttons=?, rev=? WHERE {where}",
+                        (json.dumps(buttons) if buttons else None, self._next_rev(), arg))
+        self.db.commit()
+
+    def message(self, log_id: int):
+        return self.db.execute("SELECT * FROM conversation WHERE id=?", (log_id,)).fetchone()
+
+    def messages_since(self, rev: int, limit: int = 300) -> list[dict]:
+        if rev <= 0:  # first load: the most recent messages
+            rows = self.db.execute("SELECT * FROM conversation ORDER BY id DESC LIMIT ?", (limit,)).fetchall()[::-1]
+        else:
+            rows = self.db.execute("SELECT * FROM conversation WHERE rev>? ORDER BY id", (rev,)).fetchall()
+        return [{"id": r["id"], "ts": r["ts"], "role": r["role"], "text": r["text"], "rev": r["rev"],
+                 "buttons": json.loads(r["buttons"]) if r["buttons"] else []} for r in rows]
 
     # --- activities / check-ins -----------------------------------------
     def has_activity(self, act_id: str) -> bool:

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coach</title>
+<style>
+  :root {
+    --bg: #f4f7f8; --surface: #ffffff; --coach: #ffffff; --user: #1f6f7d; --user-text: #ffffff;
+    --text: #13262b; --muted: #5d7980; --border: #d7e3e6; --button: #eef5f6; --button-text: #1f6f7d;
+    --accent: #1f6f7d; --notice: #e7eef0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1c20; --surface: #142529; --coach: #1b3237; --user: #2b6f7c; --user-text: #ffffff;
+      --text: #e6f0f2; --muted: #93b1b8; --border: #27434b; --button: #16282d; --button-text: #9fd6e0;
+      --accent: #4fb3c4; --notice: #1a2d32;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: Roboto, "Segoe UI", Inter, system-ui, -apple-system, sans-serif, "Noto Color Emoji";
+    display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  header svg { width: 30px; height: 30px; flex: none; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .sub { font-size: 13px; color: var(--muted); }
+  #log { flex: 1; overflow-y: auto; padding: 16px; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  .msg {
+    max-width: 85%; width: fit-content; padding: 10px 13px; border-radius: 16px; margin: 0 0 8px;
+    white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.42; font-size: 15px;
+  }
+  .coach { background: var(--coach); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .user { background: var(--user); color: var(--user-text); margin-left: auto; border-bottom-right-radius: 4px; }
+  .notice { margin: 4px auto 10px; font-size: 13px; color: var(--muted); background: var(--notice);
+            padding: 4px 10px; border-radius: 10px; max-width: 90%; }
+  .time { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .user .time { color: rgba(255,255,255,.75); text-align: right; }
+  .buttons { max-width: 85%; margin: -2px 0 12px; display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .row button {
+    flex: 1 1 0; min-width: 120px; padding: 9px 10px; border-radius: 10px; font: inherit; font-size: 14px;
+    background: var(--button); color: var(--button-text); border: 1px solid var(--border); cursor: pointer;
+  }
+  .row button:hover { border-color: var(--accent); }
+  .row button:disabled { opacity: .5; cursor: default; }
+  .typing { color: var(--muted); font-size: 14px; padding: 2px 4px 8px; display: none; }
+  .typing.on { display: block; }
+  .dots span { animation: blink 1.4s infinite both; }
+  .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+  .empty { text-align: center; color: var(--muted); margin-top: 18vh; padding: 0 16px; line-height: 1.5; }
+  footer { background: var(--surface); border-top: 1px solid var(--border); padding: 8px 12px 12px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
+  .chips button {
+    flex: none; font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+    background: var(--button); color: var(--button-text); border: 1px solid var(--border);
+  }
+  form { display: flex; gap: 8px; align-items: flex-end; }
+  textarea {
+    flex: 1; resize: none; font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 14px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); max-height: 160px; min-height: 44px;
+  }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  form button {
+    flex: none; height: 44px; padding: 0 18px; border-radius: 14px; border: 0; cursor: pointer;
+    background: var(--accent); color: #fff; font: inherit; font-weight: 600;
+  }
+  .error { color: #d9534f; font-size: 13px; padding: 0 4px 6px; display: none; }
+  .error.on { display: block; }
+  @media (max-width: 520px) { #log { padding: 12px; } .msg, .buttons { max-width: 92%; } }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 128 128" aria-hidden="true">
+    <rect x="4" y="4" width="120" height="120" rx="28" fill="#12343b"/>
+    <g fill="none" stroke-width="10" stroke-linecap="round">
+      <path d="M64 24 A40 40 0 0 1 98.6 84" stroke="#38bdf8"/>
+      <path d="M92.6 94.4 A40 40 0 0 1 35.4 94.4" stroke="#f59e0b"/>
+      <path d="M29.4 84 A40 40 0 0 1 58 24.4" stroke="#34d399"/>
+    </g>
+    <polyline points="38,66 52,66 58,52 66,80 73,60 78,66 90,66" fill="none" stroke="#fff" stroke-width="6"
+              stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div><h1>Endurance Coach</h1><div class="sub" id="sub"></div></div>
+</header>
+<div id="log"><div class="wrap" id="list"></div><div class="wrap"><div class="typing" id="typing"></div></div></div>
+<footer>
+  <div class="wrap">
+    <div class="error" id="error"></div>
+    <div class="chips" id="chips"></div>
+    <form id="form">
+      <textarea id="input" rows="1" autocomplete="off"></textarea>
+      <button type="submit" id="send"></button>
+    </form>
+  </div>
+</footer>
+<script>
+const T = {
+  en: { sub: "The same conversation as in Telegram", placeholder: "Message your coach…", send: "Send",
+        typing: "The coach is typing", empty: "No messages yet.\nEverything you and your coach write from now on, in Telegram or here, appears in this conversation.",
+        telegram: "Finish the Telegram setup first (Configuration tab → Telegram → Chat ID).", offline: "Can't reach the coach. Is the app running?",
+        chips: [["/plan", "Plan"], ["/status", "Status"], ["/races", "Races"], ["/fixed", "Fixed sessions"], ["/profile", "Profile"], ["/help", "Help"]] },
+  nl: { sub: "Hetzelfde gesprek als in Telegram", placeholder: "Bericht aan je coach…", send: "Stuur",
+        typing: "De coach typt", empty: "Nog geen berichten.\nAlles wat jij en je coach vanaf nu schrijven, in Telegram of hier, komt in dit gesprek.",
+        telegram: "Rond eerst de Telegram-instelling af (tab Configuratie → Telegram → Chat-ID).", offline: "De coach is niet bereikbaar. Draait de app?",
+        chips: [["/plan", "Plan"], ["/status", "Status"], ["/races", "Wedstrijden"], ["/fixed", "Vaste trainingen"], ["/profile", "Profiel"], ["/help", "Help"]] },
+};
+let lang = (navigator.language || "en").toLowerCase().startsWith("nl") ? "nl" : "en";
+let rev = 0, ready = true, polling = null;
+const byId = new Map();
+const $ = (id) => document.getElementById(id);
+const list = $("list"), logEl = $("log"), input = $("input");
+
+function applyLang() {
+  const t = T[lang];
+  $("sub").textContent = t.sub; input.placeholder = t.placeholder; $("send").textContent = t.send;
+  $("typing").innerHTML = `${t.typing}<span class="dots"><span>.</span><span>.</span><span>.</span></span>`;
+  $("chips").innerHTML = "";
+  for (const [cmd, label] of t.chips) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.title = cmd;
+    b.onclick = () => sendText(cmd); $("chips").appendChild(b);
+  }
+}
+
+function timeOf(ts) {
+  const d = new Date(ts * 1000), now = new Date();
+  const hm = d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === now.toDateString() ? hm : d.toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" }) + " " + hm;
+}
+
+function render(m) {
+  let el = byId.get(m.id);
+  const fresh = !el;
+  if (fresh) { el = document.createElement("div"); byId.set(m.id, el); list.appendChild(el); }
+  el.innerHTML = "";
+  const bubble = document.createElement("div");
+  bubble.className = "msg " + (m.role === "user" ? "user" : m.role === "notice" ? "notice" : "coach");
+  bubble.textContent = m.text;
+  if (m.role !== "notice") {
+    const t = document.createElement("span"); t.className = "time"; t.textContent = timeOf(m.ts); bubble.appendChild(t);
+  }
+  el.appendChild(bubble);
+  if (m.buttons && m.buttons.length) {
+    const box = document.createElement("div"); box.className = "buttons";
+    for (const row of m.buttons) {
+      const r = document.createElement("div"); r.className = "row";
+      for (const btn of row) {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = btn.text;
+        b.onclick = () => press(m.id, btn.data, box); r.appendChild(b);
+      }
+      box.appendChild(r);
+    }
+    el.appendChild(box);
+  }
+  return fresh;
+}
+
+function nearBottom() { return logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 120; }
+function toBottom() { logEl.scrollTop = logEl.scrollHeight; }
+
+function showError(text) { const e = $("error"); e.textContent = text || ""; e.classList.toggle("on", !!text); }
+
+async function poll() {
+  try {
+    const r = await fetch(`api/messages?rev=${rev}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    if (data.lang && data.lang !== lang) { lang = data.lang; applyLang(); }
+    ready = data.ready;
+    const stick = nearBottom() || rev === 0;
+    let added = false;
+    for (const m of data.messages) { added = render(m) || added; rev = Math.max(rev, m.rev); }
+    $("typing").classList.toggle("on", !!data.typing);
+    const empty = list.querySelector(".empty");
+    if (!byId.size && !empty) list.innerHTML = `<div class="empty">${T[lang].empty.replace("\n", "<br>")}</div>`;
+    if (byId.size && empty) empty.remove();
+    showError(ready ? "" : T[lang].telegram);
+    if ((added || data.typing) && stick) toBottom();
+    schedule(data.typing ? 1000 : 2500);
+  } catch (e) {
+    showError(T[lang].offline); schedule(5000);
+  }
+}
+function schedule(ms) { clearTimeout(polling); polling = setTimeout(poll, document.hidden ? Math.max(ms, 10000) : ms); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) schedule(0); });
+
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.status === 409) showError(T[lang].telegram);
+  else if (!r.ok) showError(T[lang].offline);
+  schedule(300);
+}
+function sendText(text) {
+  text = text.trim(); if (!text) return;
+  $("typing").classList.add("on"); toBottom();
+  post("api/send", { text });
+}
+function press(id, data, box) {
+  box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  post("api/button", { id, data });
+}
+
+$("form").addEventListener("submit", (e) => { e.preventDefault(); sendText(input.value); input.value = ""; resize(); });
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); }
+});
+function resize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; }
+input.addEventListener("input", resize);
+
+applyLang();
+poll();
+</script>
+</body>
+</html>

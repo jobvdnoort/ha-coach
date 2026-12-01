@@ -8,10 +8,13 @@ from datetime import date, datetime, timedelta
 from datetime import time as dtime
 from zoneinfo import ZoneInfo
 
+from types import SimpleNamespace
+
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.error import BadRequest
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
-from . import prompts
+from . import panel, prompts
 from .config import DAY_NAMES, Config
 from .datapack import FEEL_LABELS, SPORT_GROUP, pace_str, summarize_wellness, weekly_totals
 from .intervals import Intervals
@@ -44,6 +47,30 @@ def chunks(text: str, size: int = 3900) -> list[str]:
 
 
 
+def buttons_of(markup) -> list | None:
+    """Inline buttons as [[{text, data}]] for the panel."""
+    if not markup:
+        return None
+    return [[{"text": b.text, "data": b.callback_data} for b in row] for row in markup.inline_keyboard] or None
+
+
+class PanelQuery:
+    """Stands in for a Telegram button press when a button is clicked in the Home Assistant panel."""
+
+    def __init__(self, coach: "CoachBot", data: str, log_id: int, tg_message_id: int | None):
+        self.coach, self.data, self.log_id = coach, data, log_id
+        self.message = SimpleNamespace(chat=SimpleNamespace(id=coach.chat_id), message_id=tg_message_id)
+
+    async def answer(self, text: str | None = None, **_) -> None:
+        if text:
+            self.coach.store.log_message("notice", text)
+
+    async def edit_message_reply_markup(self, markup) -> None:
+        if self.message.message_id:
+            await self.coach.bot.edit_message_reply_markup(self.coach.chat_id, self.message.message_id,
+                                                           reply_markup=markup)
+
+
 class CoachBot:
     def __init__(self, cfg: Config, store: Store):
         self.cfg = cfg
@@ -58,28 +85,109 @@ class CoachBot:
         self.chat_id = cfg.telegram_chat_id
         self.t = Texts(cfg.language)
         self.staff.today = self.today
+        self.commands: dict = {}
+        self.typing_until = 0.0
+        self.busy = 0  # panel messages being handled
+        self.bot = None
 
     def today(self) -> date:
         return datetime.now(self.tz).date()
 
     async def send(self, bot, text: str, markup=None) -> None:
+        """Sends a coach message to Telegram and adds it to the conversation shown in the Home Assistant panel."""
+        self.typing_until = 0.0
         parts = chunks(text)
         for i, part in enumerate(parts):
-            await bot.send_message(self.chat_id, part, reply_markup=markup if i == len(parts) - 1 else None)
+            last = i == len(parts) - 1
+            tg_id = None
+            try:
+                msg = await bot.send_message(self.chat_id, part, reply_markup=markup if last else None)
+                tg_id = msg.message_id
+            except Exception:
+                log.exception("Could not send a message to Telegram")
+            self.store.log_message("coach", part.strip(), buttons_of(markup) if last else None, tg_id)
+
+    async def typing(self, bot) -> None:
+        self.typing_until = time.time() + 60
+        try:
+            await self.typing(bot)
+        except Exception:
+            pass
+
+    async def set_markup(self, q, markup) -> None:
+        """Changes the buttons under a message, in Telegram and in the panel."""
+        try:
+            await q.edit_message_reply_markup(markup)
+        except BadRequest as e:
+            if "not modified" not in str(e).lower():
+                log.warning("Could not change buttons: %s", e)
+        except Exception as e:
+            log.warning("Could not change buttons: %s", e)
+        self.store.set_message_buttons(getattr(q, "log_id", None), q.message.message_id, buttons_of(markup))
+
+    # ---------------------------------------------------------------- the same conversation from the panel
+    async def log_incoming(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        if update.message and update.message.text:
+            self.store.log_message("user", update.message.text.strip())
+
+    async def panel_text(self, text: str) -> None:
+        """A message typed in the Home Assistant panel, handled exactly like one sent in Telegram."""
+        text = text.strip()
+        if not text or not self.bot:
+            return
+        self.store.log_message("user", text)
+        try:
+            await self.bot.send_message(self.chat_id, "🏠 " + self.t("You (in Home Assistant)") + ": " + text)
+        except Exception:
+            log.warning("Could not mirror the panel message to Telegram")
+        update = SimpleNamespace(message=SimpleNamespace(text=text), callback_query=None, effective_chat=None)
+        if text.startswith("/"):
+            name = text[1:].split(maxsplit=1)[0].split("@")[0].lower() if len(text) > 1 else ""
+            handler = self.commands.get(name, self.unknown_command)
+        else:
+            handler = self.on_text
+        await self._run_from_panel(handler, update)
+
+    async def panel_button(self, log_id: int, data: str) -> None:
+        row = self.store.message(log_id)
+        if not row or not self.bot:
+            return
+        label = next((b["text"] for r in json.loads(row["buttons"] or "[]") for b in r if b["data"] == data), None)
+        if label is None:
+            return  # the buttons have changed in the meantime
+        self.store.log_message("user", label)
+        update = SimpleNamespace(callback_query=PanelQuery(self, data, log_id, row["tg_message_id"]), message=None)
+        await self._run_from_panel(self.on_button, update)
+
+    async def _run_from_panel(self, handler, update) -> None:
+        self.busy += 1
+        try:
+            await handler(update, SimpleNamespace(bot=self.bot))
+        except Exception as e:
+            log.exception("Handling a panel message failed")
+            await self.send(self.bot, self.t("⚠️ Something went wrong: {e}", e=e))
+        finally:
+            self.busy -= 1
+
+    def panel_state(self) -> dict:
+        return {"typing": self.busy > 0 or time.time() < self.typing_until, "ready": bool(self.chat_id)}
 
     # ---------------------------------------------------------------- setup
     def build(self) -> Application:
-        app = Application.builder().token(self.cfg.telegram_bot_token).concurrent_updates(True).post_init(self.post_init).build()
+        app = Application.builder().token(self.cfg.telegram_bot_token).concurrent_updates(True).post_init(self.post_init)\
+            .post_shutdown(self.post_shutdown).build()
         if not self.chat_id:
             app.add_handler(MessageHandler(filters.ALL, self.setup_reply))
             return app
 
         me = filters.Chat(chat_id=self.chat_id)
+        app.add_handler(MessageHandler(filters.TEXT & me, self.log_incoming), group=-1)
         for name, fn in [("start", self.cmd_help), ("help", self.cmd_help), ("meeting", self.cmd_meeting),
                          ("plan", self.cmd_plan), ("status", self.cmd_status), ("profile", self.cmd_profile),
                          ("skip", self.cmd_skip), ("checkin", self.cmd_checkin), ("intake", self.cmd_intake),
                          ("fixed", self.cmd_fixed), ("change", self.cmd_change), ("races", self.cmd_races)]:
             app.add_handler(CommandHandler(name, fn, filters=me))
+            self.commands[name] = fn
         app.add_handler(CallbackQueryHandler(self.on_button))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & me, self.on_text))
         app.add_handler(MessageHandler(filters.COMMAND & me, self.unknown_command))
@@ -129,11 +237,21 @@ class CoachBot:
             await self.send(ctx.bot, self.t("☀️ Good morning!") + "\n\n" + "\n\n".join(messages))
 
     async def post_init(self, app: Application) -> None:
+        self.bot = app.bot
+        try:
+            self.panel = await panel.start(self)
+        except Exception:
+            log.exception("Could not start the Home Assistant panel")
+            self.panel = None
         if self.chat_id and not self.store.get("greeted"):
             self.store.set("greeted", True)
             await self.send(app.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
             if not self.store.get("profile"):
                 app.create_task(self.begin_intake(app.bot))
+
+    async def post_shutdown(self, app: Application) -> None:
+        if getattr(self, "panel", None):
+            await self.panel.cleanup()
 
     async def begin_intake(self, bot) -> None:
         await self.send(bot, self.t("🤝 Let's start with an intake, like a first meeting with a new coach. "
@@ -494,7 +612,7 @@ class CoachBot:
                 return
             self.store.toggle_workout(int(arg))
             await q.answer()
-            await q.edit_message_reply_markup(self.plan_markup(plan["id"]))
+            await self.set_markup(q, self.plan_markup(plan["id"]))
 
         elif kind == "a":
             plan_id = int(arg)
@@ -508,7 +626,7 @@ class CoachBot:
             if errors:
                 msg += "\n\n" + self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors)
             else:
-                await q.edit_message_reply_markup(self.plan_markup(plan_id))
+                await self.set_markup(q, self.plan_markup(plan_id))
             await self.send(bot, msg)
 
         elif kind == "c":
@@ -524,7 +642,7 @@ class CoachBot:
         elif kind == "d":
             self.store.set_plan_status(int(arg), "discarded")
             await q.answer(self.t("Plan discarded"))
-            await q.edit_message_reply_markup(None)
+            await self.set_markup(q, None)
 
         elif kind == "v":
             action, _, wid = arg.partition(":")
@@ -533,7 +651,7 @@ class CoachBot:
                 await q.answer(self.t("This plan is not open anymore."))
                 return
             await q.answer()
-            await q.edit_message_reply_markup(None)
+            await self.set_markup(q, None)
             if action == "ok":
                 await self.approve_current(bot)
             elif action == "rest":
@@ -548,7 +666,7 @@ class CoachBot:
             if errors:
                 msg += "\n\n" + self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors)
             else:
-                await q.edit_message_reply_markup(None)
+                await self.set_markup(q, None)
             await self.send(bot, msg)
 
         elif kind == "n":
@@ -566,7 +684,7 @@ class CoachBot:
             if row and row["state"] in ("asked", "followup", "queued"):
                 self.store.set_activity_state(arg, "skipped")
                 await q.answer(self.t("Skipped"))
-                await q.edit_message_reply_markup(None)
+                await self.set_markup(q, None)
                 await self.after_checkin(bot, row)
             else:
                 await q.answer()
@@ -575,7 +693,7 @@ class CoachBot:
         text = update.message.text.strip()
         bot = ctx.bot
         self.store.delete("open_question")  # the athlete answered
-        await bot.send_chat_action(self.chat_id, "typing")
+        await self.typing(bot)
         try:
             if self.staff.intake_active():
                 await self.send(bot, await self.staff.intake_turn(text))
@@ -674,7 +792,7 @@ class CoachBot:
                                 else self.t("Use /races remove <number> (see /races)."))
                 return
             if arg:
-                await bot.send_chat_action(self.chat_id, "typing")
+                await self.typing(bot)
                 self.staff.store_races(await self.staff.parse_races(arg, today))
             elif not self.staff.races() and self.store.get("profile"):
                 await self.send(bot, self.t("🔎 Looking for races in your profile…"))
@@ -693,7 +811,7 @@ class CoachBot:
             await self.send(bot, f"🗑️ Removed: {removed['name']}" if removed else "Use /fixed remove <number> (see /fixed).")
             return
         if arg:
-            await bot.send_chat_action(self.chat_id, "typing")
+            await self.typing(bot)
             try:
                 f = await self.staff.add_fixed(arg)
             except LLMError as e:

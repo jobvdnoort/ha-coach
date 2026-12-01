@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+- **Coach in the Home Assistant sidebar**: the same conversation as in Telegram. Type, answer check-ins and tap the plan buttons from Home Assistant (also in the app on your phone)
+- Info tab: icon, logo and an overview of what the coach does, with illustrations
+- Messages that couldn't reach Telegram still appear in the sidebar conversation
+
 ## 0.10.0
 - Configuration tab regrouped: intervals.icu, AI, Telegram, Coach, Planning and Training targets, with readable names and an explanation under every field (English and Dutch)
 - Your settings from 0.9 are carried over automatically on the first start (a copy of the old settings is kept as `options_before_0.10.json`)

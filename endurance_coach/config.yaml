@@ -1,5 +1,5 @@
 name: Endurance Coach
-version: "0.10.0"
+version: "0.11.0"
 slug: endurance_coach
 description: AI triathlon coaching staff, powered by your intervals.icu data
 arch:
@@ -10,6 +10,11 @@ startup: application
 boot: auto
 # Needed to carry settings over from older versions.
 hassio_api: true
+# The Coach item in the Home Assistant sidebar: the same conversation as in Telegram.
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:run-fast
+panel_title: Coach
 options:
   intervals:
     api_key: ""

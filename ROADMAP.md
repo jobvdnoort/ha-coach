@@ -3,23 +3,23 @@
 Doel: de add-on is te gebruiken zonder Telegram, met een AI-aanbieder naar keuze,
 en heeft een configuratiescherm dat je snapt zonder de code te lezen.
 
-Status: **in aanbouw**. Stap 1 (configuratie) zit in versie 0.10.0.
+Status: **in aanbouw**. Configuratie zit in 0.10.0; info-pagina en chat in het zijmenu in 0.11.0.
 
 ---
 
 ## 1. Info-pagina en uiterlijk
 
-- [ ] `icon.png` en `logo.png` toevoegen, zodat de add-on in de store en op de Info-tab een eigen plaatje heeft.
-- [ ] `README.md` herschrijven als echte voorstelpagina: wat de coach doet, het team (sportwetenschapper,
+- [x] `icon.png` en `logo.png` toevoegen, zodat de add-on in de store en op de Info-tab een eigen plaatje heeft.
+- [x] `README.md` herschrijven als echte voorstelpagina: wat de coach doet, het team (sportwetenschapper,
       herstel-, voedings-, zwem-, fiets-, loop-, triatlon-, kracht- en mentale coach), een week in het leven
       van de coach (check-ins, ochtendvraag, staff meeting, plan in intervals.icu) en schermafbeeldingen.
       Plaatjes via een vaste URL, omdat de Info-tab relatieve paden niet altijd laadt.
-- [ ] De beschrijving noemt geen specifieke AI-aanbieder meer ("powered by intervals.icu and AI").
+- [x] De beschrijving noemt geen specifieke AI-aanbieder meer ("powered by intervals.icu and AI").
 
 ## 2. App in het zijmenu, met chat
 
-- [ ] Add-on krijgt een paneel in het Home Assistant-zijmenu (`ingress`, eigen icoon en titel "Coach").
-- [ ] In dat paneel een chatvenster: hetzelfde gesprek als op Telegram, dus check-ins, ochtendvraag,
+- [x] Add-on krijgt een paneel in het Home Assistant-zijmenu (`ingress`, eigen icoon en titel "Coach").
+- [x] In dat paneel een chatvenster: hetzelfde gesprek als op Telegram, dus check-ins, ochtendvraag,
       planbespreking en knoppen werken ook daar.
 - [ ] Telegram wordt optioneel. Zonder Telegram-gegevens draait de coach alleen in het paneel.
 - [ ] Later, los van 1.0: een dashboard-kaart (Lovelace card) met het plan van vandaag en de laatste
@@ -114,9 +114,9 @@ Nieuw:
 ## Volgorde van bouwen
 
 1. ✅ Configuratie: groepen, vertalingen, keuzelijsten, nieuwe standaardwaarden, overnemen van oude instellingen, trainingsdoelen per sport (3, 5) — 0.10.0
-2. Info-pagina, icoon en logo (1)
+2. ✅ Info-pagina, icoon en logo (1) — 0.11.0
 3. Automatische lange training (6)
 4. Atleetlogboek (7)
 5. Tussenlaag voor AI-aanbieders, daarna Mistral, OpenAI en Gemini (4)
-6. Paneel met chat, Telegram optioneel, modelkeuze in het paneel (2, 4)
+6. ✅ Paneel met chat (2) — 0.11.0. Nog open: Telegram optioneel, modelkeuze in het paneel (2, 4)
 7. Documentatie (8)
