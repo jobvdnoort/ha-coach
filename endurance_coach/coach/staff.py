@@ -757,6 +757,7 @@ class Staff:
             self.store_races(result.get("races") or [])
             await self.add_goals(result.get("goals") or [], self.today())
             self.store.set("intake_active", False)
+            asyncio.create_task(self._refresh_gaps_quietly())
             self.store.delete("intake_history")
         else:
             self.store.set("intake_history", history)
@@ -773,16 +774,22 @@ class Staff:
                   for w in self.store.workouts(plan["id"])]
             plan_txt = f"{plan['start_date']}..{plan['end_date']} ({plan['status']}), focus: {plan['week_focus']}\n" + "\n".join(ws)
         gaps = ""
-        missing = self.profile_gaps()
+        try:
+            missing = await self.refresh_gaps()  # only asks the AI when the profile changed
+        except Exception:
+            log.warning("Checking the profile for missing topics failed", exc_info=True)
+            missing = self.profile_gaps()
         if missing:
             due = self.gap_due(today)
             gaps = ("Things the staff doesn't know yet about the athlete (health first):\n"
                     + "\n".join(f"- {t}: {prompts.PROFILE_TOPICS[t]}" for t in missing) + "\n"
                     + ("You may ask about ONE of them when it fits naturally and the athlete isn't busy with something "
-                       "else; then set asked_about to its id. For parq, list the 7 standard questions:\n" + prompts.PARQ
-                       if due else "Don't bring these up yourself now (you asked something recently).")
-                    + "\nIf the athlete asks what you still want to know, ask about up to three of them, and set "
-                      "asked_about to the first.\n")
+                       "else; then set asked_about to its id." if due else
+                       "Don't bring these up yourself now (you asked something recently).")
+                    + "\nIf the athlete asks what you still want to know (e.g. after an update), tell them briefly "
+                      "and ask about up to three of them, health first, and set asked_about to the first.\n"
+                    + ("For parq, explain they are 7 standard health questions and list them numbered; they can answer "
+                       "'all no' or with the numbers that are yes:\n" + prompts.PARQ + "\n" if "parq" in missing else ""))
         system = self.system() + "\n\n" + prompts.CHAT_TASK.format(pack=pack_json(pack), plan=plan_txt, gaps=gaps)
         messages = self._conversation(self.store.recent_chat(16) + [{"role": "user", "content": message}])
         result = await self.llm.json(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=4000)
@@ -795,7 +802,7 @@ class Staff:
         if result["profile_note"].strip():
             profile = self.store.get("profile") or ""
             self.store.set("profile", f"{profile}\n- {result['profile_note'].strip()} (noted {today.isoformat()})".strip())
-            asyncio.create_task(self._refresh_gaps_quietly())
+            asyncio.create_task(self._tidy_profile())
         return result
 
     @staticmethod
@@ -857,6 +864,27 @@ class Staff:
                                      max_tokens=1000)
         self.store.set("profile_gaps", {"key": key, "missing": result.get("missing") or []})
         return self.profile_gaps()
+
+    async def _tidy_profile(self) -> None:
+        """Moves notes added at the end of the profile under the right headings, then checks what's still missing.
+        The note is saved first, so nothing is lost if this fails."""
+        before = self.store.get("profile") or ""
+        try:
+            task = prompts.PROFILE_TASK.format(
+                language=self.language, profile=before, headings=prompts.PROFILE_HEADINGS,
+                update="Put the lines marked '(noted <date>)' at the end under the right headings (keep the "
+                       "information, drop the marker), and keep everything else.")
+            tidy = (await self.llm.text("You maintain an athlete profile for a coaching staff.",
+                                        [{"role": "user", "content": task}], effort="low", max_tokens=4000)).strip()
+            if self.store.get("profile") != before:
+                log.info("The profile changed meanwhile; tidying again with the next note")
+            elif len(tidy) < 0.6 * len(before):
+                log.warning("The tidied profile was much shorter; keeping the notes at the end instead")
+            else:
+                self.store.set("profile", tidy)
+        except Exception:
+            log.warning("Tidying the profile failed; the notes stay at the end", exc_info=True)
+        await self._refresh_gaps_quietly()
 
     async def _refresh_gaps_quietly(self) -> None:
         try:

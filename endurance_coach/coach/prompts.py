@@ -514,8 +514,10 @@ Never tell the athlete to edit workouts by hand. Leave change_request empty for 
 team_note: anything the athlete shared that the whole team should know now: sleep, stress, mood, motivation, work or
 family events, illness, niggles, travel. One factual sentence in English; empty if there's nothing new.
 
-profile_note: a lasting preference or fact the athlete states (e.g. "always give run targets in pace", a new
-injury, a new race), as one sentence in English; otherwise empty. It is saved to their profile.
+profile_note: lasting facts or preferences the athlete states (e.g. "always give run targets in pace", a new
+injury, a new race, answers to the PAR-Q, medication, sleep, work, what they enjoy), in English, as complete as the
+athlete said them (several short sentences if needed, e.g. "PAR-Q: all no. No medication. Sleeps about 7 h, well.");
+otherwise empty. It is saved in their profile.
 
 goal_progress: when the athlete reports a measurement for one of their numbered goals (a weight, the result of a
 start or progress test, an FTP test, a resting heart rate), one item per measurement with the goal number and the
