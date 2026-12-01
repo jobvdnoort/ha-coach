@@ -194,7 +194,7 @@ Commando's werken in Telegram (tik op **/** of de menuknop voor de lijst met uit
 | `/fixed` | Je vaste wekelijkse trainingen; `/fixed <omschrijving>` voegt toe. |
 | `/status` | Fitheid, vermoeidheid, vorm en het volume van deze week. |
 | `/profile` | Wat de coach van je weet; `/profile <tekst>` voegt iets toe. |
-| `/meeting` | De weekvergadering nu houden (terugblik + nieuw plan). |
+| `/meeting` | De weekvergadering nu houden (terugblik + nieuw plan). Loopt je plan nog een paar dagen (midden in de week), dan is het een **check**: het team kijkt hoe je week gaat, je plan blijft staan en je krijgt hooguit een voorstel voor een aanpassing (✅ Aanpassen / 👍 Laat maar zo). `/meeting nieuw` maakt toch een nieuw plan. |
 | `/checkin` | Opnieuw inchecken over je laatste training. |
 | `/skip` | De openstaande check-in overslaan. |
 | `/intake` | De intake opnieuw doen. |
@@ -412,7 +412,7 @@ Commands work in Telegram (tap **/** or the menu button for the list with explan
 | `/fixed` | Your fixed weekly sessions; `/fixed <description>` adds one. |
 | `/status` | Fitness, fatigue, form and this week's volume. |
 | `/profile` | What the coach knows about you; `/profile <text>` adds something. |
-| `/meeting` | Hold the weekly meeting now (review + new plan). |
+| `/meeting` | Hold the weekly meeting now (review + new plan). While your plan still has a few days to go (mid-week) it's a **check**: the team looks at how your week is going, your plan stays and at most you get a proposed change (✅ Change it / 👍 Keep it as it is). `/meeting new` makes a new plan anyway. |
 | `/checkin` | Check in on your latest training again. |
 | `/skip` | Skip the open check-in. |
 | `/intake` | Redo the intake. |

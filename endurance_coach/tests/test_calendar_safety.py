@@ -122,3 +122,57 @@ def test_backfill_finds_sessions_removed_by_older_versions(tmp_path):
     s = Store(str(tmp_path))
     removed = s.removed_workouts("2026-12-01")
     assert [w["name"] for w in removed] == ["Long run 90 min"] and removed[0]["removed_by"] == new
+
+
+def meeting_update(text="/meeting"):
+    return type("U", (), {"message": type("M", (), {"text": text})()})()
+
+
+def test_midweek_meeting_is_a_check(coach):  # noqa: F811
+    coach.iv = coach.staff.iv = FakeIntervals()
+    coach.today = lambda: TODAY
+    old_plan(coach)
+    before = coach.iv.names()
+    seen = {}
+
+    async def hold_check(today, plan_id, progress=None):
+        seen["plan"] = plan_id
+        return {"report": "Week gaat goed.", "change_summary": "Zaterdag 80 min i.p.v. 90.",
+                "change_request": "Make Saturday's long run 80 min.", "memory_notes": "", "minutes": {}}
+
+    async def hold_meeting(*a, **kw):
+        raise AssertionError("no new plan mid-week")
+
+    async def revise_and_send(bot, plan_id, feedback):
+        seen["revised"] = (plan_id, feedback)
+    coach.staff.hold_check, coach.staff.hold_meeting, coach.revise_and_send = hold_check, hold_meeting, revise_and_send
+
+    asyncio.run(coach.cmd_meeting(meeting_update(), type("C", (), {"bot": coach.bot})()))
+    assert seen["plan"] and coach.iv.names() == before  # nothing changed in the calendar
+    assert not coach.store.meeting_held("2026-W49")  # the weekend meeting still happens
+    text, markup = coach.bot.sent[-1]
+    assert "80 min" in text and markup
+
+    q = type("Q", (), {"data": f"m:{seen['plan']}", "message": type("M", (), {"chat": type("C", (), {"id": 42})(),
+                                                                              "message_id": 1})()})()
+
+    async def answer(*a, **kw):
+        pass
+    q.answer = answer
+    asyncio.run(coach.on_button(type("U", (), {"callback_query": q})(), type("C", (), {"bot": coach.bot})()))
+    assert seen["revised"] == (seen["plan"], "Make Saturday's long run 80 min.")
+
+
+def test_meeting_new_or_without_running_plan_makes_a_plan(coach):  # noqa: F811
+    coach.iv = coach.staff.iv = FakeIntervals()
+    coach.today = lambda: TODAY
+    called = []
+
+    async def run_meeting(bot, intro, initial=False):
+        called.append("meeting")
+    coach.run_meeting = run_meeting
+    ctx = type("C", (), {"bot": coach.bot})()
+    asyncio.run(coach.cmd_meeting(meeting_update(), ctx))  # no plan yet
+    old_plan(coach)
+    asyncio.run(coach.cmd_meeting(meeting_update("/meeting nieuw"), ctx))
+    assert called == ["meeting", "meeting"]

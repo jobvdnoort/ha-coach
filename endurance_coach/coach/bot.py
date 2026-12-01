@@ -42,7 +42,7 @@ MENU_COMMANDS = [("goals", "Your goals and progress: races, weight, getting fitt
                  ("fixed", "Sessions that are the same every week"),
                  ("races", "Your races"),
                  ("profile", "What the coach knows about you"),
-                 ("meeting", "Staff meeting now: review and new plan"),
+                 ("meeting", "Staff meeting now (mid-week: a check, the plan stays)"),
                  ("checkin", "Check in on your latest training again"),
                  ("skip", "Skip the current check-in"),
                  ("intake", "Do the intake conversation again"),
@@ -718,6 +718,16 @@ class CoachBot:
             await self.send(bot, msg)
             await self.offer_leftovers(bot, plan_id)
 
+        elif kind in ("m", "k"):
+            await q.answer()
+            await self.set_markup(q, None)
+            change = self.store.get("check_change") or {}
+            self.store.delete("check_change")
+            if kind == "k" or change.get("plan_id") != int(arg):
+                await self.send(bot, self.t("👍 Your plan stays as it is."))
+                return
+            await self.revise_and_send(bot, int(arg), change["request"])
+
         elif kind in ("x", "y"):
             await q.answer()
             await self.set_markup(q, None)
@@ -1207,8 +1217,45 @@ class CoachBot:
     async def cmd_help(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         await self.send(ctx.bot, self.t.help)
 
+    def running_plan(self):
+        """The plan in your calendar that still has days to go (more than just tomorrow), if any."""
+        plan = self.store.latest_plan(("written",))
+        today = self.today()
+        if plan and plan["end_date"] >= (today + timedelta(days=2)).isoformat() \
+                and today.weekday() not in self.cfg.meeting_weekdays:
+            return plan
+        return None
+
     async def cmd_meeting(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        arg = (update.message.text.partition(" ")[2] if update.message else "").strip().lower()
+        plan = self.running_plan()
+        if plan and arg not in ("new", "nieuw", "new plan", "nieuw plan"):
+            await self.run_check(ctx.bot, plan["id"])
+            return
         await self.run_meeting(ctx.bot, "🧑‍🤝‍🧑 Calling the staff together. The review and plan follow in a few minutes.")
+
+    async def run_check(self, bot, plan_id: int) -> None:
+        """Mid-week: the team checks how the week is going. The plan stays unless you agree to a change."""
+        if self.meeting_lock.locked():
+            await self.send(bot, self.t("The staff is already in a meeting, hang on…"))
+            return
+        async with self.meeting_lock:
+            await self.send(bot, self.t("🧑‍🤝‍🧑 Mid-week check: the team looks at how your week is going. Your plan stays "
+                                        "as it is; a new plan follows at the weekend meeting. (Want a new plan now "
+                                        "anyway? Use /meeting new.)"))
+            try:
+                result = await self.staff.hold_check(self.today(), plan_id, progress=lambda t: self.send(bot, t))
+            except Exception as e:
+                log.exception("Check failed")
+                await self.send(bot, self.t("⚠️ The meeting failed: {e}", e=e))
+                return
+        await self.send(bot, result["report"])
+        if result["change_request"].strip():
+            self.store.set("check_change", {"plan_id": plan_id, "request": result["change_request"]})
+            await self.send(bot, "💡 " + (result["change_summary"].strip() or result["change_request"]),
+                            InlineKeyboardMarkup([[
+                                InlineKeyboardButton(self.t("✅ Change it"), callback_data=f"m:{plan_id}"),
+                                InlineKeyboardButton(self.t("👍 Keep it as it is"), callback_data=f"k:{plan_id}")]]))
 
     async def cmd_plan(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         plan = self.store.latest_plan()

@@ -26,7 +26,7 @@ Commands
 /log – your logbook (injuries, illness, absences, lessons), or "/log <what>" to add something
 /goals – your goals and progress, or "/goals <goal>", e.g. "/goals lose 5 kg before summer" or "/goals get fitter"
 /races – your races, e.g. "/races Bruggenloop 15 km on 13 December, goal 1:15, main goal"
-/meeting – hold the staff meeting now
+/meeting – staff meeting now. Mid-week it's a check of how your week is going (the plan stays); "/meeting new" makes a new plan anyway
 /plan – show the current plan
 /change – change the current plan, e.g. "/change easy runs a bit faster"
 /restore – put back sessions the coach removed from your calendar
@@ -56,7 +56,7 @@ Commando's
 /log – je logboek (blessures, ziekte, afwezigheid, lessen), of "/log <wat>" om iets toe te voegen
 /goals – je doelen en voortgang, of "/goals <doel>", bijv. "/goals 5 kilo afvallen voor de zomer" of "/goals fitter worden"
 /races – je wedstrijden, bijv. "/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel"
-/meeting – de stafvergadering nu houden
+/meeting – de stafvergadering nu. Midden in de week is het een check van hoe je week gaat (je plan blijft); "/meeting nieuw" maakt toch een nieuw plan
 /plan – het huidige plan tonen
 /change – het huidige plan aanpassen, bijv. "/change rustige runs iets sneller"
 /restore (of /herstel) – trainingen terugzetten die de coach uit je kalender haalde
@@ -98,6 +98,13 @@ NL = {
     "↩️ Put back {n} session(s) in your intervals.icu calendar, as they were before.":
         "↩️ {n} training(en) teruggezet in je intervals.icu-kalender, zoals ze eerst stonden.",
     "⚠️ Some failed (use /restore again to retry):": "⚠️ Sommige lukten niet (gebruik /herstel nog eens):",
+    "🧑‍🤝‍🧑 Mid-week check: the team looks at how your week is going. Your plan stays as it is; a new plan follows at the weekend meeting. (Want a new plan now anyway? Use /meeting new.)":
+        "🧑‍🤝‍🧑 Tussentijdse check: het team kijkt hoe je week gaat. Je plan blijft zoals het is; een nieuw plan volgt bij "
+        "de weekendmeeting. (Toch nu een nieuw plan? Gebruik /meeting nieuw.)",
+    "🗣️ The team is looking at how your week is going…": "🗣️ Het team bekijkt hoe je week gaat…",
+    "✅ Change it": "✅ Aanpassen",
+    "👍 Keep it as it is": "👍 Laat maar zo",
+    "👍 Your plan stays as it is.": "👍 Je plan blijft zoals het is.",
     "Put back sessions the coach removed from your calendar": "Trainingen terugzetten die de coach uit je kalender haalde",
     "Want something different? Tap \"Change this plan\", use /change <what>, or just tell me.":
         "Wil je iets anders? Tik op \"Plan aanpassen\", gebruik /change <wat>, of zeg het gewoon.",
@@ -195,7 +202,7 @@ NL = {
     "Sessions that are the same every week": "Trainingen die elke week hetzelfde zijn",
     "Your races": "Je wedstrijden",
     "What the coach knows about you": "Wat de coach van je weet",
-    "Staff meeting now: review and new plan": "Stafvergadering nu: terugblik en nieuw plan",
+    "Staff meeting now (mid-week: a check, the plan stays)": "Stafvergadering nu (midweek: een check, je plan blijft)",
     "Check in on your latest training again": "Opnieuw inchecken over je laatste training",
     "Skip the current check-in": "De huidige check-in overslaan",
     "Do the intake conversation again": "De intake opnieuw doen",

@@ -501,12 +501,13 @@ class Staff:
         self.store.set("memory", memory[-12:])
 
     # --- weekly meeting --------------------------------------------------------
-    async def _coach_report(self, role: str, pack_block: dict, analyst: str | None, initial: bool = False) -> str:
+    async def _coach_report(self, role: str, pack_block: dict, analyst: str | None, initial: bool = False,
+                            check: bool = False) -> str:
         title, _, task, _ = prompts.ROLES[role]
         content = [pack_block]
         if analyst:
             content.append({"type": "text", "text": f"Sports scientist report:\n{analyst}"})
-        note = f"{prompts.FIRST_MEETING_NOTE}\n\n" if initial else ""
+        note = f"{prompts.FIRST_MEETING_NOTE}\n\n" if initial else f"{prompts.CHECK_NOTE}\n\n" if check else ""
         content.append({"type": "text", "text": f"{note}You are the {title}. {task}"})
         return await self.llm.text(self.system(), [{"role": "user", "content": content}], effort="medium", max_tokens=6000)
 
@@ -555,6 +556,29 @@ class Staff:
         self._remember(result["memory_notes"], today)
         self.store.record_meeting(week_key(today), plan_id)
         return plan_id
+
+    async def hold_check(self, today: date, plan_id: int, progress=None) -> dict:
+        """Mid-week check: the team looks at how the current plan is going. No new plan; at most a proposed change."""
+        plan = self.store.plan(plan_id)
+        end = date.fromisoformat(plan["end_date"])
+        pack = await build_pack(self.iv, self.store, today, today, end)
+        pack_block = {"type": "text", "text": f"Data pack (JSON):\n{pack_json(pack)}", "cache_control": {"type": "ephemeral"}}
+        if progress:
+            await progress(self.t("🗣️ The team is looking at how your week is going…"))
+        roles = list(self.team)
+        reports = await asyncio.gather(*(self._coach_report(r, pack_block, None, check=True) for r in roles))
+        minutes = dict(zip(roles, reports))
+        remaining = "\n".join(f"- {w['date']} {w['sport']} {w['name']} {w['duration_min']} min"
+                               for w in self.store.workouts(plan_id)
+                               if w["event_id"] and w["date"] >= today.isoformat()) or "(none)"
+        staff_txt = "\n\n".join(f"### {prompts.ROLES[r][0]}\n{t}" for r, t in minutes.items())
+        task = prompts.CHECK_TASK.format(start=plan["start_date"], end=plan["end_date"], remaining=remaining)
+        result = await self.llm.json(
+            self.system(),
+            [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}],
+            prompts.CHECK_SCHEMA, effort="high", max_tokens=6000)
+        self._remember(result.get("memory_notes", ""), today)
+        return {**result, "minutes": minutes}
 
     @staticmethod
     def _clean_workouts(workouts: list[dict], start: date, end: date) -> list[dict]:
