@@ -38,6 +38,7 @@ MENU_COMMANDS = [("goals", "Your goals and progress: races, weight, getting fitt
                  ("log", "Your logbook: injuries, illness, lessons, over the years"),
                  ("status", "How you're doing: fitness, fatigue, volume"),
                  ("change", "Change the plan"),
+                 ("restore", "Put back sessions the coach removed from your calendar"),
                  ("fixed", "Sessions that are the same every week"),
                  ("races", "Your races"),
                  ("profile", "What the coach knows about you"),
@@ -206,7 +207,8 @@ class CoachBot:
                          ("skip", self.cmd_skip), ("checkin", self.cmd_checkin), ("intake", self.cmd_intake),
                          ("fixed", self.cmd_fixed), ("change", self.cmd_change), ("races", self.cmd_races),
                          ("goals", self.cmd_goals), ("doelen", self.cmd_goals),
-                         ("log", self.cmd_log), ("logboek", self.cmd_log)]:
+                         ("log", self.cmd_log), ("logboek", self.cmd_log),
+                         ("restore", self.cmd_restore), ("herstel", self.cmd_restore)]:
             app.add_handler(CommandHandler(name, fn, filters=me))
             self.commands[name] = fn
         app.add_handler(CallbackQueryHandler(self.on_button))
@@ -509,7 +511,6 @@ class CoachBot:
         # Fixed sessions don't need discussing: they go straight into the calendar.
         fixed = [w for w in self.store.workouts(plan_id) if w["fixed"] and w["approved"] and not w["event_id"]]
         if fixed:
-            await self.staff.clear_old_versions(plan_id, self.today())
             for w in fixed:
                 try:
                     await self.staff.write_workout(w)
@@ -551,13 +552,14 @@ class CoachBot:
         r = self.store.get("review")
         if not r:
             return
-        errors = await self.staff.clear_old_versions(r["plan_id"], self.today())
+        errors: list[str] = []
         targets = [self.store.workout(r["workout_id"])]
         if rest:
             targets = [w for w in self.store.workouts(r["plan_id"])
                        if w["approved"] and not w["event_id"] and w["review_state"] != "skipped"]
         for w in targets:
             try:
+                errors += await self.staff.replace_same_slot(r["plan_id"], w, self.today())
                 await self.staff.write_workout(w)
             except Exception as e:
                 log.exception("Writing workout failed")
@@ -582,6 +584,37 @@ class CoachBot:
         self.store.set_plan_status(r["plan_id"], "written" if n else "discarded")
         await self.send(bot, self.t("✅ Done: {n} sessions are in your calendar. Have a good training week!", n=n),
                         self.plan_markup(r["plan_id"]))
+        await self.offer_leftovers(bot, r["plan_id"])
+
+    async def offer_leftovers(self, bot, plan_id: int) -> None:
+        """Sessions of an earlier plan that the new one didn't replace stay, unless the athlete says remove them."""
+        rows = self.staff.leftovers(plan_id, self.today())
+        if not rows:
+            return
+        lines = [self.t("These sessions from your previous plan are still in your calendar:")]
+        lines += [f"• {self.t.day(w['date'])} {SPORT_EMOJI.get(w['sport'], '💪')} {w['name']} · {w['duration_min']} min"
+                  for w in rows]
+        lines.append(self.t("I'll leave them unless you want them removed."))
+        await self.send(bot, "\n".join(lines), InlineKeyboardMarkup([[
+            InlineKeyboardButton(self.t("👍 Keep them"), callback_data=f"y:{plan_id}"),
+            InlineKeyboardButton(self.t("🗑️ Remove them"), callback_data=f"x:{plan_id}")]]))
+
+    async def restore_calendar(self, bot) -> None:
+        """Stops any plan being discussed and puts back what the bot removed from the calendar."""
+        r = self.store.get("review")
+        if r:
+            self.store.delete("review")
+            if not any(w["event_id"] for w in self.store.workouts(r["plan_id"])):
+                self.store.set_plan_status(r["plan_id"], "discarded")
+        self.store.delete("awaiting_feedback")
+        restored, errors = await self.staff.restore_removed(self.today())
+        if not restored and not errors:
+            await self.send(bot, self.t("I haven't removed anything from your calendar that I can put back."))
+            return
+        msg = self.t("↩️ Put back {n} session(s) in your intervals.icu calendar, as they were before.", n=restored)
+        if errors:
+            msg += "\n\n" + self.t("⚠️ Some failed (use /restore again to retry):") + "\n" + "\n".join(errors)
+        await self.send(bot, msg)
 
     async def review_text(self, bot, text: str) -> None:
         r = self.store.get("review")
@@ -593,7 +626,9 @@ class CoachBot:
         if result["reply"].strip():
             await self.send(bot, result["reply"])
         action = result["action"]
-        if action == "approve":
+        if action == "restore_previous":
+            await self.restore_calendar(bot)
+        elif action == "approve":
             await self.approve_current(bot)
         elif action == "approve_rest":
             await self.approve_current(bot, rest=True)
@@ -641,7 +676,8 @@ class CoachBot:
         if plan["status"] == "draft" and markup:
             lines.append(self.t("Tap a number to include/exclude it, then write the ✅ workouts to your calendar."))
             if self.staff.replaces_calendar(plan_id, self.today()):
-                lines.append(self.t("Writing replaces the workouts of the previous version in these days."))
+                lines.append(self.t("Writing replaces the earlier version of the same sessions only. Anything else "
+                                    "already in your calendar stays unless you say otherwise."))
         elif plan["status"] == "written" and markup:
             lines.append(self.t("Want something different? Tap \"Change this plan\", use /change <what>, or just tell me."))
         else:
@@ -679,6 +715,20 @@ class CoachBot:
                 msg += "\n\n" + self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors)
             else:
                 await self.set_markup(q, self.plan_markup(plan_id))
+            await self.send(bot, msg)
+            await self.offer_leftovers(bot, plan_id)
+
+        elif kind in ("x", "y"):
+            await q.answer()
+            await self.set_markup(q, None)
+            if kind == "y":
+                await self.send(bot, self.t("👍 They stay in your calendar."))
+                return
+            n = len(self.staff.leftovers(int(arg), self.today()))
+            errors = await self.staff.remove_leftovers(int(arg), self.today())
+            msg = self.t("🗑️ Removed. Changed your mind? /restore puts them back.") if n else self.t("Nothing left to remove.")
+            if errors:
+                msg += "\n\n" + "\n".join(errors)
             await self.send(bot, msg)
 
         elif kind == "c":
@@ -827,6 +877,9 @@ class CoachBot:
                 await self.send(bot, self.staff.log_confirmation(result["log_saved"]))
             if (result.get("new_goal") or "").strip():
                 await self.add_goals_from_text(bot, result["new_goal"], announce_only=True)
+            if result.get("restore_calendar"):
+                await self.restore_calendar(bot)
+                return
             change = result["change_request"].strip()
             if change:
                 plan = self.store.latest_plan()
@@ -844,6 +897,13 @@ class CoachBot:
         await self.send(bot, self.t("🧠 The head coach is making a new version of the plan…"))
         new_id = await self.staff.revise_plan(plan_id, feedback, self.today())
         await self.deliver_plan(bot, new_id)
+
+    async def cmd_restore(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        try:
+            await self.restore_calendar(ctx.bot)
+        except Exception as e:
+            log.exception("Restore failed")
+            await self.send(ctx.bot, self.t("⚠️ Something went wrong: {e}", e=e))
 
     async def cmd_change(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         text = update.message.text.partition(" ")[2].strip()

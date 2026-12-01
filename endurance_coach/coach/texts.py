@@ -15,7 +15,7 @@ First time: the head coach starts with an intake (health, goals and motivation, 
 
 Busy weeks: sessions can be fixed (/fixed), flexible within a group of days (e.g. Mon or Tue) or optional. If you skip a flexible session, I move it to the next day of its window in the morning. For optional sessions you get a go/skip advice that morning.
 
-Weekend: after your long session the team meets and sends a review. Then we go through next week's sessions one by one: say OK and it goes into your calendar, or tell me what you'd like different. Nothing goes on your calendar without your approval. You can change a plan at any time: just ask, or use /change.
+Weekend: after your long session the team meets and sends a review. Then we go through next week's sessions one by one: say OK and it goes into your calendar, or tell me what you'd like different. Nothing goes on or comes off your calendar without your approval; /restore puts back what was replaced. You can change a plan at any time: just ask, or use /change.
 
 A few mornings a week I'll ask how you're doing. What you tell me reaches the whole team. Which coaches are on your team is a setting of the add-on.
 
@@ -29,6 +29,7 @@ Commands
 /meeting – hold the staff meeting now
 /plan – show the current plan
 /change – change the current plan, e.g. "/change easy runs a bit faster"
+/restore – put back sessions the coach removed from your calendar
 /status – fitness, fatigue, form and this week's volume
 /checkin – check in on your latest activity again
 /skip – skip the current check-in
@@ -44,7 +45,7 @@ De eerste keer begint de hoofdcoach met een intake (gezondheid, doelen en motiva
 
 Drukke weken: trainingen kunnen vast zijn (/fixed), flexibel binnen een groep dagen (bijv. ma of di) of optioneel. Sla je een flexibele training over, dan schuif ik hem 's ochtends door naar de volgende dag. Voor optionele trainingen krijg je die ochtend een go/skip-advies.
 
-Weekend: na je lange training vergadert het team en krijg je een terugblik. Daarna lopen we de trainingen van volgende week één voor één door: zeg OK en hij staat in je kalender, of zeg wat je anders wilt. Zonder jouw akkoord komt er niets in je kalender. Je kunt een plan altijd aanpassen: vraag het gewoon, of gebruik /change.
+Weekend: na je lange training vergadert het team en krijg je een terugblik. Daarna lopen we de trainingen van volgende week één voor één door: zeg OK en hij staat in je kalender, of zeg wat je anders wilt. Zonder jouw akkoord komt er niets in of uit je kalender; /herstel zet terug wat vervangen is. Je kunt een plan altijd aanpassen: vraag het gewoon, of gebruik /change.
 
 Een paar ochtenden per week vraag ik hoe het met je gaat. Wat je vertelt, hoort het hele team. Welke coaches in je team zitten, stel je in bij de add-on.
 
@@ -58,6 +59,7 @@ Commando's
 /meeting – de stafvergadering nu houden
 /plan – het huidige plan tonen
 /change – het huidige plan aanpassen, bijv. "/change rustige runs iets sneller"
+/restore (of /herstel) – trainingen terugzetten die de coach uit je kalender haalde
 /status – fitheid, vermoeidheid, vorm en het volume van deze week
 /checkin – opnieuw inchecken over je laatste activiteit
 /skip – de huidige check-in overslaan
@@ -81,8 +83,22 @@ NL = {
     "fixed": "vast", "flexible": "flexibel", "optional": "optioneel",
     "Tap a number to include/exclude it, then write the ✅ workouts to your calendar.":
         "Tik op een nummer om een training aan of uit te zetten, en zet dan de ✅ trainingen in je kalender.",
-    "Writing replaces the workouts of the previous version in these days.":
-        "Dit vervangt de trainingen van de vorige versie op deze dagen.",
+    "Writing replaces the earlier version of the same sessions only. Anything else already in your calendar stays unless you say otherwise.":
+        "Dit vervangt alleen de vorige versie van dezelfde trainingen. De rest van je kalender blijft staan, tenzij je anders zegt.",
+    "These sessions from your previous plan are still in your calendar:":
+        "Deze trainingen uit je vorige plan staan nog in je kalender:",
+    "I'll leave them unless you want them removed.": "Ik laat ze staan, tenzij je ze weg wilt hebben.",
+    "👍 Keep them": "👍 Laten staan",
+    "🗑️ Remove them": "🗑️ Weghalen",
+    "👍 They stay in your calendar.": "👍 Ze blijven in je kalender staan.",
+    "🗑️ Removed. Changed your mind? /restore puts them back.": "🗑️ Weggehaald. Toch terug? /herstel zet ze terug.",
+    "Nothing left to remove.": "Er is niets meer om weg te halen.",
+    "I haven't removed anything from your calendar that I can put back.":
+        "Ik heb niets uit je kalender gehaald dat ik kan terugzetten.",
+    "↩️ Put back {n} session(s) in your intervals.icu calendar, as they were before.":
+        "↩️ {n} training(en) teruggezet in je intervals.icu-kalender, zoals ze eerst stonden.",
+    "⚠️ Some failed (use /restore again to retry):": "⚠️ Sommige lukten niet (gebruik /herstel nog eens):",
+    "Put back sessions the coach removed from your calendar": "Trainingen terugzetten die de coach uit je kalender haalde",
     "Want something different? Tap \"Change this plan\", use /change <what>, or just tell me.":
         "Wil je iets anders? Tik op \"Plan aanpassen\", gebruik /change <wat>, of zeg het gewoon.",
     "Status": "Status",

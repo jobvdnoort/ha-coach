@@ -63,7 +63,7 @@ class Store:
         cols = {r["name"] for r in self.db.execute("PRAGMA table_info(workouts)")}
         for col, ddl in [("flex_until", "TEXT"), ("optional", "INTEGER DEFAULT 0"), ("condition", "TEXT"),
                          ("advised_on", "TEXT"), ("fixed", "INTEGER DEFAULT 0"),
-                         ("review_state", "TEXT")]:
+                         ("review_state", "TEXT"), ("removed_by", "INTEGER")]:
             if col not in cols:
                 self.db.execute(f"ALTER TABLE workouts ADD COLUMN {col} {ddl}")
         if "missed_asked" not in cols:
@@ -71,6 +71,30 @@ class Store:
         # v0.9: one reminder for an unanswered training check-in
         if "reminded_at" not in {r["name"] for r in self.db.execute("PRAGMA table_info(activities)")}:
             self.db.execute("ALTER TABLE activities ADD COLUMN reminded_at REAL")
+        self.db.commit()
+        if not self.get("migrated:removed_by"):
+            self._backfill_removed_by()
+            self.set("migrated:removed_by", True)
+
+    def _backfill_removed_by(self) -> None:
+        """Before 1.0.1 the bot forgot which calendar workouts it removed for a newer plan. Find them back: they
+        were on the calendar when that plan was made (its data pack) and have no calendar event anymore."""
+        for kv in self.db.execute("SELECT key FROM kv WHERE key LIKE 'cleared:%'").fetchall():
+            new_id = int(kv["key"].split(":")[1])
+            plan = self.plan(new_id)
+            if not plan:
+                continue
+            try:
+                seen = json.loads(plan["pack_json"] or "{}").get("already_on_calendar_in_plan_window", [])
+            except ValueError:
+                continue
+            on_cal = {(e.get("date"), (e.get("name") or "").lower()) for e in seen}
+            for w in self.db.execute(
+                    "SELECT * FROM workouts WHERE plan_id<? AND event_id IS NULL AND removed_by IS NULL AND approved=1 "
+                    "AND date>=? AND date<=?", (new_id, plan["start_date"], plan["end_date"])).fetchall():
+                names = {n for d, n in on_cal if d == w["date"]}
+                if any(n.endswith(w["name"].lower()) for n in names):
+                    self.db.execute("UPDATE workouts SET removed_by=? WHERE id=?", (new_id, w["id"]))
         self.db.commit()
 
     # --- key/value -------------------------------------------------------
@@ -255,6 +279,15 @@ class Store:
     def set_event_id(self, workout_id: int, event_id: str) -> None:
         self.db.execute("UPDATE workouts SET event_id=? WHERE id=?", (event_id, workout_id))
         self.db.commit()
+
+    def mark_removed(self, workout_id: int, by_plan: int) -> None:
+        """The bot took this workout off the calendar for a newer plan; remembered so it can be put back."""
+        self.db.execute("UPDATE workouts SET event_id=NULL, removed_by=? WHERE id=?", (by_plan, workout_id))
+        self.db.commit()
+
+    def removed_workouts(self, from_day: str) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM workouts WHERE removed_by IS NOT NULL AND event_id IS NULL AND date>=? "
+                               "ORDER BY date, id", (from_day,)).fetchall()
 
     def flexible_on(self, day: str, until_at_least: str) -> list[sqlite3.Row]:
         """Calendar workouts scheduled on `day` whose window runs until `until_at_least` or later."""

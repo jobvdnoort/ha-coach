@@ -548,6 +548,10 @@ agreed on). The system then makes a new version and sends it with approve button
 workouts in the calendar. In that case keep the reply to one or two sentences saying the new version is coming.
 Never tell the athlete to edit workouts by hand. Leave change_request empty for questions and normal chat.
 
+restore_calendar: true when the athlete says sessions disappeared from their calendar or asks to put back the
+previous sessions/plan. The system then puts back every session it removed and takes the replacing ones off again;
+keep the reply to one sentence saying you're putting them back. Never claim you can't do this. Otherwise false.
+
 team_note: anything the athlete shared that the whole team should know now: sleep, stress, mood, motivation, work or
 family events, illness, niggles, travel. One factual sentence in English; empty if there's nothing new.
 
@@ -578,6 +582,7 @@ CHAT_SCHEMA = {
     "properties": {
         "reply": {"type": "string"},
         "change_request": {"type": "string"},
+        "restore_calendar": {"type": "boolean"},
         "team_note": {"type": "string"},
         "profile_note": {"type": "string"},
         "goal_progress": {"type": "array", "items": {
@@ -588,7 +593,7 @@ CHAT_SCHEMA = {
         "asked_about": {"type": "string", "enum": [""] + list(PROFILE_TOPICS)},
         "log": {"type": "array", "items": LOG_ITEM},
     },
-    "required": ["reply", "change_request", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
+    "required": ["reply", "change_request", "restore_calendar", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
                  "log"],
     "additionalProperties": False,
 }
@@ -734,6 +739,8 @@ messaging app. You are now discussing the session below. Read the athlete's mess
   date inside the plan window and follow the workout text rules. Explain the change briefly in reply.
 - skip: they don't want this session in the calendar at all.
 - approve_rest: they say the rest is fine too / "zet alles maar in" -> this and all remaining sessions are approved.
+- restore_previous: they say sessions disappeared from their calendar, or they want their previous sessions/plan
+  back ("zet mijn trainingen terug") -> the system stops this plan and puts back what was removed.
 - discuss: a question or remark -> answer it in reply and end by asking if the session is OK like this.
 reply: 1-3 short, natural sentences in {language}. For approve and approve_rest keep it to a few words; the next session
 is shown automatically. workout: only for revise, otherwise null.
@@ -766,7 +773,7 @@ REVIEW_SCHEMA = {
     "type": "object",
     "properties": {
         "reply": {"type": "string"},
-        "action": {"type": "string", "enum": ["approve", "revise", "skip", "approve_rest", "discuss"]},
+        "action": {"type": "string", "enum": ["approve", "revise", "skip", "approve_rest", "restore_previous", "discuss"]},
         "workout": {"anyOf": [REVIEW_WORKOUT, {"type": "null"}]},
     },
     "required": ["reply", "action", "workout"],

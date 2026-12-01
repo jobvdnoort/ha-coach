@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+- **The coach no longer removes sessions on its own.** A mid-week `/meeting` (or a plan change) used to wipe every session of the previous plan from the rest of the week as soon as the first new session or a fixed session was written, before you'd approved anything else. Now an approved session only replaces the earlier version of that same session (same day, same sport); fixed sessions replace nothing. Sessions from the previous plan that are left over stay, and the coach asks whether you want them removed
+- **Put sessions back**: `/restore` (or `/herstel`), or just tell the coach "put my sessions back", also while going through a new plan. It stops the plan being discussed, puts back what the coach removed (from today on) and takes the replacing sessions off again. Sessions removed by older versions are found back from the plan's snapshot of your calendar
+
 ## 1.0.0
 - **Logbook, kept for years**: injuries, illness, wellbeing, absences (holiday, busy weeks), and lessons about fuelling and training. Filled from your conversations, morning check-ins and the check-ins after training; started once from what the coach already knew (your check-ins of the last year, shared notes and profile). Active items stay in view of every coach until resolved; the coach asks how it's going after a few days, and plans around them. `/log` (or 📓 Logbook) shows it, with a ✅ Resolved button per active item; `/log <text>` adds something
 - **Long session follows you**: by default 80% of your usual longest session per week (last 8 weeks) instead of a fixed 90 minutes; a fixed number still works. The old default 90 becomes automatic
