@@ -44,6 +44,12 @@ CREATE TABLE IF NOT EXISTS conversation (
     ts REAL, role TEXT, text TEXT, buttons TEXT, tg_message_id INTEGER, rev INTEGER
 );
 CREATE INDEX IF NOT EXISTS conversation_rev ON conversation(rev);
+-- v0.14: the athlete's logbook, kept for years (never trimmed)
+CREATE TABLE IF NOT EXISTS athlete_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    start_date TEXT, kind TEXT, status TEXT, title TEXT, details TEXT,
+    until TEXT, resolved_date TEXT, updates TEXT, source TEXT, last_news TEXT
+);
 """
 
 
@@ -113,6 +119,44 @@ class Store:
             rows = self.db.execute("SELECT * FROM conversation WHERE rev>? ORDER BY id", (rev,)).fetchall()
         return [{"id": r["id"], "ts": r["ts"], "role": r["role"], "text": r["text"], "rev": r["rev"],
                  "buttons": json.loads(r["buttons"]) if r["buttons"] else []} for r in rows]
+
+    # --- logbook ------------------------------------------------------------------
+    def _log_row(self, r) -> dict:
+        d = dict(r)
+        d["updates"] = json.loads(d["updates"] or "[]")
+        return d
+
+    def add_log(self, day: str, kind: str, status: str, title: str, details: str, until: str = "",
+                source: str = "") -> int:
+        cur = self.db.execute(
+            "INSERT INTO athlete_log(start_date, kind, status, title, details, until, updates, source, last_news) "
+            "VALUES(?, ?, ?, ?, ?, ?, '[]', ?, ?)", (day, kind, status, title, details, until or None, source, day))
+        self.db.commit()
+        return cur.lastrowid
+
+    def log_entry(self, entry_id: int) -> dict | None:
+        r = self.db.execute("SELECT * FROM athlete_log WHERE id=?", (entry_id,)).fetchone()
+        return self._log_row(r) if r else None
+
+    def update_log(self, entry_id: int, day: str, text: str = "", resolve: bool = False) -> None:
+        entry = self.log_entry(entry_id)
+        if not entry:
+            return
+        updates = entry["updates"] + ([{"date": day, "text": text}] if text else [])
+        status = "resolved" if resolve else entry["status"]
+        self.db.execute("UPDATE athlete_log SET updates=?, status=?, resolved_date=?, last_news=? WHERE id=?",
+                        (json.dumps(updates, ensure_ascii=False), status,
+                         day if resolve else entry["resolved_date"], day, entry_id))
+        self.db.commit()
+
+    def log_entries(self, statuses: tuple = ("active", "lesson", "resolved")) -> list[dict]:
+        rows = self.db.execute(
+            f"SELECT * FROM athlete_log WHERE status IN ({','.join('?' * len(statuses))}) ORDER BY start_date, id",
+            statuses).fetchall()
+        return [self._log_row(r) for r in rows]
+
+    def log_count(self) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM athlete_log").fetchone()[0]
 
     # --- activities / check-ins -----------------------------------------
     def has_activity(self, act_id: str) -> bool:

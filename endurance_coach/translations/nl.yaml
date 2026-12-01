@@ -76,7 +76,8 @@ configuration:
         description: Kwam er op de meetingdagen geen lange training binnen, dan begint de meeting op dit tijdstip op de laatste meetingdag.
       long_session_minutes:
         name: Lange training (minuten)
-        description: Een training op een meetingdag van minstens zo lang telt als de lange training en start de meeting.
+        description: >-
+          0 = automatisch: 80% van je gebruikelijke langste training per week over de laatste 8 weken (bijv. meestal 2 uur: vanaf ongeveer 95 min). Of een vast aantal minuten. Een training op een meetingdag van minstens zo lang start de meeting.
       morning_time:
         name: Ochtendtijd
         description: Dan schuiven flexibele trainingen door naar de volgende dag en krijgen optionele trainingen hun advies (wel/niet doen).

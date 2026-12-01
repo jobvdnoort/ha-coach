@@ -23,6 +23,7 @@ Commands
 /intake – (re)do the intake conversation
 /fixed – your fixed weekly sessions, e.g. "/fixed Friday social run with colleagues, 35 min at 6:15/km"
 /profile – show your profile, or "/profile <text>" to add goals, races, availability, injuries…
+/log – your logbook (injuries, illness, absences, lessons), or "/log <what>" to add something
 /goals – your goals and progress, or "/goals <goal>", e.g. "/goals lose 5 kg before summer" or "/goals get fitter"
 /races – your races, e.g. "/races Bruggenloop 15 km on 13 December, goal 1:15, main goal"
 /meeting – hold the staff meeting now
@@ -51,6 +52,7 @@ Commando's
 /intake – de intake (opnieuw) doen
 /fixed – je vaste wekelijkse trainingen, bijv. "/fixed vrijdag rustige run met collega's, 35 min op 6:15/km"
 /profile – je profiel bekijken, of "/profile <tekst>" om doelen, wedstrijden, beschikbaarheid, blessures toe te voegen
+/log – je logboek (blessures, ziekte, afwezigheid, lessen), of "/log <wat>" om iets toe te voegen
 /goals – je doelen en voortgang, of "/goals <doel>", bijv. "/goals 5 kilo afvallen voor de zomer" of "/goals fitter worden"
 /races – je wedstrijden, bijv. "/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel"
 /meeting – de stafvergadering nu houden
@@ -182,6 +184,19 @@ NL = {
     "Skip the current check-in": "De huidige check-in overslaan",
     "Do the intake conversation again": "De intake opnieuw doen",
     "All commands explained": "Alle commando's uitgelegd",
+    # logbook
+    "Your logbook: injuries, illness, lessons, over the years": "Je logboek: blessures, ziekte, lessen, over de jaren",
+    "📓 Your logbook": "📓 Je logboek", "Now": "Nu", "Lessons": "Lessen", "History": "Geschiedenis", "since": "sinds",
+    "Resolved": "Opgelost", "new": "nieuw", "updated": "bijgewerkt", "resolved": "opgelost",
+    "In your logbook: {items}": "In je logboek: {items}",
+    "This is not open anymore.": "Dit staat niet meer open.",
+    "{title} is resolved. It stays in your logbook's history.": "{title} is opgelost. Het blijft in de geschiedenis van je logboek staan.",
+    "…and {n} earlier": "…en {n} eerder",
+    "Still empty. When you tell me about an injury, illness, a busy period or something that works for you (or doesn't), I'll keep it here, for years.":
+        "Nog leeg. Vertel je me over een blessure, ziekte, een drukke periode of iets wat voor jou werkt (of juist niet), dan bewaar ik het hier, jarenlang.",
+    "Add something: /log <what>, e.g. \"/log holiday 20 to 27 July\" or \"/log gels on long runs give me stomach trouble\"":
+        "Iets toevoegen: /log <wat>, bijv. \"/log vakantie 20 t/m 27 juli\" of \"/log gels op lange runs geven maagklachten\"",
+    "I couldn't find anything for the logbook in that.": "Daar kon ik niets voor het logboek in vinden.",
     # goals
     "Measured by": "Gemeten met", "start still unknown": "start nog onbekend",
     "specific": "specifiek", "measurable": "meetbaar", "acceptable": "acceptabel", "realistic": "realistisch",

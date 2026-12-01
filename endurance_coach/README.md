@@ -11,6 +11,7 @@
 - **You decide.** The coach goes through the plan with you session by session. Agree, ask for a change ("10 minutes shorter", "can this be on Thursday?") or skip it. Only what you approve goes into your intervals.icu calendar, as structured workouts for your watch.
 - **A conversation, not a form.** Morning check-ins, an evening check when a session is missing, one reminder when you didn't answer. What you share (sleep, stress, a niggle) reaches the whole team.
 - **In Telegram and in Home Assistant.** Chat with your coach in Telegram, or open **Coach** in the Home Assistant sidebar: it's the same conversation.
+- **A logbook that lasts for years.** Injuries, illness, holidays and what works for your fuelling: every coach remembers, and plans around it.
 - **Your goals, not just races.** Losing weight, getting fitter, a faster 5 km: the coach records where you start and shows your progress.
 - **Built around your life.** Fixed sessions (the Friday social run), flexible sessions that move with your week, optional sessions with a go/skip advice based on HRV and sleep, and your races as A/B/C goals.
 

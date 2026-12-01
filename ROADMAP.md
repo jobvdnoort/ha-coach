@@ -3,7 +3,7 @@
 Doel: de add-on is te gebruiken zonder Telegram, met een AI-aanbieder naar keuze,
 en heeft een configuratiescherm dat je snapt zonder de code te lezen.
 
-Status: **in aanbouw**. Configuratie zit in 0.10.0; info-pagina en chat in het zijmenu in 0.11.0; AI-aanbieders en doelen in 0.12.0.
+Status: **1.0.0 klaar**. Configuratie zit in 0.10.0; info-pagina en chat in het zijmenu in 0.11.0; AI-aanbieders en doelen in 0.12.0.
 
 ---
 
@@ -21,8 +21,8 @@ Status: **in aanbouw**. Configuratie zit in 0.10.0; info-pagina en chat in het z
 - [x] Add-on krijgt een paneel in het Home Assistant-zijmenu (`ingress`, eigen icoon en titel "Coach").
 - [x] In dat paneel een chatvenster: hetzelfde gesprek als op Telegram, dus check-ins, ochtendvraag,
       planbespreking en knoppen werken ook daar.
-- [ ] Telegram wordt optioneel. Zonder Telegram-gegevens draait de coach alleen in het paneel.
-- [ ] Later, los van 1.0: een dashboard-kaart (Lovelace card) met het plan van vandaag en de laatste
+- [ ] (1.1) Telegram wordt optioneel. Zonder Telegram-gegevens draait de coach alleen in het paneel.
+- [ ] (later) Los van 1.0: een dashboard-kaart (Lovelace card) met het plan van vandaag en de laatste
       berichten. Dat vraagt een aparte JavaScript-kaart, daarom eerst het paneel.
 
 ## 3. Configuratiescherm opnieuw ingedeeld
@@ -83,9 +83,9 @@ De workouts in intervals.icu gebruiken die vorm. `heart_rate_guidance` blijft be
 
 ## 6. Lange training past zich aan
 
-- [ ] **Lange training (minuten)** staat standaard op **Automatisch**: de coach kijkt naar je langste
+- [x] **Lange training (minuten)** staat standaard op **Automatisch**: de coach kijkt naar je langste
       trainingen van de afgelopen 6 tot 8 weken. Wie al vaker 2 uur traint, krijgt geen grens van 90 minuten.
-- [ ] Een vaste waarde invullen kan nog steeds.
+- [x] Een vaste waarde invullen kan nog steeds.
 
 ## 7. Atleetlogboek: wat de hele staf moet weten
 
@@ -95,14 +95,14 @@ herkenbaar.
 
 Nieuw:
 
-- [ ] Een **logboek** met soorten: blessure, ziekte, welzijn (slaap, stress, werk), beschikbaarheid
+- [x] Een **logboek** met soorten: blessure, ziekte, welzijn (slaap, stress, werk), beschikbaarheid
       (vakantie, drukke week) en voeding.
-- [ ] Elk punt heeft een status: **actief** of **opgelost**. Actieve punten blijven bij alle coaches in beeld
+- [x] Elk punt heeft een status: **actief** of **opgelost**. Actieve punten blijven bij alle coaches in beeld
       tot ze opgelost zijn, hoe lang dat ook duurt.
-- [ ] De coach vraagt bij een actief punt na een paar dagen hoe het gaat, en sluit het als het over is.
-- [ ] De planning houdt rekening met actieve punten (minder belasting bij een blessure, geen sessies tijdens
+- [x] De coach vraagt bij een actief punt na een paar dagen hoe het gaat, en sluit het als het over is.
+- [x] De planning houdt rekening met actieve punten (minder belasting bij een blessure, geen sessies tijdens
       vakantie).
-- [ ] Bekijken en aanpassen via `/log` op Telegram en in het paneel.
+- [x] Bekijken en aanpassen via `/log` op Telegram en in het paneel.
 
 ## 7b. Doelen naast wedstrijden (0.12.0)
 
@@ -116,8 +116,8 @@ configuratiescherm niet per aanbieder hoeft te veranderen. Een eigen model-ID ka
 
 ## 8. Documentatie
 
-- [ ] `DOCS.md` bijgewerkt voor alle nieuwe instellingen, met uitleg over aanbieders, modellen en kosten.
-- [ ] `CHANGELOG.md` met een sectie 1.0.0 en welke instellingen hernoemd zijn.
+- [x] `DOCS.md` bijgewerkt voor alle nieuwe instellingen, met uitleg over aanbieders, modellen en kosten.
+- [x] `CHANGELOG.md` met een sectie 1.0.0 en welke instellingen hernoemd zijn.
 
 ---
 
@@ -130,3 +130,9 @@ configuratiescherm niet per aanbieder hoeft te veranderen. Een eigen model-ID ka
 5. ✅ Tussenlaag voor AI-aanbieders, met Mistral, OpenAI en Gemini (4) — 0.12.0
 6. ✅ Paneel met chat (2) — 0.11.0. Nog open: Telegram optioneel, modelkeuze in het paneel (2, 4)
 7. Documentatie (8)
+
+## Na 1.0
+
+- 1.1: Telegram optioneel: de coach ook zonder Telegram gebruiken, alleen via het chatvenster in Home Assistant.
+- Later: een dashboard-kaart met het plan van vandaag en de laatste berichten.
+- Idee: actieve blessures en vakanties ook als notitie in de intervals.icu-kalender zetten.

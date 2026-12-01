@@ -36,7 +36,42 @@ Notes the staff kept from earlier meetings:
 
 What the athlete recently told the coach (life, mood, sleep, stress, niggles). Every coach takes this into account:
 {team_notes}
+
+The athlete's logbook (kept for years; #numbers are entry ids). Active items count now: adapt the load to an active
+injury or illness (no sessions that provoke the pain, less intensity, see a doctor or physio when it doesn't improve),
+plan no sessions in an absence, and use the lessons (e.g. what works for fuelling). Look at the history for patterns,
+e.g. a niggle that returns after a fast build-up:
+{log}
 """
+
+LOG_KINDS = ["injury", "illness", "wellbeing", "availability", "nutrition", "training", "life"]
+
+LOG_ITEM = {
+    "type": "object",
+    "properties": {
+        "action": {"type": "string", "enum": ["new", "update", "resolve"]},
+        "entry": {"type": "integer", "description": "the #id of the logbook entry for update or resolve, else 0"},
+        "kind": {"type": "string", "enum": LOG_KINDS},
+        "status": {"type": "string", "enum": ["active", "lesson"],
+                   "description": "active = something going on now; lesson = worth remembering for years"},
+        "title": {"type": "string", "description": "short, in the athlete's language, e.g. 'Left calf strain'"},
+        "details": {"type": "string", "description": "what they said, in the athlete's language, one or two sentences"},
+        "until": {"type": "string", "description": "YYYY-MM-DD end date for availability (holiday, busy week), else empty"},
+    },
+    "required": ["action", "entry", "kind", "status", "title", "details", "until"],
+    "additionalProperties": False,
+}
+
+LOG_RULES = """log: things worth keeping in the athlete's logbook, for years. Add an item only for something that matters
+for training, health or wellbeing over more than a day or two:
+- new active item: an injury or pain (also a niggle that keeps coming back), an illness, a period of bad sleep or high
+  stress, an absence or busy period (holiday, travel, a heavy work week: with until), a life event that affects training;
+- new lesson: something to remember for the long term: what works or doesn't for fuelling (e.g. "gels on runs over
+  90 min cause stomach trouble", "two gels per hour on long rides work well"), food intolerances, a training lesson
+  (e.g. "knee pain after more than 3 hard weeks in a row");
+- update: news about an active item (better, worse, saw a physio); resolve: the athlete says it's over.
+Don't add one-off small things (a single tired day, a normal session) or what's already in the logbook. Empty list when
+there's nothing."""
 
 HR_RULES = {
     True: "Heart rate may be used as guidance, e.g. a ceiling for easy runs, mentioned in the purpose text (only a step target in sports whose targets are set to heart rate).",
@@ -404,6 +439,7 @@ the fields (use null or an empty string for anything they did not mention; never
 - follow_up_question: ONE short question only if something important is missing or worrying (pain, no fuel on a long
   session, unclear what they ate). Otherwise an empty string. {followup_rule}
 - reply: a short, warm, coach-like reply (1-3 sentences) in {language}. If you ask a follow-up question, end the reply with it.
+- {log_rules}
 
 Session:
 {session}
@@ -423,9 +459,10 @@ CHECKIN_SCHEMA = {
         "context": {"type": "string", "description": "sleep, stress, weather, equipment, etc."},
         "follow_up_question": {"type": "string"},
         "reply": {"type": "string"},
+        "log": {"type": "array", "items": LOG_ITEM},
     },
     "required": ["how_it_went", "pre_session_food", "fuel_during", "carbs_g", "fluid_ml", "body_issues", "context",
-                 "follow_up_question", "reply"],
+                 "follow_up_question", "reply", "log"],
     "additionalProperties": False,
 }
 
@@ -519,6 +556,8 @@ injury, a new race, answers to the PAR-Q, medication, sleep, work, what they enj
 athlete said them (several short sentences if needed, e.g. "PAR-Q: all no. No medication. Sleeps about 7 h, well.");
 otherwise empty. It is saved in their profile.
 
+{log_rules}
+
 goal_progress: when the athlete reports a measurement for one of their numbered goals (a weight, the result of a
 start or progress test, an FTP test, a resting heart rate), one item per measurement with the goal number and the
 measurement as they said it (e.g. "82.5 kg", "5 km in 24:10"). React to it in the reply like a coach. Empty otherwise.
@@ -547,8 +586,10 @@ CHAT_SCHEMA = {
             "required": ["goal", "measurement"], "additionalProperties": False}},
         "new_goal": {"type": "string"},
         "asked_about": {"type": "string", "enum": [""] + list(PROFILE_TOPICS)},
+        "log": {"type": "array", "items": LOG_ITEM},
     },
-    "required": ["reply", "change_request", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about"],
+    "required": ["reply", "change_request", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
+                 "log"],
     "additionalProperties": False,
 }
 
@@ -731,3 +772,40 @@ REVIEW_SCHEMA = {
     "required": ["reply", "action", "workout"],
     "additionalProperties": False,
 }
+
+
+LOG_SCHEMA = {"type": "object", "properties": {"log": {"type": "array", "items": LOG_ITEM}}, "required": ["log"],
+              "additionalProperties": False}
+
+LOG_SEED_TASK = """Start the athlete's logbook from what the coach already knows: the health part of the profile, notes
+the athlete shared and their check-ins after training. Today is {today}. Make one item per injury, illness, longer
+wellbeing issue, absence and lasting lesson (fuelling, food, training). Use status active only for what still seems to
+be going on; for things that are clearly over, use status active too but start the title with "(past)" and put the
+period in details. All items have action new and entry 0. Titles and details in {language}.
+
+Profile:
+{profile}
+
+Notes the athlete shared:
+{notes}
+
+Check-ins (date, session, body, food):
+{checkins}
+
+{log_rules}"""
+
+LOG_TASK = """The athlete wants to add something to their logbook or change it. Today is {today}. Titles and details in
+{language}.
+
+Logbook now:
+{log}
+
+What the athlete said:
+{text}
+
+{log_rules}"""
+
+LOG_FOLLOWUP = """
+Also ask briefly how this is going now (it's in their logbook, last news {since}): {title} ({details}). Make it the
+last part of the message; one question.
+"""

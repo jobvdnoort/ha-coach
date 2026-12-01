@@ -1,5 +1,5 @@
 name: Endurance Coach
-version: "0.13.0"
+version: "1.0.0"
 slug: endurance_coach
 description: AI triathlon coaching staff, powered by your intervals.icu data
 arch:
@@ -47,7 +47,7 @@ options:
     - thu
   planning:
     meeting_time: "19:00"
-    long_session_minutes: 90
+    long_session_minutes: 0
     morning_time: "08:00"
     wellbeing_time: "08:00"
     missed_check_time: "21:30"
@@ -85,7 +85,7 @@ schema:
     - list(mon|tue|wed|thu|fri|sat|sun)
   planning:
     meeting_time: match(^\d{2}:\d{2}$)
-    long_session_minutes: int(10,600)
+    long_session_minutes: int(0,600)
     morning_time: match(^\d{2}:\d{2}$)
     wellbeing_time: match(^\d{2}:\d{2}$)
     missed_check_time: match(^(\d{2}:\d{2})?$)

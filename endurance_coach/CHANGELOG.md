@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0
+- **Logbook, kept for years**: injuries, illness, wellbeing, absences (holiday, busy weeks), and lessons about fuelling and training. Filled from your conversations, morning check-ins and the check-ins after training; started once from what the coach already knew (your check-ins of the last year, shared notes and profile). Active items stay in view of every coach until resolved; the coach asks how it's going after a few days, and plans around them. `/log` (or 📓 Logbook) shows it, with a ✅ Resolved button per active item; `/log <text>` adds something
+- **Long session follows you**: by default 80% of your usual longest session per week (last 8 weeks) instead of a fixed 90 minutes; a fixed number still works. The old default 90 becomes automatic
+- 1.0 completes the roadmap: grouped settings, info page, sidebar chat, AI providers, SMART goals, fuller intake, logbook
+
 ## 0.13.0
 - SMART goals: goals that aren't races are checked (specific, measurable, acceptable, realistic, time-bound). A vague goal gets a SMART proposal with buttons: take it, adjust it or keep your own. The coaches see each goal's measure, start and target value, dates and whether it's realistic
 - Fuller intake: health & medical first (the 7 standard PAR-Q questions, medical conditions, medication such as beta blockers, injuries), goals and motivation (why, what worked before), likes and dislikes, work, sleep and stress, allergies and diet, minutes per session, location and equipment, how you want contact

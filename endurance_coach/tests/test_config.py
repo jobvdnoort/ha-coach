@@ -270,3 +270,13 @@ def test_own_model_wins():
     opts = json.loads(json.dumps(ADDON["options"]))
     opts["ai"].update(provider="mistral", model="magistral-medium-latest")
     assert config.from_options(opts).model == "magistral-medium-latest"
+
+
+def test_long_session_90_becomes_automatic():
+    opts = json.loads(json.dumps(ADDON["options"]))
+    opts["planning"]["long_session_minutes"] = 90
+    new, changed = config.upgrade_options(opts)
+    assert changed and new["planning"]["long_session_minutes"] == 0
+    opts["planning"]["long_session_minutes"] = 120  # your own choice stays
+    assert config.upgrade_options(opts) == (opts, False)
+    check(ADDON["schema"], new)

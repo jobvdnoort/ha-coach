@@ -135,6 +135,15 @@ Not everyone trains for a race. Your goals can be anything: a race, losing weigh
 - `/goals` (or 🎯 Goals in the sidebar) shows each goal with start → now and your measurements. `/goals done 2` marks goal 2 as reached, `/goals remove 2` removes it.
 - All coaches see your goals and plan towards them, e.g. the nutrition coach for a weight goal.
 
+### Logbook (kept for years)
+Everything that matters for your training over a longer time goes into your **logbook**, and stays there, for years:
+- **Injuries and illness**, **wellbeing** (a period of bad sleep or stress), **absences** (holiday, a busy work week, with an end date) and **life events**: *active* while they're going on. Every coach sees them, the plan adapts (less load with an injury, no sessions during a holiday), and the coach asks after a few days how it's going. When it's over, it moves to the history, so the coach recognises a niggle that comes back.
+- **Lessons**: what works for you and what doesn't, e.g. "two gels per hour on long rides work well" or "knee pain after more than 3 hard weeks". They stay in view always.
+
+The coach fills it from your conversations, your morning check-ins and your check-ins after training; you get a short "📓 In your logbook: …" when it adds something. The first time, it starts the logbook from what it already knew (your check-ins of the last year, notes and profile). `/log` (or 📓 Logbook in the sidebar) shows it, with a **✅ Resolved** button per active item. `/log <text>` adds something yourself, e.g. `/log holiday 20 to 27 July`.
+
+Your check-in answers are also still saved in the activity description in intervals.icu.
+
 ### Races
 Your races go into the intervals.icu calendar as real race events (A = main goal, B = important, C = training race), after you approve them:
 - The intake saves every race with its date, distance, priority and goal, and offers a button to add them.
@@ -173,7 +182,7 @@ Every option has a short explanation on the Configuration tab itself (in English
 | **Meeting days** | | On these days the staff holds the weekly meeting right after your long session. No long session? Then the meeting starts on the last of these days at the meeting time. |
 | **Morning check-in days** | | Mornings on which the head coach asks how you're doing (default Monday and Thursday). Empty = off. |
 | **Planning** | Meeting time without a long session | See meeting days (default 19:00). |
-| | Long session (minutes) | A session on a meeting day this long or longer counts as the long session (default 90). |
+| | Long session (minutes) | `0` (default) = automatic: 80% of your usual longest session per week over the last 8 weeks. Or a fixed number of minutes. A session on a meeting day this long or longer counts as the long session. |
 | | Morning time | When flexible sessions move forward and optional sessions get their go/skip advice (default 08:00). |
 | | Morning check-in time | Default 08:00. |
 | | Evening check | At this time (default 21:30) the coach checks whether today's planned sessions were done. If not, it asks if everything is OK. Empty = off. |
@@ -186,7 +195,7 @@ Every option has a short explanation on the Configuration tab itself (in English
 
 ## Commands
 
-`/goals`, `/races`, `/fixed`, `/intake`, `/profile`, `/meeting`, `/plan`, `/status`, `/checkin`, `/skip`, `/help`
+`/log`, `/goals`, `/races`, `/fixed`, `/intake`, `/profile`, `/meeting`, `/plan`, `/status`, `/checkin`, `/skip`, `/help`
 
 ## Notes
 - Data is stored in the add-on's `/data` folder and is included in Home Assistant backups.

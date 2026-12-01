@@ -75,7 +75,8 @@ configuration:
         description: If no long session came in on the meeting days, the meeting starts at this time on the last meeting day.
       long_session_minutes:
         name: Long session (minutes)
-        description: A session on a meeting day this long or longer counts as the long session and starts the meeting.
+        description: >-
+          0 = automatic: 80% of your usual longest session per week over the last 8 weeks (e.g. you usually do 2 h: from about 95 min). Or a fixed number of minutes. A session on a meeting day this long or longer starts the meeting.
       morning_time:
         name: Morning time
         description: When flexible sessions move to the next day and optional sessions get their go/skip advice.

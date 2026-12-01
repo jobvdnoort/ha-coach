@@ -54,6 +54,7 @@ class Staff:
             memory=memory_txt,
             staff_list="\n".join(f"- {prompts.ROLES[r][0]}: {prompts.ROLES[r][3]}" for r in self.team),
             team_notes=self.team_notes_text(),
+            log=self.log_text(self.today()),
             races=self.races_text(self.today()),
             goals=self.goals_text(self.today()),
             hr_rule=prompts.HR_RULES[bool(self.heart_rate_guidance)],
@@ -66,6 +67,113 @@ class Staff:
         notes = self.store.get("team_notes", [])
         notes.append({"date": today.isoformat(), "note": note.strip()})
         self.store.set("team_notes", notes[-30:])
+
+    # --- logbook (kept for years) ---------------------------------------------------
+    FOLLOWUP_DAYS = 3  # ask how an active injury, illness or wellbeing issue is going after a few days
+    FOLLOWUP_KINDS = ("injury", "illness", "wellbeing")
+
+    def close_finished_absences(self, today: date) -> None:
+        for e in self.store.log_entries(("active",)):
+            if e["kind"] == "availability" and e.get("until") and e["until"] < today.isoformat():
+                self.store.update_log(e["id"], e["until"], resolve=True)
+
+    def log_text(self, today: date) -> str:
+        self.close_finished_absences(today)
+        entries = self.store.log_entries()
+        if not entries:
+            return "(empty)"
+        active = [e for e in entries if e["status"] == "active"]
+        lessons = [e for e in entries if e["status"] == "lesson"]
+        history = [e for e in entries if e["status"] == "resolved"][-40:]
+        lines = []
+        if active:
+            lines.append("Active now:")
+            for e in active:
+                news = f" Latest ({e['updates'][-1]['date']}): {e['updates'][-1]['text']}" if e["updates"] else ""
+                until = f", until {e['until']}" if e.get("until") else ""
+                lines.append(f"- #{e['id']} [{e['kind']}] {e['title']} (since {e['start_date']}{until}): {e['details']}{news}")
+        if lessons:
+            lines.append("Lessons to remember:")
+            lines += [f"- #{e['id']} [{e['kind']}] {e['title']}: {e['details']}" for e in lessons]
+        if history:
+            lines.append("History (resolved):")
+            lines += [f"- #{e['id']} [{e['kind']}] {e['title']}: {e['start_date']} -> {e.get('resolved_date') or 'earlier'}"
+                      + (f" ({e['details']})" if e["details"] else "") for e in history]
+        return "\n".join(lines)
+
+    def apply_log(self, items: list[dict], today: date, source: str) -> list[dict]:
+        """Saves logbook items from a conversation or check-in. Returns what was saved (for a short confirmation)."""
+        saved = []
+        open_entries = {e["title"].lower(): e for e in self.store.log_entries(("active", "lesson"))}
+        for item in items or []:
+            title, details = (item.get("title") or "").strip(), (item.get("details") or "").strip()
+            action, entry_id = item.get("action"), item.get("entry") or 0
+            if action == "new" and title.lower() in open_entries:  # already in the logbook: it's news about it
+                action, entry_id = "update", open_entries[title.lower()]["id"]
+            if action in ("update", "resolve"):
+                entry = self.store.log_entry(entry_id) if entry_id else None
+                if not entry or entry["status"] == "resolved":
+                    continue
+                self.store.update_log(entry["id"], today.isoformat(), details, resolve=action == "resolve")
+                saved.append({"action": action, "title": entry["title"]})
+            elif action == "new" and title:
+                status = item.get("status") if item.get("status") in ("active", "lesson") else "active"
+                past = title.lower().startswith("(past)")
+                if past:
+                    title = title[6:].strip()
+                new_id = self.store.add_log(today.isoformat(), item.get("kind") or "life", status, title, details,
+                                            item.get("until") or "", source)
+                if past:
+                    self.store.update_log(new_id, "", resolve=True)
+                open_entries[title.lower()] = {"id": new_id}
+                saved.append({"action": "new", "title": title, "status": status})
+        return saved
+
+    async def seed_log(self, today: date) -> int:
+        """Once: starts the logbook from what the coach already knows (profile, shared notes, check-ins)."""
+        if self.store.get("log_seeded") or self.store.log_count():
+            return 0
+        since = (today - timedelta(days=365)).isoformat()
+        rows = self.store.db.execute(
+            "SELECT start_local, name, checkin_json FROM activities WHERE checkin_json IS NOT NULL AND start_local >= ? "
+            "ORDER BY start_local", (since,)).fetchall()
+        checkins = []
+        for r in rows:
+            c = json.loads(r["checkin_json"] or "{}")
+            bits = [c.get(k) for k in ("body_issues", "fuel_during", "pre_session_food", "context") if c.get(k)]
+            if bits:
+                checkins.append(f"- {r['start_local'][:10]} {r['name']}: " + " | ".join(bits))
+        notes = "\n".join(f"- {n['date']}: {n['note']}" for n in self.store.get("team_notes", [])) or "(none)"
+        profile = self.store.get("profile") or ""
+        if not (profile or checkins or self.store.get("team_notes")):
+            self.store.set("log_seeded", True)
+            return 0
+        task = prompts.LOG_SEED_TASK.format(today=today.isoformat(), language=self.language, profile=profile or "(empty)",
+                                            notes=notes, checkins="\n".join(checkins[-150:]) or "(none)",
+                                            log_rules=prompts.LOG_RULES)
+        result = await self.llm.json("You keep an athlete's logbook for a coaching staff.",
+                                     [{"role": "user", "content": task}], prompts.LOG_SCHEMA, effort="medium",
+                                     max_tokens=6000)
+        saved = self.apply_log(result.get("log") or [], today, "start")
+        self.store.set("log_seeded", True)
+        return len(saved)
+
+    async def add_log_from_text(self, text: str, today: date) -> list[dict]:
+        task = prompts.LOG_TASK.format(today=today.isoformat(), language=self.language, log=self.log_text(today),
+                                       text=text, log_rules=prompts.LOG_RULES)
+        result = await self.llm.json(self.system(), [{"role": "user", "content": task}], prompts.LOG_SCHEMA,
+                                     effort="low", max_tokens=2000)
+        return self.apply_log(result.get("log") or [], today, "athlete")
+
+    def log_followup_due(self, today: date) -> dict | None:
+        """An active injury, illness or wellbeing issue without news for a few days, not asked about recently."""
+        asked = self.store.get("log_followup") or {}
+        limit = (today - timedelta(days=self.FOLLOWUP_DAYS)).isoformat()
+        for e in self.store.log_entries(("active",)):
+            if e["kind"] in self.FOLLOWUP_KINDS and (e.get("last_news") or e["start_date"]) <= limit \
+                    and asked.get(str(e["id"]), "") <= limit:
+                return e
+        return None
 
     def team_notes_text(self) -> str:
         cutoff = (self.today() - timedelta(days=28)).isoformat()
@@ -686,6 +794,7 @@ class Staff:
         task = prompts.CHECKIN_TASK.format(
             session=json.dumps(session, ensure_ascii=False), earlier=earlier, language=self.language,
             followup_rule="You already asked a follow-up, so this must be empty." if is_followup else "",
+            log_rules=prompts.LOG_RULES,
         )
         result = await self.llm.json(
             self.system(),
@@ -695,10 +804,13 @@ class Staff:
         if is_followup and row["checkin_json"]:
             merged = json.loads(row["checkin_json"])
             for k, v in result.items():
-                if v not in (None, "") and k not in ("reply", "follow_up_question"):
+                if v not in (None, "") and k not in ("reply", "follow_up_question", "log"):
                     merged[k] = v if not merged.get(k) or k in ("carbs_g", "fluid_ml") else f"{merged[k]}; {v}"
-            result = {**merged, "reply": result["reply"], "follow_up_question": ""}
+            result = {**merged, "reply": result["reply"], "follow_up_question": "", "log": result.get("log") or []}
 
+        logged = self.apply_log(result.pop("log", None) or [], self.today(), "check-in")
+        if logged:
+            result["reply"] += "\n\n" + self.log_confirmation(logged)
         stored = {k: v for k, v in result.items() if k not in ("reply", "follow_up_question") and v not in (None, "")}
         followup = "" if is_followup else result["follow_up_question"].strip()
         done = not followup
@@ -790,13 +902,15 @@ class Staff:
                       "and ask about up to three of them, health first, and set asked_about to the first.\n"
                     + ("For parq, explain they are 7 standard health questions and list them numbered; they can answer "
                        "'all no' or with the numbers that are yes:\n" + prompts.PARQ + "\n" if "parq" in missing else ""))
-        system = self.system() + "\n\n" + prompts.CHAT_TASK.format(pack=pack_json(pack), plan=plan_txt, gaps=gaps)
+        system = self.system() + "\n\n" + prompts.CHAT_TASK.format(pack=pack_json(pack), plan=plan_txt, gaps=gaps,
+                                                                    log_rules=prompts.LOG_RULES)
         messages = self._conversation(self.store.recent_chat(16) + [{"role": "user", "content": message}])
         result = await self.llm.json(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=4000)
         self.store.add_chat("user", message)
         self.store.add_chat("assistant", result["reply"])
         self.add_team_note(result.get("team_note", ""), today)
         result["saved_progress"] = self.record_progress(result.get("goal_progress") or [], today)
+        result["log_saved"] = self.apply_log(result.get("log") or [], today, "chat")
         if result.get("asked_about"):
             self.mark_gap_asked(result["asked_about"], today)
         if result["profile_note"].strip():
@@ -826,8 +940,14 @@ class Staff:
         plan_txt = "\n".join(f"{w['date']} {w['name']} {w['duration_min']}min" for w in self.store.workouts(plan["id"])) \
             if plan else "(no plan)"
         await self.refresh_gaps()
-        topic = self.gap_due(today)
-        gap = ""
+        gap, topic = "", None
+        entry = self.log_followup_due(today)
+        if entry:
+            gap = prompts.LOG_FOLLOWUP.format(title=entry["title"], details=entry["details"],
+                                              since=entry.get("last_news") or entry["start_date"])
+            self.store.set("log_followup", {**(self.store.get("log_followup") or {}), str(entry["id"]): today.isoformat()})
+        else:
+            topic = self.gap_due(today)
         if topic:
             gap = prompts.GAP_QUESTION_PARQ if topic == "parq" else \
                 prompts.GAP_QUESTION.format(topic=prompts.PROFILE_TOPICS[topic])
@@ -864,6 +984,13 @@ class Staff:
                                      max_tokens=1000)
         self.store.set("profile_gaps", {"key": key, "missing": result.get("missing") or []})
         return self.profile_gaps()
+
+    def log_confirmation(self, saved: list[dict]) -> str:
+        parts = []
+        for x in saved:
+            label = {"new": self.t("new"), "update": self.t("updated"), "resolve": self.t("resolved")}[x["action"]]
+            parts.append(f"{x['title']} ({label})")
+        return "📓 " + self.t("In your logbook: {items}", items="; ".join(parts))
 
     async def _tidy_profile(self) -> None:
         """Moves notes added at the end of the profile under the right headings, then checks what's still missing.

@@ -35,6 +35,7 @@ GOAL_EMOJI = {"weight": "⚖️", "fitness": "💪", "performance": "⏱️", "h
 # The menu Telegram shows next to the text box.
 MENU_COMMANDS = [("goals", "Your goals and progress: races, weight, getting fitter"),
                  ("plan", "This week's sessions"),
+                 ("log", "Your logbook: injuries, illness, lessons, over the years"),
                  ("status", "How you're doing: fitness, fatigue, volume"),
                  ("change", "Change the plan"),
                  ("fixed", "Sessions that are the same every week"),
@@ -204,7 +205,8 @@ class CoachBot:
                          ("plan", self.cmd_plan), ("status", self.cmd_status), ("profile", self.cmd_profile),
                          ("skip", self.cmd_skip), ("checkin", self.cmd_checkin), ("intake", self.cmd_intake),
                          ("fixed", self.cmd_fixed), ("change", self.cmd_change), ("races", self.cmd_races),
-                         ("goals", self.cmd_goals), ("doelen", self.cmd_goals)]:
+                         ("goals", self.cmd_goals), ("doelen", self.cmd_goals),
+                         ("log", self.cmd_log), ("logboek", self.cmd_log)]:
             app.add_handler(CommandHandler(name, fn, filters=me))
             self.commands[name] = fn
         app.add_handler(CallbackQueryHandler(self.on_button))
@@ -268,6 +270,7 @@ class CoachBot:
             self.panel = None
         if self.store.get("profile"):
             app.create_task(self.staff._refresh_gaps_quietly())
+            app.create_task(self.seed_log_quietly())
         if self.chat_id and not self.store.get("greeted"):
             self.store.set("greeted", True)
             await self.send(app.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
@@ -439,10 +442,34 @@ class CoachBot:
         today = self.today()
         started = (row["start_local"] or "")[:10]
         if (today.weekday() in self.cfg.meeting_weekdays and started == today.isoformat()
-                and (row["moving_time"] or 0) >= self.cfg.long_session_minutes * 60
+                and (row["moving_time"] or 0) >= await self.long_session_minutes(today) * 60
                 and not self.store.meeting_held(week_key(today))):
             await self.run_meeting(bot, "Great work on the long session! 💪 The staff is meeting now, "
                                         "the review and plan follow in a few minutes.")
+
+    async def long_session_minutes(self, today: date) -> int:
+        """The set number of minutes, or automatic: 80% of the usual longest session per week (last 8 weeks)."""
+        if self.cfg.long_session_minutes:
+            return self.cfg.long_session_minutes
+        cached = self.store.get("long_session_auto") or {}
+        if cached.get("date") == today.isoformat():
+            return cached["minutes"]
+        minutes = 90
+        try:
+            acts = await self.iv.activities((today - timedelta(days=56)).isoformat(), today.isoformat())
+            longest: dict = {}
+            for a in acts:
+                if a.get("type") in self.cfg.ignore_types or not a.get("start_date_local"):
+                    continue
+                week = date.fromisoformat(a["start_date_local"][:10]).isocalendar()[:2]
+                longest[week] = max(longest.get(week, 0), (a.get("moving_time") or 0) / 60)
+            weeks = sorted(m for m in longest.values() if m >= 20)
+            if len(weeks) >= 3:
+                minutes = int(max(30, min(300, round(weeks[len(weeks) // 2] * 0.8 / 5) * 5)))
+        except Exception:
+            log.warning("Could not work out the long session from intervals.icu; using 90 minutes")
+        self.store.set("long_session_auto", {"date": today.isoformat(), "minutes": minutes})
+        return minutes
 
     # ---------------------------------------------------------------- meeting & plan
     async def fallback_meeting_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -704,6 +731,17 @@ class CoachBot:
                 title, emoji = prompts.ROLES[role][:2]
                 await self.send(bot, f"{emoji} {title}\n\n{text}")
 
+        elif kind == "l":
+            entry = self.store.log_entry(int(arg)) if arg.isdigit() else None
+            if not entry or entry["status"] != "active":
+                await q.answer(self.t("This is not open anymore."))
+                return
+            self.store.update_log(entry["id"], self.today().isoformat(), resolve=True)
+            await q.answer(self.t("Resolved"))
+            await self.set_markup(q, self.log_markup())
+            await self.send(bot, "✅ " + self.t("{title} is resolved. It stays in your logbook's history.",
+                                                title=entry["title"]))
+
         elif kind == "g":
             action, _, goal_id = arg.partition(":")
             goal = self.staff.goal_by_id(goal_id)
@@ -785,6 +823,8 @@ class CoachBot:
             for p in result.get("saved_progress") or []:
                 await self.send(bot, "📏 " + self.t("Saved for your goal \"{title}\": {m}", title=p["goal"]["title"],
                                                      m=p["measurement"]))
+            if result.get("log_saved"):
+                await self.send(bot, self.staff.log_confirmation(result["log_saved"]))
             if (result.get("new_goal") or "").strip():
                 await self.add_goals_from_text(bot, result["new_goal"], announce_only=True)
             change = result["change_request"].strip()
@@ -979,6 +1019,77 @@ class CoachBot:
                 await self.send(bot, f"⚠️ {e}")
                 return
         await self.send_goals(bot)
+
+    # ---------------------------------------------------------------- logbook
+    LOG_EMOJI = {"injury": "🩹", "illness": "🤒", "wellbeing": "😴", "availability": "🧳", "nutrition": "🍌",
+                 "training": "🏃", "life": "🏠"}
+
+    async def seed_log_quietly(self) -> None:
+        try:
+            n = await self.staff.seed_log(self.today())
+            if n:
+                log.info("Started the logbook with %s entries", n)
+        except Exception:
+            log.warning("Starting the logbook failed; trying again at the next start", exc_info=True)
+
+    def log_markup(self) -> InlineKeyboardMarkup | None:
+        active = self.store.log_entries(("active",))
+        if not active:
+            return None
+        return InlineKeyboardMarkup([[InlineKeyboardButton(f"✅ {self.t('Resolved')}: {e['title'][:40]}",
+                                                           callback_data=f"l:{e['id']}")] for e in active])
+
+    async def send_log(self, bot) -> None:
+        today = self.today()
+        self.staff.close_finished_absences(today)
+        entries = self.store.log_entries()
+        lines = [self.t("📓 Your logbook")]
+        active = [e for e in entries if e["status"] == "active"]
+        lessons = [e for e in entries if e["status"] == "lesson"]
+        history = [e for e in entries if e["status"] == "resolved"]
+        if active:
+            lines.append("\n" + self.t("Now"))
+            for e in active:
+                until = f" → {self.t.day(e['until'])}" if e.get("until") else ""
+                lines.append(f"{self.LOG_EMOJI.get(e['kind'], '•')} {e['title']} ({self.t('since')} "
+                             f"{self.t.day(e['start_date'])}{until})" + (f"\n   {e['details']}" if e["details"] else ""))
+                if e["updates"]:
+                    u = e["updates"][-1]
+                    lines.append(f"   ↳ {self.t.day(u['date'])}: {u['text']}")
+        if lessons:
+            lines.append("\n" + self.t("Lessons"))
+            lines += [f"{self.LOG_EMOJI.get(e['kind'], '•')} {e['title']}" + (f": {e['details']}" if e["details"] else "")
+                      for e in lessons]
+        if history:
+            lines.append("\n" + self.t("History"))
+            for e in history[-15:][::-1]:
+                when = self.t.day(e["start_date"]) if e.get("start_date") else ""
+                end = f" – {self.t.day(e['resolved_date'])}" if e.get("resolved_date") else ""
+                lines.append(f"{self.LOG_EMOJI.get(e['kind'], '•')} {e['title']}" + (f" ({when}{end})" if when else ""))
+            if len(history) > 15:
+                lines.append(self.t("…and {n} earlier", n=len(history) - 15))
+        if not entries:
+            lines.append(self.t("Still empty. When you tell me about an injury, illness, a busy period or something "
+                                "that works for you (or doesn't), I'll keep it here, for years."))
+        lines.append("\n" + self.t("Add something: /log <what>, e.g. \"/log holiday 20 to 27 July\" or "
+                                   "\"/log gels on long runs give me stomach trouble\""))
+        await self.send(bot, "\n".join(lines), self.log_markup())
+
+    async def cmd_log(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        arg = update.message.text.partition(" ")[2].strip()
+        bot = ctx.bot
+        if arg:
+            await self.typing(bot)
+            try:
+                saved = await self.staff.add_log_from_text(arg, self.today())
+            except LLMError as e:
+                await self.send(bot, f"⚠️ {e}")
+                return
+            if saved:
+                await self.send(bot, self.staff.log_confirmation(saved))
+            else:
+                await self.send(bot, self.t("I couldn't find anything for the logbook in that."))
+        await self.send_log(bot)
 
     async def cmd_races(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         arg = update.message.text.partition(" ")[2].strip()

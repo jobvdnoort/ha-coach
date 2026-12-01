@@ -37,7 +37,7 @@ DEFAULTS: dict = {
     "wellbeing_days": ["mon", "thu"],
     "planning": {
         "meeting_time": "19:00",
-        "long_session_minutes": 90,
+        "long_session_minutes": 0,
         "morning_time": "08:00",
         "wellbeing_time": "08:00",
         "missed_check_time": "21:30",
@@ -64,7 +64,7 @@ LEGACY_KEYS = {"telegram_bot_token", "telegram_chat_id", "intervals_api_key", "i
                "fallback_meeting_time", "morning_time", "run_target", "heart_rate_guidance", "wellbeing_time",
                "plan_review", "reminder_hours", "missed_check_time", "write_notes_to_intervals"}
 # Defaults of 0.9 that changed: someone who never touched them gets the new default.
-OLD_DEFAULTS = {"poll_minutes": 10, "morning_time": "06:30", "wellbeing_time": "07:30"}
+OLD_DEFAULTS = {"poll_minutes": 10, "morning_time": "06:30", "wellbeing_time": "07:30", "long_session_minutes": 90}
 
 LANGUAGE_ALIASES = {
     "English": {"english", "engels", "en", "en-gb", "en-us"},
@@ -90,7 +90,7 @@ class Config:
     timezone: str = FALLBACK_TIMEZONE
     poll_minutes: int = 25
     meeting_days: list[str] = field(default_factory=lambda: ["sat", "sun"])
-    long_session_minutes: int = 90
+    long_session_minutes: int = 0  # 0 = automatic, from the athlete's own long sessions
     meeting_time: str = "19:00"
     morning_time: str = "08:00"
     swim_target: str = "pace zone"
@@ -203,7 +203,7 @@ def migrate(old: dict) -> dict:
         log.warning("Timezone %r is not in the list; using Home Assistant's timezone.", tz)
 
     put("planning", "meeting_time", old.get("fallback_meeting_time"))
-    put("planning", "long_session_minutes", old.get("long_session_minutes"))
+    put("planning", "long_session_minutes", legacy("long_session_minutes"))
     put("planning", "morning_time", legacy("morning_time"))
     put("planning", "wellbeing_time", legacy("wellbeing_time"))
     put("planning", "missed_check_time", old.get("missed_check_time"))
@@ -218,17 +218,20 @@ def migrate(old: dict) -> dict:
     return new
 
 
-def upgrade_ai(options: dict) -> tuple[dict, bool]:
-    """0.10/0.11 picked a Claude model from a list; since 0.12 you pick a level and the provider's model follows."""
-    ai = options.get("ai")
-    if not isinstance(ai, dict) or ai.get("model") not in CLAUDE_MODEL_LEVEL:
-        return options, False
-    if ai.get("provider", "anthropic") != "anthropic":
-        return options, False
-    new = copy.deepcopy(options)
-    new["ai"]["level"] = CLAUDE_MODEL_LEVEL[ai["model"]]
-    new["ai"]["model"] = ""
-    return new, True
+def upgrade_options(options: dict) -> tuple[dict, bool]:
+    """Small changes to grouped options of earlier versions. Returns (options, changed)."""
+    new, changed = copy.deepcopy(options), False
+    ai = new.get("ai")
+    # 0.10/0.11 picked a Claude model from a list; since 0.12 you pick a level and the provider's model follows.
+    if isinstance(ai, dict) and ai.get("model") in CLAUDE_MODEL_LEVEL and ai.get("provider", "anthropic") == "anthropic":
+        ai["level"], ai["model"] = CLAUDE_MODEL_LEVEL[ai["model"]], ""
+        changed = True
+    # Up to 0.13 the long session was a fixed 90 minutes; since 0.14 it follows the athlete's own long sessions.
+    pl = new.get("planning")
+    if isinstance(pl, dict) and pl.get("long_session_minutes") == 90:
+        pl["long_session_minutes"] = 0
+        changed = True
+    return (new, True) if changed else (options, False)
 
 
 def carry_over(options: dict, supervisor: Supervisor | None) -> dict:
@@ -273,7 +276,7 @@ def resolve_timezone(value: str) -> str:
 
 
 def from_options(options: dict) -> Config:
-    o = _merged(upgrade_ai(options)[0])
+    o = _merged(upgrade_options(options)[0])
     iv, ai, tg, coach, pl, tg_ = o["intervals"], o["ai"], o["telegram"], o["coach"], o["planning"], o["targets"]
     if not tg_["heart_rate_guidance"]:  # no heart rate at all: heart-rate targets fall back to the default
         for sport in ("swim", "bike", "run"):
@@ -321,10 +324,10 @@ def load() -> Config:
             if is_legacy(stored):
                 options = carry_over(stored, supervisor)
             else:
-                upgraded, changed = upgrade_ai(stored)
+                upgraded, changed = upgrade_options(stored)
                 if changed:
                     supervisor.save_options(upgraded)
-                    log.info("Model setting changed to the level '%s'.", upgraded["ai"]["level"])
+                    log.info("Settings updated for this version.")
                     options = upgraded
         except Exception:
             log.exception("Could not read the stored settings from Home Assistant")
