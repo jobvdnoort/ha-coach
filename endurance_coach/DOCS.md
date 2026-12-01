@@ -1,6 +1,6 @@
 # Endurance Coach
 
-Your AI coaching staff (head coach, data analyst, recovery, nutrition, swim, bike, run and triathlon coach) on Telegram, working from your intervals.icu data.
+Your AI coaching staff (head coach, sports scientist, recovery, nutrition, swim, bike, run and triathlon coach) on Telegram, working from your intervals.icu data.
 
 - **After every training**: a Telegram message with the session stats asks how it went and what you ate and drank. Your answer is saved to the activity in intervals.icu (under "— Coach log —") and used by the staff.
 - **Weekend meeting**: after your long session on a meeting day (or at the fallback time on the last meeting day) the staff meets. You get a weekly review plus a proposed plan.
@@ -19,16 +19,16 @@ Your AI coaching staff (head coach, data analyst, recovery, nutrition, swim, bik
 2. Generate an **API key**. Your athlete id (e.g. `i123456`) is shown there too. You can also leave the athlete id as `0`, which means "the owner of this key".
 3. Optional: under Settings → Garmin Connect, turn on wellness/sleep/HRV import so the recovery coach gets that data.
 
-### 3. Claude API key
-1. Go to console.anthropic.com, add credit, and create an API key.
+### 3. AI API key
+1. Go to console.anthropic.com, add credit, and create an API key. (More AI providers are coming.)
 2. Expected cost: roughly €5–10 a month (about €0.50–1 per weekend meeting, a few cents per check-in or chat message).
 
 ### 4. Install the add-on
 1. **Settings → Add-ons → Add-on Store** → ⋮ (top right) → **Repositories**, and add `https://github.com/jobvdnoort/ha-coach`.
 2. Open **Endurance Coach** in the store and click **Install**. Home Assistant builds it on your machine, which takes a few minutes.
-3. On the **Configuration** tab, fill in the bot token, intervals.icu API key and athlete id, and the Claude API key. Leave `telegram_chat_id` at `0` for now.
+3. On the **Configuration** tab, fill in **intervals.icu** (API key and athlete ID), **AI** (API key and model) and **Telegram** (bot token). Leave the Telegram **Chat ID** at `0` for now.
 4. **Start** the add-on and send any message to your bot. It replies with your **chat id**.
-5. Put that chat id in `telegram_chat_id`, save and **restart** the add-on. From then on the bot only talks to you.
+5. Put that chat id in **Telegram → Chat ID**, save and **restart** the add-on. From then on the bot only talks to you.
 
 ### 5. Intake
 On first start the head coach opens an **intake conversation**: your goals and races, your history in each sport, how the last months went, availability, health, nutrition and how you like to be coached. It has already looked at your last 12 months in intervals.icu and asks about what it sees.
@@ -49,7 +49,7 @@ Weekend: easy run, only if the load allows it (optional)
 ```
 
 - **Fixed** sessions never change. Set them with `/fixed`, e.g. `/fixed Friday social run with colleagues, 35 min at 6:15/km`. They are added to every plan exactly like that (marked 📌), and the staff counts their load and plans around them. `/fixed` lists them and `/fixed remove 1` removes one. The intake also picks them up when you mention them. To skip one in a particular week, untick it in that week's plan.
-- **Flexible** sessions appear in the plan as e.g. *Mon 30 Nov – Tue 01 Dec 🔀*. They go on the calendar on the first day. If you didn't do it, the coach moves it to the next day of its window at `morning_time` (default 06:30) and tells you. Hard sessions are planned so they stay apart whichever day you pick.
+- **Flexible** sessions appear in the plan as e.g. *Mon 30 Nov – Tue 01 Dec 🔀*. They go on the calendar on the first day. If you didn't do it, the coach moves it to the next day of its window at the **morning time** (default 08:00) and tells you. Hard sessions are planned so they stay apart whichever day you pick.
 - **Optional** sessions are marked *❔ optional* with their condition. That morning the recovery coach looks at your form, HRV, sleep and recent sessions and sends ✅ go or ⏸️ skip.
 
 ### Changing a plan
@@ -60,8 +60,8 @@ You can change a plan before **and after** it is written to your calendar:
 The head coach makes a new version and sends it for approval. When you tap **Write**, the workouts of the old version from today onwards are removed from your intervals.icu calendar and replaced. Days that are already past, and a session you already did today, are left alone.
 
 ### A conversation, not a form
-- **Your team**: pick the coaches you want with the `team` option. Only they join the weekly meeting.
-- **Morning check-ins**: on `wellbeing_days` the head coach starts a short conversation ("how do the legs feel after Sunday?"). Just answer like you would to a person. Anything relevant (bad sleep, stress at work, a niggle, a cold) is passed on to the whole team and taken into account in the next plan and the go/skip advice.
+- **Your team**: pick the coaches you want with the **Team** option. Only they join the weekly meeting.
+- **Morning check-ins**: on the **morning check-in days** the head coach starts a short conversation ("how do the legs feel after Sunday?"). Just answer like you would to a person. Anything relevant (bad sleep, stress at work, a niggle, a cold) is passed on to the whole team and taken into account in the next plan and the go/skip advice.
 - **Going through the plan**: after the review the coach shows session 1. Say "ok" (or tap ✅ Akkoord) and it's in your calendar; ask a question or say what you want different ("10 minutes shorter", "can this be on Thursday?") and you get an adjusted version to agree on. Then session 2, and so on. "De rest ook akkoord" puts the remaining sessions in at once. Fixed sessions go in automatically.
 
 ### Missed sessions and reminders
@@ -86,27 +86,35 @@ For runs the coaches choose paces from what you actually run: every run of the l
 ### Updates
 When a new version is pushed to the repository, Home Assistant shows an update for the add-on. Your data and settings are kept.
 
+Version 0.10 groups the settings. On the first start after the update the add-on carries your old settings over to the new layout by itself and saves them in Home Assistant (a copy of the old settings stays in the add-on's data folder as `options_before_0.10.json`). Two old defaults change along the way, only if you never changed them: checking for activities every 10 → 25 minutes, and the morning time 06:30 → 08:00 (morning check-in 07:30 → 08:00).
+
 ## Options
 
-| Option | Meaning |
-|---|---|
-| `model` | Claude model used by the staff (default `claude-opus-5-5`). |
-| `language` | Language the coaches write in, e.g. `English` or `Nederlands`. With `Nederlands` the bot's own texts (buttons, calendar notes, dates) are Dutch too. |
-| `timezone` | Your timezone. |
-| `poll_minutes` | How often to check intervals.icu for new activities. |
-| `meeting_days` | Days on which a long session triggers the staff meeting. |
-| `long_session_minutes` | Minimum duration that counts as the long session. |
-| `fallback_meeting_time` | If no meeting was held yet, it happens at this time on the last meeting day. |
-| `run_target` | `pace` (default): every run step gets a pace range like `- 2km 4:45-5:00/km Pace`. `heart_rate`: HR zones instead. |
-| `team` | Which coaches are on your team: `analyst` (sports scientist), `recovery`, `nutrition`, `swim`, `bike`, `run`, `triathlon`, `strength` (strength & mobility), `mental` (mental coach). The head coach is always there. Fewer coaches = cheaper meetings. |
-| `wellbeing_days` / `wellbeing_time` | Mornings on which the head coach asks how you're doing (default Monday and Thursday at 07:30). Leave the list empty to turn it off. |
-| `reminder_hours` | If you don't answer a check-in, the coach asks once more after this many hours (default 3, never between 22:00 and 08:00). `0` turns reminders off. |
-| `missed_check_time` | At this time (default 21:30) the coach checks whether today's planned sessions were done. If not, it asks if everything is OK. Empty = off. |
-| `plan_review` | `one_by_one` (default): after the meeting the coach goes through the sessions with you one at a time; each one you approve goes into your calendar right away. `all_at_once`: the whole plan with tick boxes. |
-| `heart_rate_guidance` | `true`: the coaches may give heart-rate caps (e.g. on easy runs). `false`: no heart-rate targets, caps or advice in plans and messages; they still use HR/HRV silently as a fatigue or illness signal. |
-| `morning_time` | When flexible sessions are moved forward and optional sessions get their go/skip advice. |
-| `write_notes_to_intervals` | Save your check-in answers in the activity description in intervals.icu. |
-| `ignore_types` | Activity types that don't get a check-in (e.g. `Walk`). |
+Every option has a short explanation on the Configuration tab itself (in English or Dutch, following your Home Assistant language).
+
+| Group | Option | Meaning |
+|---|---|---|
+| **intervals.icu** (required) | API key, Athlete ID | From intervals.icu → Settings → Developer Settings. Athlete ID `0` = the owner of the key. |
+| | Write notes to intervals.icu | Save your check-in answers in the activity description in intervals.icu. |
+| **AI** (required) | Provider, API key | The AI service that runs the staff. For now Anthropic. |
+| | Model | `claude-opus-5-5`: recommended for coaching (€€€, about €5–10 a month). `claude-sonnet-5-5`: good and cheaper (€€). `claude-haiku-5-5`: cheapest (€), less thorough plans. `claude-fable-5-2`: most capable (€€€€, about twice Opus). |
+| **Telegram** | Bot token, Chat ID | Fill in both to talk to your coach on Telegram. |
+| **Coach** | Language | English, Nederlands, Deutsch, Français, Español or Italiano. The coaches write in it; with Nederlands the bot's own texts (buttons, calendar notes, dates) are Dutch too. |
+| | Timezone | `auto` = the timezone of Home Assistant. |
+| **Team** | | Which coaches are on your team: `analyst` (sports scientist), `recovery`, `nutrition`, `swim`, `bike`, `run`, `triathlon`, `strength` (strength & mobility), `mental` (mental coach). The head coach is always there. Fewer coaches = cheaper meetings. |
+| **Meeting days** | | On these days the staff holds the weekly meeting right after your long session. No long session? Then the meeting starts on the last of these days at the meeting time. |
+| **Morning check-in days** | | Mornings on which the head coach asks how you're doing (default Monday and Thursday). Empty = off. |
+| **Planning** | Meeting time without a long session | See meeting days (default 19:00). |
+| | Long session (minutes) | A session on a meeting day this long or longer counts as the long session (default 90). |
+| | Morning time | When flexible sessions move forward and optional sessions get their go/skip advice (default 08:00). |
+| | Morning check-in time | Default 08:00. |
+| | Evening check | At this time (default 21:30) the coach checks whether today's planned sessions were done. If not, it asks if everything is OK. Empty = off. |
+| | Reminder after (hours) | If you don't answer a check-in, the coach asks once more after this many hours (default 3, never between 22:00 and 08:00). `0` = off. |
+| | Plan review | `session by session` (default): after the meeting the coach goes through the sessions with you one at a time; each one you approve goes into your calendar right away. `all at once`: the whole plan with tick boxes. |
+| | Check for new activities every (minutes) | Default 25. |
+| **Training targets** | Swim, Bike, Run | How workout steps are set per sport: pace (swim per 100 m, run per km), power (bike, % of FTP) or heart rate, as a **zone** (e.g. `Z2 Pace`) or a **range** (e.g. `4:45-5:00/km Pace`). Defaults: swim pace zone, bike power range, run pace range. |
+| | Heart-rate advice | Off: no heart-rate targets, caps or advice in plans and messages (heart-rate targets fall back to the default); the coaches still use HR/HRV silently as a fatigue or illness signal. |
+| **No check-in for** | | Activity types that don't get a check-in (e.g. `Walk`). |
 
 ## Commands
 

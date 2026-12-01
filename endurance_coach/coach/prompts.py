@@ -30,7 +30,7 @@ What the athlete recently told the coach (life, mood, sleep, stress, niggles). E
 """
 
 HR_RULES = {
-    True: "Heart rate may be used as guidance, e.g. a ceiling for easy runs, mentioned in the purpose text (never as a step target when run targets are pace).",
+    True: "Heart rate may be used as guidance, e.g. a ceiling for easy runs, mentioned in the purpose text (only a step target in sports whose targets are set to heart rate).",
     False: ("The athlete does NOT want heart-rate guidance. Never give heart-rate targets, caps or limits and never tell "
             "them to watch or slow down on heart rate, in plans, conditions or messages. Use pace, feel and RPE instead. "
             "You may still use heart rate, resting HR and HRV silently in your own analysis (e.g. as a fatigue or illness "
@@ -81,7 +81,7 @@ WORKOUT_SYNTAX = """Write each workout description in intervals.icu workout text
 - Targets: power as % of FTP ("75%", "88-94%"), heart rate zone ("Z2 HR"), pace range ("4:45-5:00/km Pace"),
   or pace zone ("Z1 Pace").
 - Leave an empty line after a repeated block.
-- Swims: use distances with mtr and pace zones, and put drills as a short text after the target.
+- Swims: use distances with mtr, and put drills as a short text after the target.
 - Bike example:
 Warmup
 - 15m 55-65%
@@ -93,12 +93,11 @@ Main Set 4x
 Cooldown
 - 10m 50%
 
-RUN TARGETS (the athlete's explicit preference, always follow it):
-{run_rule}
+TARGETS PER SPORT (the athlete's explicit preference, always follow it):
+{target_rules}
 """
 
-RUN_RULES = {
-    "pace": """Every run step gets an absolute pace range in min/km, never heart rate or % LTHR. Prefer distances for the
+RUN_PACE_RANGE = """Every run step gets an absolute pace range in min/km, never heart rate or % LTHR. Prefer distances for the
 work steps. Recoveries between reps may use time with "Z1 Pace".
 
 How to choose the paces (be logical and consistent across the week):
@@ -120,9 +119,42 @@ Main Set 3x
 Cooldown
 - 2km 6:30-7:00/km Pace
 
-An easy run is a single line: "- 6km 6:00-6:30/km Pace".""",
-    "heart_rate": """Every run step gets a heart-rate target ("Z2 HR" or "70-80% LTHR"). Mention the expected pace in the purpose.""",
+An easy run is a single line: "- 6km 6:00-6:30/km Pace"."""
+
+DEFAULT_TARGETS = {"swim": "pace zone", "bike": "power range", "run": "pace range"}
+
+TARGET_RULES = {
+    "swim": {
+        "pace zone": 'Swim steps get a pace zone, e.g. "- 400mtr Z2 Pace".',
+        "pace range": ('Swim steps get an absolute pace range per 100 m, e.g. "- 400mtr 2:05-2:15/100m Pace". Base it on the '
+                       "threshold swim pace and recent swims; easy swimming about 10-15 s/100m slower than threshold."),
+        "heart rate zone": 'Swim steps get a heart-rate zone, e.g. "- 400mtr Z2 HR". Mention the expected pace per 100 m in the purpose.',
+        "heart rate range": ('Swim steps get a heart-rate range as % of LTHR, e.g. "- 400mtr 70-80% LTHR". Mention the expected '
+                             "pace per 100 m in the purpose."),
+    },
+    "bike": {
+        "power zone": 'Bike steps get a power zone, e.g. "- 20m Z2".',
+        "power range": 'Bike steps get a power range as % of FTP, e.g. "- 20m 65-75%" or "- 8m 90-95%".',
+        "heart rate zone": 'Bike steps get a heart-rate zone, e.g. "- 20m Z2 HR". Mention the expected power in the purpose.',
+        "heart rate range": ('Bike steps get a heart-rate range as % of LTHR, e.g. "- 20m 70-80% LTHR". Mention the expected '
+                             "power in the purpose."),
+    },
+    "run": {
+        "pace zone": 'Run steps get a pace zone, e.g. "- 6km Z2 Pace". Mention the expected pace in min/km in the purpose.',
+        "pace range": RUN_PACE_RANGE,
+        "heart rate zone": 'Run steps get a heart-rate zone, e.g. "- 6km Z2 HR". Mention the expected pace in the purpose.',
+        "heart rate range": ('Run steps get a heart-rate range as % of LTHR, e.g. "- 6km 70-80% LTHR". Mention the expected '
+                             "pace in the purpose."),
+    },
 }
+
+
+def target_rules(targets: dict) -> str:
+    parts = []
+    for sport, label in (("swim", "Swim"), ("bike", "Bike"), ("run", "Run")):
+        rules = TARGET_RULES[sport]
+        parts.append(f"{label}: {rules.get(targets.get(sport), rules[DEFAULT_TARGETS[sport]])}")
+    return "\n\n".join(parts)
 
 SLOT_RULES = """Weekly structure (busy lives):
 - Build the week around the athlete's weekly template from the profile. A session can be

@@ -1,0 +1,113 @@
+configuration:
+  intervals:
+    name: intervals.icu
+    description: Verplicht. Hier halen de coaches je trainingsdata vandaan en zetten ze je plan in.
+    fields:
+      api_key:
+        name: API-sleutel
+        description: intervals.icu → Settings → Developer Settings → API key.
+      athlete_id:
+        name: Atleet-ID
+        description: Staat naast de API-sleutel, bijv. i123456. 0 betekent de eigenaar van de sleutel.
+      write_notes:
+        name: Notities naar intervals.icu schrijven
+        description: Je antwoorden op de check-ins worden in de beschrijving van de activiteit in intervals.icu bewaard.
+  ai:
+    name: AI
+    description: Verplicht. De AI waarop je coachingsteam draait.
+    fields:
+      provider:
+        name: Aanbieder
+        description: Welke AI-dienst je gebruikt. Er komen meer aanbieders bij.
+      api_key:
+        name: API-sleutel
+        description: De API-sleutel van de gekozen aanbieder.
+      model:
+        name: Model
+        description: >-
+          claude-opus-5-5: aanbevolen voor coaching, €€€ (ongeveer €5–10 per maand).
+          claude-sonnet-5-5: goed en goedkoper, €€.
+          claude-haiku-5-5: goedkoopst, €, minder grondige plannen.
+          claude-fable-5-2: krachtigst, €€€€ (ongeveer twee keer Opus).
+  telegram:
+    name: Telegram
+    description: Optioneel. Vul beide in om via Telegram met je coach te praten.
+    fields:
+      bot_token:
+        name: Bot-token
+        description: Krijg je van @BotFather in Telegram (/newbot).
+      chat_id:
+        name: Chat-ID
+        description: Laat op 0, start de app en stuur je bot een bericht. Hij antwoordt met je chat-ID.
+  coach:
+    name: Coach
+    description: Taal en tijdzone van je coach.
+    fields:
+      language:
+        name: Taal
+        description: De taal waarin je coaches schrijven. Knoppen en kalendernotities volgen waar ze vertaald zijn.
+      timezone:
+        name: Tijdzone
+        description: auto = de tijdzone van Home Assistant.
+  team:
+    name: Team
+    description: >-
+      De coaches in je team. De hoofdcoach is er altijd. analyst = sportwetenschapper,
+      strength = kracht & mobiliteit, mental = mentale coach. Minder coaches = goedkopere meetings.
+  meeting_days:
+    name: Meetingdagen
+    description: >-
+      Op deze dagen houdt de staf de weekmeeting direct na je lange training.
+      Geen lange training? Dan begint de meeting op de laatste van deze dagen op de meetingtijd (onder Planning).
+  wellbeing_days:
+    name: Dagen voor de ochtendvraag
+    description: Op deze dagen vraagt de hoofdcoach hoe het met je gaat, op de tijd onder Planning. Leeg = uit.
+  planning:
+    name: Planning
+    description: Wanneer de coach wat doet.
+    fields:
+      meeting_time:
+        name: Meetingtijd zonder lange training
+        description: Kwam er op de meetingdagen geen lange training binnen, dan begint de meeting op dit tijdstip op de laatste meetingdag.
+      long_session_minutes:
+        name: Lange training (minuten)
+        description: Een training op een meetingdag van minstens zo lang telt als de lange training en start de meeting.
+      morning_time:
+        name: Ochtendtijd
+        description: Dan schuiven flexibele trainingen door naar de volgende dag en krijgen optionele trainingen hun advies (wel/niet doen).
+      wellbeing_time:
+        name: Tijd ochtendvraag
+        description: Wanneer de hoofdcoach op de ochtendvraag-dagen vraagt hoe het gaat.
+      missed_check_time:
+        name: Avondcheck
+        description: Op dit tijdstip kijkt de coach of de trainingen van vandaag gedaan zijn, en vraagt het na als dat niet zo is. Leeg = uit.
+      reminder_hours:
+        name: Herinnering na (uren)
+        description: Geef je geen antwoord op een check-in, dan vraagt de coach het na zoveel uur nog één keer. Nooit 's nachts. 0 = uit.
+      plan_review:
+        name: Planbespreking
+        description: >-
+          session by session: de coach loopt het nieuwe plan sessie voor sessie met je door; elke sessie waar je
+          akkoord mee bent staat direct in je kalender. all at once: het hele plan in één keer, met vinkjes.
+      poll_minutes:
+        name: Nieuwe activiteiten checken elke (minuten)
+        description: Hoe vaak de coach in intervals.icu kijkt of er nieuwe activiteiten zijn.
+  targets:
+    name: Trainingsdoelen
+    description: Hoe de stappen van je trainingen worden ingesteld, per sport. Zone = bijv. Z2, range = bijv. 4:45-5:00/km.
+    fields:
+      swim:
+        name: Zwemmen
+        description: Tempo per 100 m of hartslag.
+      bike:
+        name: Fietsen
+        description: Vermogen (% van FTP) of hartslag.
+      run:
+        name: Hardlopen
+        description: Tempo per km of hartslag.
+      heart_rate_guidance:
+        name: Hartslagadvies
+        description: Uit = helemaal geen hartslagdoelen, -grenzen of -advies. De coaches gebruiken hartslag en HRV wel stil als vermoeidheidssignaal.
+  ignore_types:
+    name: Geen check-in voor
+    description: Activiteitsoorten die geen check-in krijgen, bijv. Walk.

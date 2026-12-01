@@ -50,8 +50,9 @@ class CoachBot:
         self.store = store
         self.tz = ZoneInfo(cfg.timezone)
         self.iv = Intervals(cfg.intervals_api_key, cfg.intervals_athlete_id)
-        self.staff = Staff(LLM(cfg.anthropic_api_key, cfg.model), self.iv, store, cfg.language,
-                           cfg.write_notes_to_intervals, cfg.run_target,
+        self.staff = Staff(LLM(cfg.ai_api_key, cfg.model), self.iv, store, cfg.language,
+                           cfg.write_notes_to_intervals,
+                           {"swim": cfg.swim_target, "bike": cfg.bike_target, "run": cfg.run_target},
                            cfg.heart_rate_guidance, cfg.team)
         self.meeting_lock = asyncio.Lock()
         self.chat_id = cfg.telegram_chat_id
@@ -87,7 +88,7 @@ class CoachBot:
         jq = app.job_queue
         jq.run_repeating(self.poll_job, interval=max(2, self.cfg.poll_minutes) * 60, first=20)
         if self.cfg.meeting_weekdays:
-            hh, mm = (int(x) for x in self.cfg.fallback_meeting_time.split(":"))
+            hh, mm = (int(x) for x in self.cfg.meeting_time.split(":"))
             last_day = self.cfg.meeting_weekdays[-1]
             # python-telegram-bot numbers days 0=Sunday..6=Saturday
             jq.run_daily(self.fallback_meeting_job, time=dtime(hh, mm, tzinfo=self.tz), days=((last_day + 1) % 7,))
@@ -147,7 +148,7 @@ class CoachBot:
         if update.effective_chat:
             await update.effective_chat.send_message(
                 f"Hi! Your chat id is {update.effective_chat.id}.\n"
-                "Put it in the add-on configuration as telegram_chat_id and restart the add-on.")
+                "Put it on the add-on Configuration tab under Telegram → Chat ID and restart the add-on.")
 
     async def on_error(self, update: object, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         log.error("Unhandled error", exc_info=ctx.error)

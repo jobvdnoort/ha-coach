@@ -34,10 +34,10 @@ def week_key(d: date) -> str:
 
 class Staff:
     def __init__(self, llm: LLM, iv: Intervals, store: Store, language: str, write_notes: bool = True,
-                 run_target: str = "pace", heart_rate_guidance: bool = True, team: list[str] | None = None):
+                 targets: dict | None = None, heart_rate_guidance: bool = True, team: list[str] | None = None):
         self.llm, self.iv, self.store, self.language = llm, iv, store, language
         self.write_notes = write_notes
-        self.run_target = run_target
+        self.targets = {**prompts.DEFAULT_TARGETS, **(targets or {})}
         self.heart_rate_guidance = heart_rate_guidance
         self.team = [r for r in (team or list(prompts.ROLES)) if r in prompts.ROLES]
         self.t = Texts(language)
@@ -321,7 +321,7 @@ class Staff:
         return f"{first} – {self.t.day(until)}" if until else first
 
     def syntax(self) -> str:
-        return prompts.WORKOUT_SYNTAX.format(run_rule=prompts.RUN_RULES.get(self.run_target, prompts.RUN_RULES["pace"]))
+        return prompts.WORKOUT_SYNTAX.format(target_rules=prompts.target_rules(self.targets))
 
     async def revise_plan(self, plan_id: int, feedback: str, today: date) -> int:
         """Makes a new version of a plan (draft or already written). Days before today are left alone."""

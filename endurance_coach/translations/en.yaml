@@ -1,0 +1,113 @@
+configuration:
+  intervals:
+    name: intervals.icu
+    description: Required. Where the coaches get your training data and write your plan.
+    fields:
+      api_key:
+        name: API key
+        description: intervals.icu → Settings → Developer Settings → API key.
+      athlete_id:
+        name: Athlete ID
+        description: Shown next to the API key, e.g. i123456. 0 means the owner of the key.
+      write_notes:
+        name: Write notes to intervals.icu
+        description: Save your check-in answers in the activity description in intervals.icu.
+  ai:
+    name: AI
+    description: Required. The AI that runs your coaching staff.
+    fields:
+      provider:
+        name: Provider
+        description: Which AI service you use. More providers are coming.
+      api_key:
+        name: API key
+        description: The API key of the chosen provider.
+      model:
+        name: Model
+        description: >-
+          claude-opus-5-5: recommended for coaching, €€€ (about €5–10 a month).
+          claude-sonnet-5-5: good and cheaper, €€.
+          claude-haiku-5-5: cheapest, €, less thorough plans.
+          claude-fable-5-2: most capable, €€€€ (about twice Opus).
+  telegram:
+    name: Telegram
+    description: Optional. Fill in both to talk to your coach on Telegram.
+    fields:
+      bot_token:
+        name: Bot token
+        description: From @BotFather in Telegram (/newbot).
+      chat_id:
+        name: Chat ID
+        description: Leave at 0, start the add-on and send your bot a message. It replies with your chat ID.
+  coach:
+    name: Coach
+    description: Language and timezone of your coach.
+    fields:
+      language:
+        name: Language
+        description: The language your coaches write in. Buttons and calendar notes follow it where translated.
+      timezone:
+        name: Timezone
+        description: auto = the timezone of Home Assistant.
+  team:
+    name: Team
+    description: >-
+      The coaches on your team. The head coach is always there. analyst = sports scientist,
+      strength = strength & mobility, mental = mental coach. Fewer coaches = cheaper meetings.
+  meeting_days:
+    name: Meeting days
+    description: >-
+      On these days the staff holds the weekly meeting right after your long session.
+      No long session? Then the meeting starts on the last of these days at the meeting time (under Planning).
+  wellbeing_days:
+    name: Morning check-in days
+    description: On these days the head coach asks how you're doing, at the check-in time under Planning. Empty = off.
+  planning:
+    name: Planning
+    description: When the coach does what.
+    fields:
+      meeting_time:
+        name: Meeting time without a long session
+        description: If no long session came in on the meeting days, the meeting starts at this time on the last meeting day.
+      long_session_minutes:
+        name: Long session (minutes)
+        description: A session on a meeting day this long or longer counts as the long session and starts the meeting.
+      morning_time:
+        name: Morning time
+        description: When flexible sessions move to the next day and optional sessions get their go/skip advice.
+      wellbeing_time:
+        name: Morning check-in time
+        description: When the head coach asks how you're doing on the morning check-in days.
+      missed_check_time:
+        name: Evening check
+        description: At this time the coach checks whether today's sessions were done, and asks if they weren't. Empty = off.
+      reminder_hours:
+        name: Reminder after (hours)
+        description: If you don't answer a check-in, the coach asks once more after this many hours. Never at night. 0 = off.
+      plan_review:
+        name: Plan review
+        description: >-
+          session by session: the coach goes through the new plan with you one session at a time; each one you agree
+          to goes into your calendar right away. all at once: the whole plan with tick boxes.
+      poll_minutes:
+        name: Check for new activities every (minutes)
+        description: How often the coach looks in intervals.icu for new activities.
+  targets:
+    name: Training targets
+    description: How the steps of your workouts are set, per sport. Zone = e.g. Z2, range = e.g. 4:45-5:00/km.
+    fields:
+      swim:
+        name: Swim
+        description: Pace per 100 m or heart rate.
+      bike:
+        name: Bike
+        description: Power (% of FTP) or heart rate.
+      run:
+        name: Run
+        description: Pace per km or heart rate.
+      heart_rate_guidance:
+        name: Heart-rate advice
+        description: Off = no heart-rate targets, caps or advice at all. The coaches still use heart rate and HRV quietly as a fatigue signal.
+  ignore_types:
+    name: No check-in for
+    description: Activity types that don't get a check-in, e.g. Walk.

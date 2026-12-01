@@ -3,7 +3,7 @@
 Doel: de add-on is te gebruiken zonder Telegram, met een AI-aanbieder naar keuze,
 en heeft een configuratiescherm dat je snapt zonder de code te lezen.
 
-Status: **gepland**. Nog niets hiervan is gebouwd.
+Status: **in aanbouw**. Stap 1 (configuratie) zit in versie 0.10.0.
 
 ---
 
@@ -27,7 +27,7 @@ Status: **gepland**. Nog niets hiervan is gebouwd.
 
 ## 3. Configuratiescherm opnieuw ingedeeld
 
-Alle velden krijgen een leesbare naam en een uitlegregel onder het veld (via vertalingen in het Engels en
+✅ Alle velden krijgen een leesbare naam en een uitlegregel onder het veld (via vertalingen in het Engels en
 Nederlands), dus geen `_` meer in beeld. Velden die bij elkaar horen staan in een groep:
 
 | Groep | Velden | Verplicht |
@@ -42,17 +42,17 @@ Nederlands), dus geen `_` meer in beeld. Velden die bij elkaar horen staan in ee
 
 Losse wijzigingen:
 
-- [ ] **Taal**: keuzelijst (English, Nederlands, Deutsch, Français, Español, Italiano). Bepaalt de taal van
-      alle coaches, knoppen en kalendernotities.
-- [ ] **Tijdzone**: keuzelijst, standaard "Zelfde als Home Assistant".
-- [ ] **Polling**: standaard 25 minuten (was 10).
-- [ ] **Ochtendtijd**: standaard 08:00 (was 06:30).
-- [ ] **Meetingdagen**: uitleg erbij: "Op deze dagen houdt het team de weekmeeting direct na je lange
-      training. Is er geen lange training, dan volgt de meeting de dag erna op de meetingtijd."
-- [ ] **Fallback meeting time** heet voortaan **Meetingtijd zonder lange training**, met dezelfde uitleg.
-- [ ] **Planbespreking**: leesbare keuzes ("Sessie voor sessie" / "Alles tegelijk") met uitleg.
-- [ ] **Notities naar intervals.icu schrijven**: blijft, standaard aan.
-- [ ] Bestaande instellingen uit 0.9 worden bij de eerste start overgenomen, zodat niemand opnieuw hoeft in
+- [x] **Taal**: keuzelijst (English, Nederlands, Deutsch, Français, Español, Italiano). De coaches schrijven in die taal; knoppen en
+      kalendernotities zijn voorlopig alleen in het Engels en Nederlands vertaald.
+- [x] **Tijdzone**: keuzelijst, standaard "Zelfde als Home Assistant".
+- [x] **Polling**: standaard 25 minuten (was 10).
+- [x] **Ochtendtijd**: standaard 08:00 (was 06:30).
+- [x] **Meetingdagen**: uitleg erbij: "Op deze dagen houdt het team de weekmeeting direct na je lange
+      training. Is er geen lange training, dan begint de meeting op de laatste meetingdag op de meetingtijd."
+- [x] **Fallback meeting time** heet voortaan **Meetingtijd zonder lange training**, met dezelfde uitleg.
+- [x] **Planbespreking**: leesbare keuzes ("session by session" / "all at once") met uitleg. De keuzes zelf kan Home Assistant niet vertalen.
+- [x] **Notities naar intervals.icu schrijven**: blijft, standaard aan.
+- [x] Bestaande instellingen uit 0.9 worden bij de eerste start overgenomen, zodat niemand opnieuw hoeft in
       te vullen.
 
 ## 4. Meerdere AI-aanbieders
@@ -70,7 +70,7 @@ Losse wijzigingen:
 
 ## 5. Trainingsdoelen per sport
 
-`run_target` wordt **Trainingsdoelen**, met per sport een keuze:
+✅ In 0.10.0. `run_target` wordt **Trainingsdoelen**, met per sport een keuze:
 
 | Sport | Keuzes |
 |---|---|
@@ -113,9 +113,9 @@ Nieuw:
 
 ## Volgorde van bouwen
 
-1. Configuratie: groepen, vertalingen, keuzelijsten, nieuwe standaardwaarden, overnemen van oude instellingen (3)
+1. ✅ Configuratie: groepen, vertalingen, keuzelijsten, nieuwe standaardwaarden, overnemen van oude instellingen, trainingsdoelen per sport (3, 5) — 0.10.0
 2. Info-pagina, icoon en logo (1)
-3. Trainingsdoelen per sport en automatische lange training (5, 6)
+3. Automatische lange training (6)
 4. Atleetlogboek (7)
 5. Tussenlaag voor AI-aanbieders, daarna Mistral, OpenAI en Gemini (4)
 6. Paneel met chat, Telegram optioneel, modelkeuze in het paneel (2, 4)

@@ -1,6 +1,6 @@
 # Endurance Coach – Home Assistant add-on repository
 
-An AI triathlon coaching staff on Telegram (head coach, data analyst, recovery, nutrition, swim, bike, run and triathlon coaches), working from your intervals.icu data and powered by Claude.
+An AI triathlon coaching staff on Telegram (head coach, sports scientist, recovery, nutrition, swim, bike, run, triathlon, strength and mental coaches), working from your intervals.icu data.
 
 - Intake conversation and baseline assessment of your last 2 months and 12-month history
 - A Telegram check-in after every training: how it went, food and drink, niggles

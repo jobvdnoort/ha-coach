@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+- Configuration tab regrouped: intervals.icu, AI, Telegram, Coach, Planning and Training targets, with readable names and an explanation under every field (English and Dutch)
+- Your settings from 0.9 are carried over automatically on the first start (a copy of the old settings is kept as `options_before_0.10.json`)
+- Language, timezone, model and plan review are dropdowns; timezone `auto` follows Home Assistant
+- Training targets per sport: swim, bike and run each on pace/power or heart rate, as a zone or a range
+- New defaults: check for activities every 25 minutes, morning time and morning check-in at 08:00 (only changed for you if you never changed them)
+- Renamed: fallback meeting time → meeting time without a long session, run target → training targets
+
 ## 0.9.0
 - One reminder for unanswered check-ins (training, morning, missed session) after reminder_hours, never at night
 - Evening missed-session check (missed_check_time): "I see your session from today isn't done. Everything OK?"

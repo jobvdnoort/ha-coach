@@ -1,31 +1,30 @@
 name: Endurance Coach
-version: "0.9.0"
+version: "0.10.0"
 slug: endurance_coach
-description: AI triathlon coaching staff on Telegram, powered by your intervals.icu data
+description: AI triathlon coaching staff, powered by your intervals.icu data
 arch:
   - amd64
   - aarch64
 init: false
 startup: application
 boot: auto
+# Needed to carry settings over from older versions.
+hassio_api: true
 options:
-  telegram_bot_token: ""
-  telegram_chat_id: 0
-  intervals_api_key: ""
-  intervals_athlete_id: "0"
-  anthropic_api_key: ""
-  model: claude-opus-5-5
-  language: English
-  timezone: Europe/Amsterdam
-  poll_minutes: 10
-  meeting_days:
-    - sat
-    - sun
-  long_session_minutes: 90
-  fallback_meeting_time: "19:00"
-  morning_time: "06:30"
-  run_target: pace
-  heart_rate_guidance: true
+  intervals:
+    api_key: ""
+    athlete_id: "0"
+    write_notes: true
+  ai:
+    provider: anthropic
+    api_key: ""
+    model: claude-opus-5-5
+  telegram:
+    bot_token: ""
+    chat_id: 0
+  coach:
+    language: English
+    timezone: auto
   team:
     - analyst
     - recovery
@@ -34,41 +33,62 @@ options:
     - bike
     - run
     - triathlon
+  meeting_days:
+    - sat
+    - sun
   wellbeing_days:
     - mon
     - thu
-  wellbeing_time: "07:30"
-  plan_review: one_by_one
-  reminder_hours: 3
-  missed_check_time: "21:30"
-  write_notes_to_intervals: true
+  planning:
+    meeting_time: "19:00"
+    long_session_minutes: 90
+    morning_time: "08:00"
+    wellbeing_time: "08:00"
+    missed_check_time: "21:30"
+    reminder_hours: 3
+    plan_review: session by session
+    poll_minutes: 25
+  targets:
+    swim: pace zone
+    bike: power range
+    run: pace range
+    heart_rate_guidance: true
   ignore_types:
     - Walk
 schema:
-  telegram_bot_token: password
-  telegram_chat_id: int
-  intervals_api_key: password
-  intervals_athlete_id: str
-  anthropic_api_key: password
-  model: str
-  language: str
-  timezone: str
-  poll_minutes: int(2,120)
-  meeting_days:
-    - list(mon|tue|wed|thu|fri|sat|sun)
-  long_session_minutes: int(10,600)
-  fallback_meeting_time: match(^\d{2}:\d{2}$)
-  morning_time: match(^\d{2}:\d{2}$)
-  run_target: list(pace|heart_rate)
-  heart_rate_guidance: bool
+  intervals:
+    api_key: password
+    athlete_id: str
+    write_notes: bool
+  ai:
+    provider: list(anthropic)
+    api_key: password
+    model: list(claude-opus-5-5|claude-sonnet-5-5|claude-haiku-5-5|claude-fable-5-2)
+  telegram:
+    bot_token: password?
+    chat_id: int?
+  coach:
+    language: list(English|Nederlands|Deutsch|Français|Español|Italiano)
+    timezone: list(auto|Europe/Amsterdam|Europe/Brussels|Europe/Luxembourg|Europe/London|Europe/Dublin|Europe/Lisbon|Europe/Paris|Europe/Berlin|Europe/Zurich|Europe/Vienna|Europe/Madrid|Europe/Rome|Europe/Copenhagen|Europe/Oslo|Europe/Stockholm|Europe/Helsinki|Europe/Warsaw|Europe/Prague|Europe/Athens|Europe/Istanbul|Atlantic/Canary|America/New_York|America/Chicago|America/Denver|America/Los_Angeles|America/Toronto|America/Sao_Paulo|Africa/Johannesburg|Asia/Dubai|Asia/Singapore|Asia/Tokyo|Australia/Sydney|Pacific/Auckland|UTC)
   team:
     - list(analyst|recovery|nutrition|swim|bike|run|triathlon|strength|mental)
+  meeting_days:
+    - list(mon|tue|wed|thu|fri|sat|sun)
   wellbeing_days:
     - list(mon|tue|wed|thu|fri|sat|sun)
-  wellbeing_time: match(^\d{2}:\d{2}$)
-  plan_review: list(one_by_one|all_at_once)
-  reminder_hours: int(0,12)
-  missed_check_time: match(^(\d{2}:\d{2})?$)
-  write_notes_to_intervals: bool
+  planning:
+    meeting_time: match(^\d{2}:\d{2}$)
+    long_session_minutes: int(10,600)
+    morning_time: match(^\d{2}:\d{2}$)
+    wellbeing_time: match(^\d{2}:\d{2}$)
+    missed_check_time: match(^(\d{2}:\d{2})?$)
+    reminder_hours: int(0,12)
+    plan_review: list(session by session|all at once)
+    poll_minutes: int(2,120)
+  targets:
+    swim: list(pace zone|pace range|heart rate zone|heart rate range)
+    bike: list(power zone|power range|heart rate zone|heart rate range)
+    run: list(pace zone|pace range|heart rate zone|heart rate range)
+    heart_rate_guidance: bool
   ignore_types:
     - str
