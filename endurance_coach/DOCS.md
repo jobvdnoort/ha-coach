@@ -18,7 +18,9 @@ Het instellen duurt ongeveer 10 minuten. Houd een notitie open om de codes in te
 
 ## Instellen
 
-### 1. Telegram-bot (bot-token)
+### 1. Telegram-bot (optioneel)
+Wil je alleen in Home Assistant met je coach praten (met meldingen via de Home Assistant-app)? Sla deze stap dan over.
+
 1. Open Telegram en zoek **@BotFather** (de echte heeft een blauw vinkje).
 2. Tik op **Start** en stuur `/newbot`.
 3. BotFather vraagt een **naam**: wat je wilt, bijv. `Mijn Coach`.
@@ -66,14 +68,16 @@ Kosten per maand met **recommended**, ongeveer: Claude €5–10, GPT €3–5, 
 1. Open de tab **Configuratie** en vul in:
    - **intervals.icu** → API-sleutel en Atleet-ID (stap 2)
    - **AI** → aanbieder, API-sleutel (stap 3) en niveau
-   - **Telegram** → Bot-token (stap 1). Laat **Chat-ID** voorlopig op `0`.
    - **Coach** → je taal (bijv. Nederlands) en tijdzone (`auto` = die van Home Assistant)
+   - **Gebruikers** → bij **Jij** je eigen gebruikersnaam in Home Assistant (en bij **Andere gebruikers** wie er nog meer een coach krijgt, zie *Meerdere gebruikers*)
+   - Alleen met Telegram: **Telegram** → Bot-token (stap 1). Laat **Chat-ID** voorlopig op `0`.
 
-   Klik op **Opslaan**. De andere instellingen kun je laten staan; ze staan hieronder uitgelegd.
-2. Ga naar de tab **Info** en klik op **Starten**. Stuur je bot in Telegram een bericht (bijv. `hoi`). Hij antwoordt met **"Hi! Your chat id is 123456789"**.
-3. Vul dat nummer in bij **Configuratie → Telegram → Chat-ID**, klik op **Opslaan** en op de tab **Info** op **Herstarten**. Vanaf nu praat de bot alleen met jou en begint de intake.
+   Klik op **Opslaan**. De andere instellingen kun je laten staan; ze staan hieronder uitgelegd, en je kunt ze later ook aanpassen bij ⚙️ Instellingen in het paneel.
+2. Ga naar de tab **Info**, zet **In zijbalk tonen** aan en klik op **Starten**.
+3. Open **Coach** in het zijmenu. De coach zegt hallo en begint met de intake. Kies bij ⚙️ Instellingen → Meldingen je telefoon als je een melding wilt krijgen als de coach iets vraagt.
+4. Alleen met Telegram: stuur je bot een bericht (bijv. `hoi`). Hij antwoordt met **"Hi! Your chat id is 123456789"**. Vul dat nummer in bij ⚙️ Instellingen → Telegram → Chat-ID (of op de tab Configuratie, en herstart dan de app) en sla op. Vanaf nu praat de bot alleen met jou; het gesprek is hetzelfde als in het zijmenu.
 
-Werkt iets niet? Kijk op de tab **Log**: daar staat welke instelling ontbreekt of wordt geweigerd. Zie ook **Problemen oplossen** onderaan.
+Werkt iets niet? Kijk op de tab **Log**, en bij ⚙️ Instellingen: daar staat wat er nog ontbreekt. Zie ook **Problemen oplossen** onderaan.
 
 ## De intake: kennismaken
 Bij de eerste start begint de hoofdcoach een **intakegesprek**, zoals een eerste afspraak met een nieuwe coach. Hij heeft je laatste 12 maanden in intervals.icu al bekeken en vraagt door op wat hij ziet. Het gesprek gaat over:
@@ -147,7 +151,7 @@ Wat er over langere tijd toe doet, komt in je **logboek** en blijft daar, jarenl
 De coach vult het logboek vanzelf uit je gesprekken, ochtendvragen en check-ins; je krijgt dan een kort "📓 In je logboek: …". De eerste keer start hij het met wat hij al wist (je check-ins van het afgelopen jaar, notities en profiel). `/log` (of `/logboek`, of 📓 Logboek in het zijmenu) toont het, met een knop **✅ Opgelost** per actief punt. Zelf iets toevoegen: `/log vakantie 20 t/m 27 juli`.
 
 ## Coach in het zijmenu van Home Assistant
-De app zet **Coach** in het zijmenu van Home Assistant (zet **In zijbalk tonen** aan op de tab Info als je het niet ziet). Het is hetzelfde gesprek als in Telegram:
+De app zet **Coach** in het zijmenu van Home Assistant (zet **In zijbalk tonen** aan op de tab Info als je het niet ziet). Daar praat je met je coach. Gebruik je ook Telegram, dan is het hetzelfde gesprek:
 - Wat de coach stuurt en wat jij in Telegram schrijft, staat er ook (vanaf versie 0.11; Telegram laat bots geen oudere berichten teruglezen).
 - Wat je daar typt, wordt verwerkt alsof je het in Telegram stuurde, en verschijnt in Telegram als "🏠 Jij (in Home Assistant): …". Knoppen werken op beide plekken.
 - De knoppen boven het tekstvak zijn snelkoppelingen met een korte uitleg: 🎯 Doelen, 📅 Mijn plan, 📓 Logboek, 📊 Hoe sta ik ervoor, 📌 Vaste trainingen, 👤 Profiel, 👥 Stafvergadering, ❓ Uitleg.
@@ -200,7 +204,7 @@ Elke instelling heeft ook een korte uitleg op de tab Configuratie zelf.
 | **Gebruikers** | Jij, Andere gebruikers, AI-sleutel delen | Zie *Meerdere gebruikers*. |
 
 ## Commando's
-Commando's werken in Telegram (tik op **/** of de menuknop voor de lijst met uitleg) en in het zijmenu.
+Commando's werken in het zijmenu (de knoppen boven het tekstvak, of typ ze) en in Telegram (tik op **/** of de menuknop voor de lijst met uitleg).
 
 | Commando | Wat het doet |
 |---|---|
@@ -221,7 +225,7 @@ Commando's werken in Telegram (tik op **/** of de menuknop voor de lijst met uit
 Elk ander bericht gaat naar de hoofdcoach. Zolang er een check-in openstaat, telt je volgende bericht als antwoord; gebruik `/skip` om over iets anders te praten.
 
 ## Updates en je gegevens
-- Alles (profiel, doelen, logboek, plannen, check-ins, het gesprek) staat in de datamap van de app en gaat mee in de **back-ups** van Home Assistant.
+- Alles (profiel, doelen, logboek, plannen, check-ins, het gesprek) staat in de datamap van de app en gaat mee in de **back-ups** van Home Assistant. Dat van andere gebruikers staat in een eigen map per persoon (`/data/athletes/`).
 - Bij een **update** blijven je gegevens en instellingen staan. Verandert de indeling van de instellingen, dan zet de app ze bij de eerste start zelf om. Maak voor de zekerheid vóór een update een back-up.
 - **Verwijder je de app**, dan worden ook je gegevens gewist. Zet bij opnieuw installeren een back-up terug.
 
@@ -236,7 +240,7 @@ Elk ander bericht gaat naar de hoofdcoach. Zolang er een check-in openstaat, tel
 - **"Je hebt nog geen coach"**: de beheerder moet je gebruikersnaam toevoegen bij Configuratie → Gebruikers → Andere gebruikers.
 - **Na de update ziet de verkeerde persoon het bestaande gesprek**: vul bij Configuratie → Gebruikers → Jij je eigen gebruikersnaam in en herstart de app.
 - **"API key was rejected"**: de sleutel van intervals.icu of de AI-aanbieder klopt niet, of er is geen tegoed.
-- **De bot antwoordt niet**: is de app gestart? Klopt het Chat-ID? Gebruikt een andere app of computer hetzelfde bot-token? Dat kan maar op één plek tegelijk.
+- **De Telegram-bot antwoordt niet**: is de app gestart? Wat zegt ⚙️ Instellingen → Telegram? Klopt het Chat-ID? Gebruikt een andere app of computer hetzelfde bot-token? Dat kan maar op één plek tegelijk.
 - **Geen check-in na een training**: activiteiten die alleen via Strava in intervals.icu komen, zijn niet via de API beschikbaar. Koppel je horloge direct aan intervals.icu. Bij de eerste start slaat de bot bestaande activiteiten over en checkt hij alleen in bij nieuwe.
 - **Workouts zien er raar uit op je horloge**: controleer na het eerste plan één training in intervals.icu.
 - **Coach niet in het zijmenu**: zet **In zijbalk tonen** aan op de tab Info.
@@ -257,7 +261,9 @@ Setting up takes about 10 minutes. Keep a note open to paste the codes into.
 
 ## Setup
 
-### 1. Telegram bot (bot token)
+### 1. Telegram bot (optional)
+Only want to talk to your coach in Home Assistant (with notifications through the Home Assistant app)? Then skip this step.
+
 1. Open Telegram and search for **@BotFather** (the real one has a blue check mark).
 2. Tap **Start** and send `/newbot`.
 3. BotFather asks for a **name**: anything you like, e.g. `My Coach`.
@@ -305,14 +311,16 @@ Rough monthly cost with **recommended**: Claude €5–10, GPT €3–5, Gemini 
 1. Open the **Configuration** tab and fill in:
    - **intervals.icu** → API key and Athlete ID (step 2)
    - **AI** → provider, API key (step 3) and level
-   - **Telegram** → Bot token (step 1). Leave **Chat ID** at `0` for now.
    - **Coach** → your language and timezone (`auto` = the one of Home Assistant)
+   - **Users** → under **You** your own Home Assistant username (and under **Other users** anyone else who gets a coach, see *Several users*)
+   - Only with Telegram: **Telegram** → Bot token (step 1). Leave **Chat ID** at `0` for now.
 
-   Click **Save**. You can leave the other settings as they are; they're explained below.
-2. Go to the **Info** tab and click **Start**. Send your bot a message in Telegram (e.g. `hi`). It replies with **"Hi! Your chat id is 123456789"**.
-3. Put that number in **Configuration → Telegram → Chat ID**, click **Save**, and on the **Info** tab click **Restart**. From then on the bot only talks to you, and the intake starts.
+   Click **Save**. You can leave the other settings as they are; they're explained below, and you can also change them later under ⚙️ Settings in the panel.
+2. Go to the **Info** tab, turn on **Show in sidebar** and click **Start**.
+3. Open **Coach** in the sidebar. The coach says hello and starts the intake. Pick your phone under ⚙️ Settings → Notifications if you want a notification when the coach asks something.
+4. Only with Telegram: send your bot a message (e.g. `hi`). It replies with **"Hi! Your chat id is 123456789"**. Put that number in ⚙️ Settings → Telegram → Chat ID (or on the Configuration tab, then restart the app) and save. From then on the bot only talks to you; it's the same conversation as in the sidebar.
 
-Something not working? Look at the **Log** tab: it says which setting is missing or rejected. See also **Troubleshooting** at the bottom.
+Something not working? Look at the **Log** tab, and at ⚙️ Settings: it shows what's still missing. See also **Troubleshooting** at the bottom.
 
 ## The intake: getting to know you
 On first start the head coach opens an **intake conversation**, like a first meeting with a new coach. It has already looked at your last 12 months in intervals.icu and asks about what it sees. It covers:
@@ -386,7 +394,7 @@ What matters over a longer time goes into your **logbook** and stays there, for 
 The coach fills the logbook from your conversations, morning check-ins and check-ins after training; you then get a short "📓 In your logbook: …". The first time, it starts it with what it already knew (your check-ins of the last year, notes and profile). `/log` (or 📓 Logbook in the sidebar) shows it, with a **✅ Resolved** button per active item. Add something yourself: `/log holiday 20 to 27 July`.
 
 ## Coach in the Home Assistant sidebar
-The app adds **Coach** to the Home Assistant sidebar (turn on **Show in sidebar** on the Info tab if you don't see it). It's the same conversation as in Telegram:
+The app adds **Coach** to the Home Assistant sidebar (turn on **Show in sidebar** on the Info tab if you don't see it). That's where you talk to your coach. If you use Telegram too, it's the same conversation:
 - What the coach sends and what you write in Telegram appears there too (from version 0.11 on; Telegram doesn't let bots read older messages).
 - What you type there is handled as if you sent it in Telegram, and shows up in Telegram as "🏠 You (in Home Assistant): …". Buttons work in both places.
 - The buttons above the text box are shortcuts with a short explanation: 🎯 Goals, 📅 My plan, 📓 Logbook, 📊 How am I doing, 📌 Fixed sessions, 👤 Profile, 👥 Staff meeting, ❓ Help.
@@ -439,7 +447,7 @@ Every setting also has a short explanation on the Configuration tab itself.
 | **Users** | You, Other users, Share the AI key | See *Several users*. |
 
 ## Commands
-Commands work in Telegram (tap **/** or the menu button for the list with explanations) and in the sidebar.
+Commands work in the sidebar (the buttons above the text box, or type them) and in Telegram (tap **/** or the menu button for the list with explanations).
 
 | Command | What it does |
 |---|---|
@@ -460,7 +468,7 @@ Commands work in Telegram (tap **/** or the menu button for the list with explan
 Any other message goes to the head coach. While a check-in is open, your next message counts as the answer; use `/skip` to talk about something else.
 
 ## Updates and your data
-- Everything (profile, goals, logbook, plans, check-ins, the conversation) is stored in the app's data folder and included in Home Assistant **backups**.
+- Everything (profile, goals, logbook, plans, check-ins, the conversation) is stored in the app's data folder and included in Home Assistant **backups**. Other users' data is in a folder per person (`/data/athletes/`).
 - An **update** keeps your data and settings. When the layout of the settings changes, the app converts them by itself on the first start. To be safe, make a backup before an update.
 - **Uninstalling the app** also deletes your data. When you reinstall, restore a backup.
 
@@ -475,7 +483,7 @@ Any other message goes to the head coach. While a check-in is open, your next me
 - **"You don't have a coach yet"**: the administrator has to add your username under Configuration → Users → Other users.
 - **After the update the wrong person sees the existing conversation**: fill in your own username under Configuration → Users → You and restart the app.
 - **"API key was rejected"**: the intervals.icu or AI provider key is wrong, or there's no credit.
-- **The bot doesn't answer**: is the app started? Is the Chat ID right? Does another app or computer use the same bot token? That only works in one place at a time.
+- **The Telegram bot doesn't answer**: is the app started? What does ⚙️ Settings → Telegram say? Is the Chat ID right? Does another app or computer use the same bot token? That only works in one place at a time.
 - **No check-in after a training**: activities that reach intervals.icu only through Strava aren't available via its API. Connect your watch to intervals.icu directly. On first start the bot skips existing activities and only checks in on new ones.
 - **Workouts look odd on your watch**: after the first plan, check one workout in intervals.icu.
 - **Coach not in the sidebar**: turn on **Show in sidebar** on the Info tab.
