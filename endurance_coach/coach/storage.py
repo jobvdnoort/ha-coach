@@ -88,13 +88,19 @@ class Store:
                 seen = json.loads(plan["pack_json"] or "{}").get("already_on_calendar_in_plan_window", [])
             except ValueError:
                 continue
-            on_cal = {(e.get("date"), (e.get("name") or "").lower()) for e in seen}
-            for w in self.db.execute(
-                    "SELECT * FROM workouts WHERE plan_id<? AND event_id IS NULL AND removed_by IS NULL AND approved=1 "
-                    "AND date>=? AND date<=?", (new_id, plan["start_date"], plan["end_date"])).fetchall():
-                names = {n for d, n in on_cal if d == w["date"]}
-                if any(n.endswith(w["name"].lower()) for n in names):
-                    self.db.execute("UPDATE workouts SET removed_by=? WHERE id=?", (new_id, w["id"]))
+            # Each session that was on the calendar matches at most one workout: the newest version.
+            candidates = self.db.execute(
+                "SELECT * FROM workouts WHERE plan_id<? AND event_id IS NULL AND removed_by IS NULL AND approved=1 "
+                "AND date>=? AND date<=? ORDER BY plan_id DESC, id", (new_id, plan["start_date"], plan["end_date"])
+            ).fetchall()
+            taken = set()
+            for e in seen:
+                name = (e.get("name") or "").lower()
+                for w in candidates:
+                    if w["id"] not in taken and w["date"] == e.get("date") and name.endswith(w["name"].lower()):
+                        taken.add(w["id"])
+                        self.db.execute("UPDATE workouts SET removed_by=? WHERE id=?", (new_id, w["id"]))
+                        break
         self.db.commit()
 
     # --- key/value -------------------------------------------------------
@@ -288,6 +294,11 @@ class Store:
     def removed_workouts(self, from_day: str) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM workouts WHERE removed_by IS NOT NULL AND event_id IS NULL AND date>=? "
                                "ORDER BY date, id", (from_day,)).fetchall()
+
+    def forget_events(self, event_ids: list[str]) -> None:
+        """These calendar events are gone (removed by hand in intervals.icu)."""
+        self.db.executemany("UPDATE workouts SET event_id=NULL WHERE event_id=?", [(e,) for e in event_ids])
+        self.db.commit()
 
     def flexible_on(self, day: str, until_at_least: str) -> list[sqlite3.Row]:
         """Calendar workouts scheduled on `day` whose window runs until `until_at_least` or later."""

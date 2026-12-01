@@ -643,6 +643,22 @@ class Staff:
         self._remember(result["memory_notes"], today)
         return new_id
 
+    async def sync_calendar(self, first: date, last: date) -> None:
+        """Forgets workouts whose calendar event was removed by hand in intervals.icu, so the coach doesn't ask
+        about them, move them or put them back."""
+        rows = self.store.db.execute("SELECT event_id FROM workouts WHERE event_id IS NOT NULL AND date>=? AND date<=?",
+                                     (first.isoformat(), last.isoformat())).fetchall()
+        if not rows:
+            return
+        try:
+            present = {str(e.get("id")) for e in await self.iv.events(first.isoformat(), last.isoformat())}
+        except Exception:
+            log.warning("Could not read the calendar to check for removed sessions", exc_info=True)
+            return
+        gone = [r["event_id"] for r in rows if r["event_id"] not in present]
+        if gone:
+            self.store.forget_events(gone)
+
     def _old_versions(self, plan_id: int, today: date, day: str | None = None, sport: str | None = None) -> list:
         """Calendar workouts of earlier plans in this plan's days (from today on), optionally one day and sport."""
         plan = self.store.plan(plan_id)
@@ -701,9 +717,16 @@ class Staff:
         for w in self.store.removed_workouts(today.isoformat()):
             key = (w["date"], group(w["sport"]))
             latest[key] = max(latest.get(key, 0), w["removed_by"])
+        # ...and of that, only one plan version (the newest), so nothing comes back twice.
+        newest: dict = {}
+        for w in self.store.removed_workouts(today.isoformat()):
+            key = (w["date"], group(w["sport"]))
+            if w["removed_by"] == latest[key]:
+                newest[key] = max(newest.get(key, 0), w["plan_id"])
         rows = []
         for w in self.store.removed_workouts(today.isoformat()):
-            if w["removed_by"] == latest[(w["date"], group(w["sport"]))]:
+            key = (w["date"], group(w["sport"]))
+            if w["removed_by"] == latest[key] and w["plan_id"] == newest[key]:
                 rows.append(w)
             else:
                 self.store.update_workout(w["id"], removed_by=None)
@@ -810,6 +833,7 @@ class Staff:
     # --- day-to-day: flexible and optional sessions ---------------------------------
     async def roll_flexible(self, today: date) -> list[str]:
         """Moves flexible workouts that were not done yesterday to today, if their window allows."""
+        await self.sync_calendar(today - timedelta(days=1), today)
         yesterday = (today - timedelta(days=1)).isoformat()
         rows = self.store.flexible_on(yesterday, today.isoformat())
         if not rows:
@@ -840,6 +864,7 @@ class Staff:
         return notes
 
     async def optional_advice(self, today: date) -> list[str]:
+        await self.sync_calendar(today, today)
         rows = self.store.optional_to_advise(today.isoformat())
         if not rows:
             return []
