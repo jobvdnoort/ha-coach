@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+- **More AI providers**: Anthropic (Claude), OpenAI (GPT), Google (Gemini) and Mistral. Pick a provider and a level (recommended, most capable, cheaper, cheapest); the add-on picks the model. Your current Claude model is carried over as the matching level
+- **Goals beyond races**: losing weight, getting fitter, a faster 5 km, a habit… with a start measurement from intervals.icu, a start test for fitness goals, and progress (start → now) under `/goals`. Measurements you mention in chat are saved with the goal. All coaches see your goals
+- Clearer buttons in the sidebar chat, each with a short explanation; 🎯 Goals replaces Races
+- Telegram shows a command menu with an explanation for every command
+
 ## 0.11.0
 - **Coach in the Home Assistant sidebar**: the same conversation as in Telegram. Type, answer check-ins and tap the plan buttons from Home Assistant (also in the app on your phone)
 - Info tab: icon, logo and an overview of what the coach does, with illustrations

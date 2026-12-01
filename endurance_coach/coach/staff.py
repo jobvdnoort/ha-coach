@@ -6,7 +6,7 @@ import logging
 from datetime import date, timedelta
 
 from . import prompts
-from .datapack import SPORT_GROUP, build_pack, history_overview, pack_json, summarize_activity, summarize_wellness
+from .datapack import GOAL_METRICS, SPORT_GROUP, build_pack, metrics_snapshot, history_overview, pack_json, summarize_activity, summarize_wellness
 from .intervals import Intervals
 from .llm import LLM
 from .storage import Store
@@ -54,6 +54,7 @@ class Staff:
             staff_list="\n".join(f"- {prompts.ROLES[r][0]}: {prompts.ROLES[r][3]}" for r in self.team),
             team_notes=self.team_notes_text(),
             races=self.races_text(self.today()),
+            goals=self.goals_text(self.today()),
             hr_rule=prompts.HR_RULES[bool(self.heart_rate_guidance)],
         )
 
@@ -128,6 +129,102 @@ class Staff:
                             "optional_condition": "", "fixed": True})
             d += timedelta(days=1)
         return sorted(out, key=lambda w: w["date"])
+
+    # --- goals (everything that isn't a race) ----------------------------------------
+    def goals(self) -> list[dict]:
+        return self.store.get("goals", [])
+
+    def active_goals(self) -> list[dict]:
+        return [g for g in self.goals() if g.get("status", "active") == "active"]
+
+    async def add_goals(self, new: list[dict], today: date) -> list[dict]:
+        """Adds goals with a start measurement from intervals.icu. Returns the goals that were added."""
+        if not new:
+            return []
+        snapshot = await metrics_snapshot(self.iv, today)
+        items, added = self.goals(), []
+        for g in new:
+            if not (g.get("title") or "").strip():
+                continue
+            if any(o["title"].lower() == g["title"].lower() and o.get("status", "active") == "active" for o in items):
+                continue
+            keys = GOAL_METRICS.get(g.get("kind"), GOAL_METRICS["other"])
+            goal = {**g, "id": f"{today.isoformat()}-{len(items) + 1}", "status": "active", "created": today.isoformat(),
+                    "start": {"date": today.isoformat(), "metrics": {k: snapshot[k] for k in keys if k in snapshot}},
+                    "progress": []}
+            items.append(goal)
+            added.append(goal)
+        self.store.set("goals", items)
+        return added
+
+    def record_progress(self, items: list[dict], today: date) -> list[dict]:
+        """Saves measurements the athlete reported, by goal number in the active list. The first one counts as start
+        when the start test was still to do or the start had no numbers."""
+        active, saved = self.active_goals(), []
+        for item in items or []:
+            n, text = item.get("goal"), (item.get("measurement") or "").strip()
+            if not text or not isinstance(n, int) or not 1 <= n <= len(active):
+                continue
+            goal = active[n - 1]
+            entry = {"date": today.isoformat(), "measurement": text}
+            start = goal.setdefault("start", {"date": today.isoformat(), "metrics": {}})
+            main = GOAL_METRICS.get(goal.get("kind"), GOAL_METRICS["other"])[0]  # e.g. weight for a weight goal
+            if goal.get("start_test") and not start.get("test_result"):
+                start["test_result"] = text
+                entry["start"] = True
+            elif not goal.get("start_test") and main not in (start.get("metrics") or {}) and not start.get("manual"):
+                start["manual"] = text
+                entry["start"] = True
+            goal.setdefault("progress", []).append(entry)
+            saved.append({"goal": goal, **entry})
+        if saved:
+            all_goals = self.goals()
+            by_id = {g["id"]: g for g in active}
+            self.store.set("goals", [by_id.get(g["id"], g) for g in all_goals])
+        return saved
+
+    def set_goal_status(self, number: int, status: str) -> dict | None:
+        active = self.active_goals()
+        if not 1 <= number <= len(active):
+            return None
+        target = active[number - 1]
+        items = self.goals()
+        for g in items:
+            if g["id"] == target["id"]:
+                g["status"] = status
+                g["closed"] = self.today().isoformat()
+        self.store.set("goals", [g for g in items if g.get("status") != "removed"])
+        return target
+
+    def goals_text(self, today: date) -> str:
+        goals = self.active_goals()
+        if not goals:
+            return "(none set)"
+        lines = []
+        for i, g in enumerate(goals, 1):
+            when = ""
+            if g.get("target_date"):
+                try:
+                    when = f" by {g['target_date']} ({(date.fromisoformat(g['target_date']) - today).days} days to go)"
+                except ValueError:
+                    when = f" by {g['target_date']}"
+            lines.append(f"{i}. [{g.get('kind')}] {g['title']}" + (f": {g['target']}" if g.get("target") else "") + when
+                         + (f". Why: {g['why']}" if g.get("why") else ""))
+            start = g.get("start") or {}
+            metrics = ", ".join(f"{k} {v}" for k, v in (start.get("metrics") or {}).items())
+            parts = [metrics, start.get("manual") or ""]
+            if g.get("start_test"):
+                parts.append(f"start test '{g['start_test']}': " + (start.get("test_result") or "STILL TO DO"))
+            lines.append(f"   Start ({start.get('date', '?')}): " + ("; ".join(p for p in parts if p) or "no numbers yet"))
+            later = [p for p in g.get("progress") or [] if not p.get("start")][-3:]
+            if later:
+                lines.append("   Since then: " + "; ".join(f"{p['date']} {p['measurement']}" for p in later))
+        return "\n".join(lines)
+
+    async def parse_goals(self, text: str, today: date) -> dict:
+        task = prompts.GOALS_TASK.format(today=today.isoformat(), language=self.language, text=text)
+        return await self.llm.json("You extract goals for a coaching staff.", [{"role": "user", "content": task}],
+                                   prompts.GOALS_SCHEMA, effort="low", max_tokens=3000)
 
     # --- races -----------------------------------------------------------------
     RACE_CATEGORY = {"A": "RACE_A", "B": "RACE_B", "C": "RACE_C"}
@@ -598,6 +695,7 @@ class Staff:
             self.store.set("profile", result["profile"].strip())
             self._store_fixed(result.get("fixed_sessions") or [])
             self.store_races(result.get("races") or [])
+            await self.add_goals(result.get("goals") or [], self.today())
             self.store.set("intake_active", False)
             self.store.delete("intake_history")
         else:
@@ -620,6 +718,7 @@ class Staff:
         self.store.add_chat("user", message)
         self.store.add_chat("assistant", result["reply"])
         self.add_team_note(result.get("team_note", ""), today)
+        result["saved_progress"] = self.record_progress(result.get("goal_progress") or [], today)
         if result["profile_note"].strip():
             profile = self.store.get("profile") or ""
             self.store.set("profile", f"{profile}\n- {result['profile_note'].strip()} (noted {today.isoformat()})".strip())

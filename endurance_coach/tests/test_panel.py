@@ -30,8 +30,10 @@ class FakeTelegram:
 
 
 @pytest.fixture
-def coach(tmp_path):
+def coach(tmp_path, request):
     opts = json.loads(json.dumps(config.DEFAULTS))
+    if "test_goals" in request.node.nodeid:
+        opts["coach"]["language"] = "Nederlands"
     opts["intervals"]["api_key"] = opts["ai"]["api_key"] = "k"
     opts["telegram"].update(bot_token="123456:ABCdefGHIjklMNOpqrSTUvwxYZ", chat_id=42)
     c = CoachBot(config.from_options(opts), Store(str(tmp_path)))

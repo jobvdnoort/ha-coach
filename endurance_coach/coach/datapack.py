@@ -1,11 +1,14 @@
 """Turns raw intervals.icu data into a compact data pack the coaches read."""
 
 import json
+import logging
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 from .intervals import Intervals
 from .storage import Store
+
+log = logging.getLogger(__name__)
 
 FEEL_LABELS = {1: "Strong", 2: "Good", 3: "Normal", 4: "Poor", 5: "Weak"}
 SPORT_GROUP = {
@@ -243,3 +246,46 @@ async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date 
 
 def pack_json(pack: dict) -> str:
     return json.dumps(pack, ensure_ascii=False, separators=(",", ":"))
+
+
+# Start measurement and progress for goals. Keys are stable: they are stored with each goal.
+METRIC_KEYS = ["weight_kg", "resting_hr", "hrv", "fitness_ctl", "bike_ftp_w", "run_threshold_pace",
+               "swim_threshold_pace", "hours_per_week", "sessions_per_week"]
+GOAL_METRICS = {
+    "weight": ["weight_kg", "hours_per_week"],
+    "fitness": ["fitness_ctl", "resting_hr", "hrv", "bike_ftp_w", "run_threshold_pace", "swim_threshold_pace"],
+    "performance": ["bike_ftp_w", "run_threshold_pace", "swim_threshold_pace", "fitness_ctl"],
+    "health": ["resting_hr", "hrv", "weight_kg", "hours_per_week"],
+    "habit": ["sessions_per_week", "hours_per_week"],
+    "other": ["fitness_ctl", "hours_per_week", "sessions_per_week"],
+}
+
+
+async def metrics_snapshot(iv: Intervals, today: date) -> dict:
+    """The athlete's current numbers from intervals.icu. Missing data is left out, never guessed."""
+    out: dict = {}
+    try:
+        wellness = await iv.wellness((today - timedelta(days=14)).isoformat(), today.isoformat())
+        for src, key in (("weight", "weight_kg"), ("restingHR", "resting_hr"), ("hrv", "hrv"), ("ctl", "fitness_ctl")):
+            values = [w[src] for w in wellness if w.get(src) not in (None, "", 0)]
+            if values:
+                out[key] = _r(values[-1]) if isinstance(values[-1], float) else values[-1]
+    except Exception:
+        log.warning("Could not read wellness for the goal measurement")
+    try:
+        for s in summarize_thresholds(await iv.athlete_profile()):
+            types = " ".join(s.get("types") or [])
+            sport = "bike" if "Ride" in types else "run" if "Run" in types else "swim" if "Swim" in types else None
+            if sport == "bike" and s.get("ftp"):
+                out.setdefault("bike_ftp_w", s["ftp"])
+            if sport and s.get("threshold_pace"):
+                out.setdefault(f"{sport}_threshold_pace", s["threshold_pace"])
+    except Exception:
+        log.warning("Could not read thresholds for the goal measurement")
+    try:
+        acts = await iv.activities((today - timedelta(days=28)).isoformat(), today.isoformat())
+        out["hours_per_week"] = _r(sum((a.get("moving_time") or 0) for a in acts) / 3600 / 4)
+        out["sessions_per_week"] = _r(len(acts) / 4)
+    except Exception:
+        log.warning("Could not read activities for the goal measurement")
+    return out

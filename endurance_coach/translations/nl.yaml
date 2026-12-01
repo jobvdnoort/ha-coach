@@ -18,17 +18,22 @@ configuration:
     fields:
       provider:
         name: Aanbieder
-        description: Welke AI-dienst je gebruikt. Er komen meer aanbieders bij.
+        description: >-
+          anthropic = Claude (console.anthropic.com), openai = GPT (platform.openai.com),
+          gemini = Google Gemini (aistudio.google.com, heeft een gratis laag), mistral = Mistral (console.mistral.ai).
       api_key:
         name: API-sleutel
         description: De API-sleutel van de gekozen aanbieder.
-      model:
-        name: Model
+      level:
+        name: Niveau
         description: >-
-          claude-opus-5-5: aanbevolen voor coaching, €€€ (ongeveer €5–10 per maand).
-          claude-sonnet-5-5: goed en goedkoper, €€.
-          claude-haiku-5-5: goedkoopst, €, minder grondige plannen.
-          claude-fable-5-2: krachtigst, €€€€ (ongeveer twee keer Opus).
+          recommended = beste voor coaching tegen een redelijke prijs. most capable = het sterkste model van de
+          aanbieder, het duurst. cheaper / cheapest = goedkoper, minder grondige plannen. Kosten per maand bij
+          recommended, ongeveer: Claude €5–10, GPT €3–5, Gemini €4–7, Mistral €1–2. De tab Documentatie
+          noemt de modellen per niveau.
+      model:
+        name: Eigen model (optioneel)
+        description: Laat leeg. Alleen om een specifiek model-ID van de gekozen aanbieder te gebruiken in plaats van het niveau.
   telegram:
     name: Telegram
     description: Optioneel. Vul beide in om via Telegram met je coach te praten.

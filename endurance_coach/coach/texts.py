@@ -23,6 +23,7 @@ Commands
 /intake – (re)do the intake conversation
 /fixed – your fixed weekly sessions, e.g. "/fixed Friday social run with colleagues, 35 min at 6:15/km"
 /profile – show your profile, or "/profile <text>" to add goals, races, availability, injuries…
+/goals – your goals and progress, or "/goals <goal>", e.g. "/goals lose 5 kg before summer" or "/goals get fitter"
 /races – your races, e.g. "/races Bruggenloop 15 km on 13 December, goal 1:15, main goal"
 /meeting – hold the staff meeting now
 /plan – show the current plan
@@ -50,6 +51,7 @@ Commando's
 /intake – de intake (opnieuw) doen
 /fixed – je vaste wekelijkse trainingen, bijv. "/fixed vrijdag rustige run met collega's, 35 min op 6:15/km"
 /profile – je profiel bekijken, of "/profile <tekst>" om doelen, wedstrijden, beschikbaarheid, blessures toe te voegen
+/goals – je doelen en voortgang, of "/goals <doel>", bijv. "/goals 5 kilo afvallen voor de zomer" of "/goals fitter worden"
 /races – je wedstrijden, bijv. "/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel"
 /meeting – de stafvergadering nu houden
 /plan – het huidige plan tonen
@@ -167,6 +169,40 @@ NL = {
         "Ik zie dat je {names} van vandaag nog niet gedaan hebt (of hij is nog niet binnengekomen). Alles oké?",
     " and ": " en ",
     "You (in Home Assistant)": "Jij (in Home Assistant)",
+    # Telegram command menu
+    "Your goals and progress: races, weight, getting fitter": "Je doelen en voortgang: wedstrijd, gewicht, fitter worden",
+    "This week's sessions": "De trainingen van deze week",
+    "How you're doing: fitness, fatigue, volume": "Hoe je ervoor staat: fitheid, vermoeidheid, volume",
+    "Change the plan": "Het plan aanpassen",
+    "Sessions that are the same every week": "Trainingen die elke week hetzelfde zijn",
+    "Your races": "Je wedstrijden",
+    "What the coach knows about you": "Wat de coach van je weet",
+    "Staff meeting now: review and new plan": "Stafvergadering nu: terugblik en nieuw plan",
+    "Check in on your latest training again": "Opnieuw inchecken over je laatste training",
+    "Skip the current check-in": "De huidige check-in overslaan",
+    "Do the intake conversation again": "De intake opnieuw doen",
+    "All commands explained": "Alle commando's uitgelegd",
+    # goals
+    "🎯 Your goals": "🎯 Je doelen",
+    "Weight": "Gewicht", "Resting heart rate": "Rusthartslag", "Fitness (CTL)": "Fitheid (CTL)",
+    "Threshold pace run": "Drempeltempo lopen", "Threshold pace swim": "Drempeltempo zwemmen",
+    "Hours per week": "Uur per week", "Sessions per week": "Trainingen per week",
+    "now": "nu", "start": "start", "Start": "Start", "Start test": "Starttest", "still to do": "nog te doen",
+    "No goals yet. Tell me what you want to achieve: a race, losing weight, getting fitter, a faster 5 km…":
+        "Nog geen doelen. Vertel me wat je wilt bereiken: een wedstrijd, afvallen, fitter worden, een snellere 5 km…",
+    "New goal: /goals <what you want>, e.g. \"/goals lose 5 kg before summer\"\nReached: /goals done <number> · Remove: /goals remove <number> · Races: /races":
+        "Nieuw doel: /goals <wat je wilt>, bijv. \"/goals 5 kilo afvallen voor de zomer\"\nBehaald: /goals done <nummer> · Verwijderen: /goals remove <nummer> · Wedstrijden: /races",
+    "New goal: {title}": "Nieuw doel: {title}",
+    "📏 Start measurement from intervals.icu:": "📏 Startmeting uit intervals.icu:",
+    "To see your progress, start with a test: {test}. The coach plans it in the coming week; done it already? Tell me the result.":
+        "Om je vooruitgang te zien, begin je met een test: {test}. De coach plant hem de komende week; al gedaan? Vertel me de uitslag.",
+    "I couldn't find numbers for this in intervals.icu. Where are you starting from? (e.g. your weight now)":
+        "Hiervoor vond ik geen cijfers in intervals.icu. Waar begin je? (bijv. je gewicht nu)",
+    "I couldn't find a goal in that. Example: /goals lose 5 kg before summer":
+        "Daar kon ik geen doel in vinden. Voorbeeld: /goals 5 kilo afvallen voor de zomer",
+    "There's no goal {n}. /goals shows the numbers.": "Er is geen doel {n}. /goals toont de nummers.",
+    "Goal reached: {title}. Well done!": "Doel behaald: {title}. Goed gedaan!",
+    "Saved for your goal \"{title}\": {m}": "Opgeslagen bij je doel \"{title}\": {m}",
     "Fitness": "Fitheid", "Fatigue": "Vermoeidheid", "Form": "Vorm", "sleep": "slaap",
 }
 

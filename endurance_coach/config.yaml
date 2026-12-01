@@ -1,5 +1,5 @@
 name: Endurance Coach
-version: "0.11.0"
+version: "0.12.0"
 slug: endurance_coach
 description: AI triathlon coaching staff, powered by your intervals.icu data
 arch:
@@ -23,7 +23,8 @@ options:
   ai:
     provider: anthropic
     api_key: ""
-    model: claude-opus-5-5
+    level: recommended
+    model: ""
   telegram:
     bot_token: ""
     chat_id: 0
@@ -66,9 +67,10 @@ schema:
     athlete_id: str
     write_notes: bool
   ai:
-    provider: list(anthropic)
+    provider: list(anthropic|openai|gemini|mistral)
     api_key: password
-    model: list(claude-opus-5-5|claude-sonnet-5-5|claude-haiku-5-5|claude-fable-5-2)
+    level: list(recommended|most capable|cheaper|cheapest)
+    model: str?
   telegram:
     bot_token: password?
     chat_id: int?

@@ -10,15 +10,15 @@ from zoneinfo import ZoneInfo
 
 from types import SimpleNamespace
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.error import BadRequest
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
 from . import panel, prompts
 from .config import DAY_NAMES, Config
-from .datapack import FEEL_LABELS, SPORT_GROUP, pace_str, summarize_wellness, weekly_totals
+from .datapack import FEEL_LABELS, SPORT_GROUP, metrics_snapshot, pace_str, summarize_wellness, weekly_totals
 from .intervals import Intervals
-from .llm import LLM, LLMError
+from .llm import LLMError, make_llm
 from .staff import Staff, week_key
 from .storage import Store
 from .texts import Texts
@@ -27,6 +27,24 @@ log = logging.getLogger(__name__)
 
 SPORT_EMOJI = {"Swim": "🏊", "OpenWaterSwim": "🏊", "Ride": "🚴", "VirtualRide": "🚴", "GravelRide": "🚴",
                "Run": "🏃", "VirtualRun": "🏃", "TrailRun": "🏃", "WeightTraining": "🏋️", "Workout": "🤸"}
+METRIC_LABELS = {"weight_kg": ("Weight", "{} kg"), "resting_hr": ("Resting heart rate", "{} bpm"), "hrv": ("HRV", "{} ms"),
+                 "fitness_ctl": ("Fitness (CTL)", "{}"), "bike_ftp_w": ("FTP", "{} W"),
+                 "run_threshold_pace": ("Threshold pace run", "{}"), "swim_threshold_pace": ("Threshold pace swim", "{}"),
+                 "hours_per_week": ("Hours per week", "{} h"), "sessions_per_week": ("Sessions per week", "{}")}
+GOAL_EMOJI = {"weight": "⚖️", "fitness": "💪", "performance": "⏱️", "health": "❤️", "habit": "📆", "other": "🎯"}
+# The menu Telegram shows next to the text box.
+MENU_COMMANDS = [("goals", "Your goals and progress: races, weight, getting fitter"),
+                 ("plan", "This week's sessions"),
+                 ("status", "How you're doing: fitness, fatigue, volume"),
+                 ("change", "Change the plan"),
+                 ("fixed", "Sessions that are the same every week"),
+                 ("races", "Your races"),
+                 ("profile", "What the coach knows about you"),
+                 ("meeting", "Staff meeting now: review and new plan"),
+                 ("checkin", "Check in on your latest training again"),
+                 ("skip", "Skip the current check-in"),
+                 ("intake", "Do the intake conversation again"),
+                 ("help", "All commands explained")]
 CHECKIN_TIMEOUT_H = 24
 QUIET_HOURS = (22, 8)  # no reminders between 22:00 and 08:00
 
@@ -77,7 +95,7 @@ class CoachBot:
         self.store = store
         self.tz = ZoneInfo(cfg.timezone)
         self.iv = Intervals(cfg.intervals_api_key, cfg.intervals_athlete_id)
-        self.staff = Staff(LLM(cfg.ai_api_key, cfg.model), self.iv, store, cfg.language,
+        self.staff = Staff(make_llm(cfg.ai_provider, cfg.ai_api_key, cfg.model), self.iv, store, cfg.language,
                            cfg.write_notes_to_intervals,
                            {"swim": cfg.swim_target, "bike": cfg.bike_target, "run": cfg.run_target},
                            cfg.heart_rate_guidance, cfg.team)
@@ -185,7 +203,8 @@ class CoachBot:
         for name, fn in [("start", self.cmd_help), ("help", self.cmd_help), ("meeting", self.cmd_meeting),
                          ("plan", self.cmd_plan), ("status", self.cmd_status), ("profile", self.cmd_profile),
                          ("skip", self.cmd_skip), ("checkin", self.cmd_checkin), ("intake", self.cmd_intake),
-                         ("fixed", self.cmd_fixed), ("change", self.cmd_change), ("races", self.cmd_races)]:
+                         ("fixed", self.cmd_fixed), ("change", self.cmd_change), ("races", self.cmd_races),
+                         ("goals", self.cmd_goals), ("doelen", self.cmd_goals)]:
             app.add_handler(CommandHandler(name, fn, filters=me))
             self.commands[name] = fn
         app.add_handler(CallbackQueryHandler(self.on_button))
@@ -238,6 +257,10 @@ class CoachBot:
 
     async def post_init(self, app: Application) -> None:
         self.bot = app.bot
+        try:
+            await app.bot.set_my_commands([BotCommand(c, self.t(d)) for c, d in MENU_COMMANDS])
+        except Exception:
+            log.warning("Could not set the Telegram command menu")
         try:
             self.panel = await panel.start(self)
         except Exception:
@@ -698,8 +721,8 @@ class CoachBot:
             if self.staff.intake_active():
                 await self.send(bot, await self.staff.intake_turn(text))
                 if not self.staff.intake_active():
-                    if self.staff.upcoming_races(self.today()):
-                        await self.send_races(bot)
+                    if self.staff.upcoming_races(self.today()) or self.staff.active_goals():
+                        await self.send_goals(bot)
                     await self.run_meeting(bot, "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. "
                                                 "Your first assessment and plan follow in a few minutes.", initial=True)
                     await self.ask_next(bot)
@@ -725,6 +748,11 @@ class CoachBot:
 
             result = await self.staff.chat(text, self.today())
             await self.send(bot, result["reply"])
+            for p in result.get("saved_progress") or []:
+                await self.send(bot, "📏 " + self.t("Saved for your goal \"{title}\": {m}", title=p["goal"]["title"],
+                                                     m=p["measurement"]))
+            if (result.get("new_goal") or "").strip():
+                await self.add_goals_from_text(bot, result["new_goal"], announce_only=True)
             change = result["change_request"].strip()
             if change:
                 plan = self.store.latest_plan()
@@ -780,6 +808,105 @@ class CoachBot:
         if self.staff.unwritten_races(today):
             markup = InlineKeyboardMarkup([[InlineKeyboardButton(self.t("📅 Add races to intervals.icu"), callback_data="r:w")]])
         await self.send(bot, "\n".join(lines), markup)
+
+    # ---------------------------------------------------------------- goals
+    def metric(self, key: str, value) -> str:
+        label, fmt = METRIC_LABELS.get(key, (key, "{}"))
+        return f"{self.t(label)}: {fmt.format(value)}"
+
+    async def send_goals(self, bot) -> None:
+        today = self.today()
+        races, goals = self.staff.upcoming_races(today), self.staff.active_goals()
+        lines = [self.t("🎯 Your goals")]
+        if races:
+            lines.append("\n" + self.t("🏁 Races"))
+            for i, r in enumerate(races, 1):
+                dist = f" · {r['distance_km']:g} km" if r.get("distance_km") else ""
+                goal = f" · {self.t('goal')} {r['goal']}" if r.get("goal") else ""
+                days = (date.fromisoformat(r["date"]) - today).days
+                lines.append(f"{i}. {self.t.day(r['date'])} (+{days}) · {r['name']}{dist} · {r['priority']}{goal}")
+        now = await metrics_snapshot(self.iv, today) if goals else {}
+        for j, g in enumerate(goals, 1):
+            head = f"\n{GOAL_EMOJI.get(g.get('kind'), '🎯')} {j}. {g['title']}"
+            if g.get("target") and g["target"].lower() != g["title"].lower():
+                head += f": {g['target']}"
+            if g.get("target_date"):
+                try:
+                    head += f" · {self.t.day(g['target_date'])} (+{(date.fromisoformat(g['target_date']) - today).days})"
+                except ValueError:
+                    pass
+            lines.append(head)
+            start = g.get("start") or {}
+            for key, value in (start.get("metrics") or {}).items():
+                label, fmt = METRIC_LABELS.get(key, (key, "{}"))
+                current = f" → {fmt.format(now[key])} {self.t('now')}" if key in now and now[key] != value else ""
+                lines.append(f"   {self.t(label)}: {fmt.format(value)} ({self.t('start')}){current}")
+            if start.get("manual"):
+                lines.append(f"   {self.t('Start')}: {start['manual']}")
+            if g.get("start_test"):
+                result = start.get("test_result") or self.t("still to do")
+                lines.append(f"   {self.t('Start test')}: {g['start_test']} → {result}")
+            later = [p for p in g.get("progress") or [] if not p.get("start")][-3:]
+            for p in later:
+                lines.append(f"   📏 {self.t.day(p['date'])}: {p['measurement']}")
+        if not races and not goals:
+            lines.append(self.t("No goals yet. Tell me what you want to achieve: a race, losing weight, getting fitter, "
+                                "a faster 5 km…"))
+        lines.append("\n" + self.t("New goal: /goals <what you want>, e.g. \"/goals lose 5 kg before summer\"\n"
+                                   "Reached: /goals done <number> · Remove: /goals remove <number> · Races: /races"))
+        markup = None
+        if self.staff.unwritten_races(today):
+            markup = InlineKeyboardMarkup([[InlineKeyboardButton(self.t("📅 Add races to intervals.icu"), callback_data="r:w")]])
+        await self.send(bot, "\n".join(lines), markup)
+
+    async def add_goals_from_text(self, bot, text: str, announce_only: bool = False) -> None:
+        today = self.today()
+        parsed = await self.staff.parse_goals(text, today)
+        if parsed.get("races"):
+            self.staff.store_races(parsed["races"])
+        added = await self.staff.add_goals(parsed.get("goals") or [], today)
+        for g in added:
+            metrics = (g.get("start") or {}).get("metrics") or {}
+            msg = [f"{GOAL_EMOJI.get(g.get('kind'), '🎯')} " + self.t("New goal: {title}", title=g["title"])]
+            if metrics:
+                msg.append(self.t("📏 Start measurement from intervals.icu:") + "\n"
+                           + "\n".join("   " + self.metric(k, v) for k, v in metrics.items()))
+            if g.get("start_test"):
+                msg.append(self.t("To see your progress, start with a test: {test}. The coach plans it in the coming "
+                                  "week; done it already? Tell me the result.", test=g["start_test"]))
+            elif not metrics:
+                msg.append(self.t("I couldn't find numbers for this in intervals.icu. Where are you starting from? "
+                                  "(e.g. your weight now)"))
+            await self.send(bot, "\n\n".join(msg))
+        if parsed.get("races") and not announce_only:
+            await self.send_races(bot)
+        if not added and not parsed.get("races") and not announce_only:
+            await self.send(bot, self.t("I couldn't find a goal in that. Example: /goals lose 5 kg before summer"))
+
+    async def cmd_goals(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        arg = update.message.text.partition(" ")[2].strip()
+        bot = ctx.bot
+        word, _, num = arg.partition(" ")
+        word = word.lower()
+        if word in ("remove", "verwijder", "done", "klaar", "behaald") and num.strip().isdigit():
+            n = int(num)
+            status = "removed" if word in ("remove", "verwijder") else "achieved"
+            goal = self.staff.set_goal_status(n, status)
+            if not goal:
+                await self.send(bot, self.t("There's no goal {n}. /goals shows the numbers.", n=n))
+            elif status == "achieved":
+                await self.send(bot, "🏆 " + self.t("Goal reached: {title}. Well done!", title=goal["title"]))
+            else:
+                await self.send(bot, self.t("🗑️ Removed: {name}", name=goal["title"]))
+            return
+        if arg:
+            await self.typing(bot)
+            try:
+                await self.add_goals_from_text(bot, arg)
+            except LLMError as e:
+                await self.send(bot, f"⚠️ {e}")
+                return
+        await self.send_goals(bot)
 
     async def cmd_races(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         arg = update.message.text.partition(" ")[2].strip()

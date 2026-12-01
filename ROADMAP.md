@@ -3,7 +3,7 @@
 Doel: de add-on is te gebruiken zonder Telegram, met een AI-aanbieder naar keuze,
 en heeft een configuratiescherm dat je snapt zonder de code te lezen.
 
-Status: **in aanbouw**. Configuratie zit in 0.10.0; info-pagina en chat in het zijmenu in 0.11.0.
+Status: **in aanbouw**. Configuratie zit in 0.10.0; info-pagina en chat in het zijmenu in 0.11.0; AI-aanbieders en doelen in 0.12.0.
 
 ---
 
@@ -57,16 +57,16 @@ Losse wijzigingen:
 
 ## 4. Meerdere AI-aanbieders
 
-- [ ] Keuze uit **Anthropic, Mistral, OpenAI en Google Gemini**, elk met een eigen API-sleutel.
-- [ ] Modelkeuze uit een lijst met per model:
+- [x] Keuze uit **Anthropic, Mistral, OpenAI en Google Gemini**, elk met een eigen API-sleutel.
+- [x] Modelkeuze uit een lijst met per model:
       - prijsindicatie (€ goedkoop, €€ midden, €€€ duur),
       - een label **Aanbevolen voor coaching** bij het model dat de planning en meetings het best doet.
-- [ ] Het configuratiescherm van Home Assistant kan een tweede keuzelijst niet laten afhangen van de eerste.
+- [x] Het configuratiescherm van Home Assistant kan een tweede keuzelijst niet laten afhangen van de eerste.
       Daarom: aanbieder en sleutel in de configuratie, het model kiezen in het paneel (punt 2), waar de lijst
       wel per aanbieder verandert. Zonder keuze gebruikt de coach het aanbevolen model van die aanbieder.
-- [ ] Een tussenlaag in de code zodat de coaches niet weten welke aanbieder er draait. Functies die alleen bij
+- [x] Een tussenlaag in de code zodat de coaches niet weten welke aanbieder er draait. Functies die alleen bij
       één aanbieder bestaan (zoals prompt caching) gebruikt de coach waar ze er zijn.
-- [ ] Prijzen en aanbevelingen worden bij het bouwen gecontroleerd en in de documentatie gedateerd.
+- [x] Prijzen en aanbevelingen worden bij het bouwen gecontroleerd en in de documentatie gedateerd.
 
 ## 5. Trainingsdoelen per sport
 
@@ -104,6 +104,16 @@ Nieuw:
       vakantie).
 - [ ] Bekijken en aanpassen via `/log` op Telegram en in het paneel.
 
+## 7b. Doelen naast wedstrijden (0.12.0)
+
+- [x] Doelen als afvallen, fitter worden, een snellere 5 km, gezondheid of een gewoonte, naast wedstrijden.
+- [x] Startmeting uit intervals.icu bij elk nieuw doel; starttest bij fitheid- en prestatiedoelen.
+- [x] Voortgang (start → nu) via `/goals` en de knop 🎯 Doelen; metingen uit de chat worden bij het doel bewaard.
+- [x] Duidelijkere knoppen in de chat, en een commandomenu met uitleg in Telegram.
+
+Het model kies je via een **niveau** (recommended, most capable, cheaper, cheapest) in plaats van een modellijst, zodat het
+configuratiescherm niet per aanbieder hoeft te veranderen. Een eigen model-ID kan in een apart veld.
+
 ## 8. Documentatie
 
 - [ ] `DOCS.md` bijgewerkt voor alle nieuwe instellingen, met uitleg over aanbieders, modellen en kosten.
@@ -117,6 +127,6 @@ Nieuw:
 2. ✅ Info-pagina, icoon en logo (1) — 0.11.0
 3. Automatische lange training (6)
 4. Atleetlogboek (7)
-5. Tussenlaag voor AI-aanbieders, daarna Mistral, OpenAI en Gemini (4)
+5. ✅ Tussenlaag voor AI-aanbieders, met Mistral, OpenAI en Gemini (4) — 0.12.0
 6. ✅ Paneel met chat (2) — 0.11.0. Nog open: Telegram optioneel, modelkeuze in het paneel (2, 4)
 7. Documentatie (8)

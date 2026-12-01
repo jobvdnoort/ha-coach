@@ -101,7 +101,8 @@ def test_defaults_are_valid():
 def test_lists_in_code_match_schema():
     s = ADDON["schema"]
     assert s["coach"]["language"] == f"list({'|'.join(config.LANGUAGES)})"
-    assert s["ai"]["model"] == f"list({'|'.join(config.MODELS)})"
+    assert s["ai"]["level"] == f"list({'|'.join(config.LEVELS)})"
+    assert s["ai"]["provider"] == f"list({'|'.join(config.PROVIDERS)})"
     assert s["coach"]["timezone"] == f"list(auto|{'|'.join(config.TIMEZONES)})"
 
 
@@ -118,7 +119,7 @@ def test_migrate_09():
     new = config.migrate(OLD_09)
     check(ADDON["schema"], new)
     assert new["intervals"] == {"api_key": "iv-key", "athlete_id": "i25416", "write_notes": True}
-    assert new["ai"] == {"provider": "anthropic", "api_key": "sk-ant-key", "model": "claude-opus-5-5"}
+    assert new["ai"] == {"provider": "anthropic", "api_key": "sk-ant-key", "level": "recommended", "model": ""}
     assert new["telegram"] == {"bot_token": "123:abc", "chat_id": 24440558}
     assert new["coach"] == {"language": "Nederlands", "timezone": "Europe/Amsterdam"}
     assert new["team"] == ["analyst", "recovery", "run"]
@@ -142,15 +143,15 @@ def test_migrate_odd_values():
     new = config.migrate(old)
     check(ADDON["schema"], new)
     assert new["coach"] == {"language": "Nederlands", "timezone": "auto"}
-    assert new["ai"]["model"] == "claude-opus-5-5"
+    assert new["ai"]["model"] == "claude-opus-4-8"  # not in the levels: kept as own model
     assert new["targets"]["run"] == "heart rate zone"
     assert new["planning"]["plan_review"] == "session by session"
 
 
 def test_new_values_win_over_legacy():
-    stored = {**OLD_09, "ai": {"provider": "anthropic", "api_key": "new-key", "model": "claude-sonnet-5-5"}}
+    stored = {**OLD_09, "ai": {"provider": "mistral", "api_key": "new-key", "level": "cheaper", "model": ""}}
     new = config.migrate(stored)
-    assert new["ai"] == {"provider": "anthropic", "api_key": "new-key", "model": "claude-sonnet-5-5"}
+    assert new["ai"] == {"provider": "mistral", "api_key": "new-key", "level": "cheaper", "model": ""}
     assert new["telegram"]["chat_id"] == 24440558
 
 
@@ -234,3 +235,38 @@ def test_no_heart_rate_means_no_heart_rate_targets():
     opts = json.loads(json.dumps(ADDON["options"]))
     opts["targets"].update(run="heart rate zone", heart_rate_guidance=False)
     assert config.from_options(opts).run_target == "pace range"
+
+
+# 0.11 stored the model as a Claude model ID; 0.12 uses a level.
+OPTIONS_011 = {**config.DEFAULTS,
+               "intervals": {"api_key": "iv-key", "athlete_id": "i25416", "write_notes": True},
+               "ai": {"provider": "anthropic", "api_key": "sk-ant-key", "model": "claude-sonnet-5-5"},
+               "telegram": {"bot_token": "123:abc", "chat_id": 24440558}}
+
+
+def test_upgrade_from_011(addon_dir, monkeypatch):
+    stored = {**ADDON["options"], **OPTIONS_011}
+    stored["ai"] = {**ADDON["options"]["ai"], **OPTIONS_011["ai"]}  # the Supervisor merges defaults into groups
+    check(ADDON["schema"], stored)  # the add-on starts
+    (addon_dir / "options.json").write_text(json.dumps(supervisor_options_json(stored)))
+    sup = FakeSupervisor(stored)
+    monkeypatch.setattr(config.Supervisor, "from_env", classmethod(lambda cls: sup))
+    cfg = config.load()
+    assert (cfg.ai_provider, cfg.model) == ("anthropic", "claude-sonnet-5-5")
+    assert sup.saved["ai"] == {"provider": "anthropic", "api_key": "sk-ant-key", "level": "cheaper", "model": ""}
+    assert sup.saved["telegram"]["chat_id"] == 24440558
+
+
+@pytest.mark.parametrize("provider", list(config.PROVIDERS))
+@pytest.mark.parametrize("level", config.LEVELS)
+def test_every_provider_and_level_has_a_model(provider, level):
+    opts = json.loads(json.dumps(ADDON["options"]))
+    opts["ai"].update(provider=provider, level=level)
+    check(ADDON["schema"], opts)
+    assert config.from_options(opts).model == config.PROVIDERS[provider]["models"][level][0]
+
+
+def test_own_model_wins():
+    opts = json.loads(json.dumps(ADDON["options"]))
+    opts["ai"].update(provider="mistral", model="magistral-medium-latest")
+    assert config.from_options(opts).model == "magistral-medium-latest"

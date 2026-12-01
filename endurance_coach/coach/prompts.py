@@ -19,6 +19,11 @@ Ground rules:
 Upcoming races (date, days to go, priority A = main goal, B = important, C = training race):
 {races}
 
+The athlete's other goals (numbered; with the start measurement and progress so far). Plan towards them like towards a
+race: e.g. a weight goal gets nutrition and steady volume, a fitness goal a gradual build and a repeat of the start
+test after 6-8 weeks. When a start test is still to do, plan it in the coming week if it fits:
+{goals}
+
 Athlete profile and goals (written by the athlete):
 {profile}
 
@@ -202,6 +207,44 @@ RACES_SCHEMA = {
     "additionalProperties": False,
 }
 
+GOAL = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": ["weight", "fitness", "performance", "health", "habit", "other"]},
+        "title": {"type": "string", "description": "short, in the athlete's language, e.g. 'Lose 5 kg' or 'Fitter'"},
+        "target": {"type": "string", "description": "what success looks like, as concrete as the athlete said, or empty"},
+        "target_date": {"type": "string", "description": "YYYY-MM-DD, or empty"},
+        "why": {"type": "string", "description": "why it matters to them, or empty"},
+        "start_test": {"type": "string", "description": "a simple start test to measure progress, or empty"},
+    },
+    "required": ["kind", "title", "target", "target_date", "why", "start_test"],
+    "additionalProperties": False,
+}
+
+GOALS_SCHEMA = {
+    "type": "object",
+    "properties": {"races": {"type": "array", "items": RACE}, "goals": {"type": "array", "items": GOAL}},
+    "required": ["races", "goals"],
+    "additionalProperties": False,
+}
+
+GOALS_TASK = """Extract the athlete's goals from the text below. Today is {today}; a date without a year is the next
+upcoming one.
+- races: events with a date (a run, ride, swim or triathlon). priority: A = the main goal of the season, B = important,
+  C = training race or for fun; if not said, A for the race they call their main goal, B for others. goal: target time
+  or goal as they said it. name: the race name with distance, in {language}.
+- goals: everything else: weight (lose or gain weight), fitness (get fitter, more endurance), performance (faster 5 km,
+  higher FTP, swim 1500 m non-stop), health (lower resting heart rate, back from injury), habit (train 3x a week),
+  other. title and target in {language}. start_test: for fitness and performance goals, one simple, safe test the
+  athlete can do this week to set a start point and repeat later (e.g. "5 km run at a hard but even effort",
+  "20 min all-out on the bike", "400 m swim time trial"), matching their level and sports; for beginners an easy
+  benchmark (e.g. "30 min easy run: distance and average heart rate"). Empty for weight, habit and goals that the
+  numbers already measure.
+Return empty lists when there is nothing.
+
+Text:
+{text}"""
+
 RACES_TASK = """Extract the athlete's races from the text below as structured races. Only races with a known date
 (today is {today}; a date without a year is the next upcoming one). priority: A = the main goal of the season,
 B = important, C = training race or for fun; if the athlete didn't say, use A for the race they call their main goal
@@ -345,6 +388,14 @@ family events, illness, niggles, travel. One factual sentence in English; empty 
 profile_note: a lasting preference or fact the athlete states (e.g. "always give run targets in pace", a new
 injury, a new race), as one sentence in English; otherwise empty. It is saved to their profile.
 
+goal_progress: when the athlete reports a measurement for one of their numbered goals (a weight, the result of a
+start or progress test, an FTP test, a resting heart rate), one item per measurement with the goal number and the
+measurement as they said it (e.g. "82.5 kg", "5 km in 24:10"). React to it in the reply like a coach. Empty otherwise.
+
+new_goal: when the athlete states a new goal (e.g. "I want to lose 5 kg before summer", "I'd like to get fitter"),
+describe it in one sentence in English so the system can add it with a start measurement; otherwise empty. Races
+also count. Don't repeat goals that are already in the list.
+
 Current data:
 {pack}
 
@@ -358,8 +409,13 @@ CHAT_SCHEMA = {
         "change_request": {"type": "string"},
         "team_note": {"type": "string"},
         "profile_note": {"type": "string"},
+        "goal_progress": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"goal": {"type": "integer"}, "measurement": {"type": "string"}},
+            "required": ["goal", "measurement"], "additionalProperties": False}},
+        "new_goal": {"type": "string"},
     },
-    "required": ["reply", "change_request", "team_note", "profile_note"],
+    "required": ["reply", "change_request", "team_note", "profile_note", "goal_progress", "new_goal"],
     "additionalProperties": False,
 }
 
@@ -368,7 +424,8 @@ human coach in a first meeting. You have already looked at their training histor
 ask smart questions (e.g. "I see you ride ~6 h a week but swim only once, is that time or preference?").
 
 Cover, over several messages:
-1. Goals: races (date, distance, target time), why they matter, what success looks like this season.
+1. Goals: races (date, distance, target time), or other goals: losing weight, getting fitter, a faster 5 km, getting
+   back into training, a health or habit goal. Why they matter, what success looks like, by when.
 2. History: how many years in each sport, earlier races and results, PBs, the best period they ever had and why.
 3. The last months: how they feel training is going, what they enjoy, what they struggle with.
 4. Availability and weekly template: hours per week, work/family. Which sessions are fixed on a day (group runs,
@@ -390,6 +447,9 @@ Rules:
   (optional, if load allows)"), Health & injuries, Nutrition & preferences, Coaching style.
 - races (only when done): every race with a known date, with distance, priority (A/B/C) and goal. Ask for the date,
   distance and goal time when the athlete mentions a race without them. Empty list if there are none.
+- goals (only when done): every goal that is not a race, with kind, title, target, target_date and why as the
+  athlete said them, and for fitness and performance goals a simple start_test that fits their level. Empty list if
+  there are none.
 - fixed_sessions (only when done): sessions the athlete says are always the same on the same day, with their exact
   duration and pace (e.g. Friday 35 min social run at 6:15/km). Description in intervals.icu text ("- 35m 6:15/km Pace").
   Ask for duration and pace when the athlete mentions such a session without them. Empty list if there are none.
@@ -428,8 +488,9 @@ INTAKE_SCHEMA = {
         "profile": {"type": "string"},
         "fixed_sessions": {"type": "array", "items": FIXED_SESSION},
         "races": {"type": "array", "items": RACE},
+        "goals": {"type": "array", "items": GOAL},
     },
-    "required": ["reply", "done", "profile", "fixed_sessions", "races"],
+    "required": ["reply", "done", "profile", "fixed_sessions", "races", "goals"],
     "additionalProperties": False,
 }
 

@@ -1,9 +1,10 @@
-"""Thin wrapper around the Claude API."""
+"""The AI behind the staff: Claude through the Anthropic SDK, other providers through their OpenAI-compatible API."""
 
 import json
 import logging
 
 import anthropic
+import httpx
 
 log = logging.getLogger(__name__)
 
@@ -68,3 +69,94 @@ class LLM:
             return json.loads(self._text(resp))
         except json.JSONDecodeError as e:
             raise LLMError("The coach returned an incomplete answer, please try again.") from e
+
+
+class OpenAICompatibleLLM:
+    """Mistral, OpenAI and Gemini through their OpenAI-compatible chat completions endpoint."""
+
+    def __init__(self, provider: str, api_key: str, model: str):
+        from .models import PROVIDERS
+        self.spec = PROVIDERS[provider]
+        self.name = self.spec["label"]
+        self.model = model
+        self.client = httpx.AsyncClient(base_url=self.spec["base_url"], timeout=httpx.Timeout(600, connect=20),
+                                        headers={"Authorization": f"Bearer {api_key}"})
+
+    @staticmethod
+    def _flatten(content) -> str:
+        if isinstance(content, str):
+            return content
+        return "\n\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+
+    async def _complete(self, system: str, messages: list[dict], effort: str, max_tokens: int,
+                        response_format: dict | None = None) -> str:
+        body: dict = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}]
+                        + [{"role": m["role"], "content": self._flatten(m["content"])} for m in messages],
+        }
+        if self.spec["reasoning"]:
+            body["reasoning_effort"] = effort
+            max_tokens += 16000  # thinking tokens count towards the limit
+        body[self.spec["max_tokens_field"]] = max_tokens
+        if response_format:
+            body["response_format"] = response_format
+        try:
+            r = await self.client.post("/chat/completions", json=body)
+        except httpx.HTTPError as e:
+            raise LLMError(f"Could not reach {self.name} (network problem).") from e
+        if r.status_code in (401, 403):
+            raise LLMError(f"The {self.name} API key was rejected. Check it on the add-on Configuration tab.")
+        if r.status_code == 429:
+            raise LLMError(f"{self.name} rate limit or quota reached, try again later.")
+        if r.status_code == 404:
+            raise LLMError(f"{self.name} doesn't know the model {self.model}.")
+        if r.status_code >= 400:
+            raise LLMError(f"{self.name} API error {r.status_code}: {r.text[:300]}")
+        data = r.json()
+        choice = (data.get("choices") or [{}])[0]
+        if choice.get("finish_reason") == "length":
+            log.warning("Response hit the token limit (%s)", max_tokens)
+        u = data.get("usage") or {}
+        log.info("LLM usage (%s): in=%s out=%s", self.model, u.get("prompt_tokens"), u.get("completion_tokens"))
+        content = (choice.get("message") or {}).get("content")
+        if isinstance(content, list):
+            content = self._flatten(content)
+        if not content:
+            raise LLMError(f"{self.name} returned an empty answer, please try again.")
+        return content.strip()
+
+    async def text(self, system: str, messages: list[dict], effort: str = "medium", max_tokens: int = 8000) -> str:
+        return await self._complete(system, messages, effort, max_tokens)
+
+    async def json(self, system: str, messages: list[dict], schema: dict, effort: str = "medium",
+                   max_tokens: int = 16000) -> dict:
+        fmt = {"type": "json_schema", "json_schema": {"name": "answer", "schema": schema, "strict": False}}
+        try:
+            text = await self._complete(system, messages, effort, max_tokens, fmt)
+        except LLMError as e:
+            if "API error 400" not in str(e):
+                raise
+            # Some models don't accept every schema keyword: ask for plain JSON with the schema in the prompt.
+            log.warning("Structured output was refused (%s); asking for plain JSON instead", e)
+            hint = ("\n\nAnswer with only a JSON object that matches this JSON schema, no other text:\n"
+                    + json.dumps(schema))
+            text = await self._complete(system + hint, messages, effort, max_tokens, {"type": "json_object"})
+        try:
+            return json.loads(_strip_fence(text))
+        except json.JSONDecodeError as e:
+            raise LLMError("The coach returned an incomplete answer, please try again.") from e
+
+
+def _strip_fence(text: str) -> str:
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        text = text.rsplit("```", 1)[0]
+    return text.strip()
+
+
+def make_llm(provider: str, api_key: str, model: str):
+    if provider == "anthropic":
+        return LLM(api_key, model)
+    return OpenAICompatibleLLM(provider, api_key, model)

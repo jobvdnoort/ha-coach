@@ -33,19 +33,34 @@ Your **chat ID** comes later (step 4): the bot tells you.
 5. Optional: under **Settings → Garmin Connect** (or your watch brand), turn on the import of wellness, sleep and HRV, so the recovery coach gets that data.
 
 ### 3. AI API key
-1. Go to **console.anthropic.com** and create an account.
-2. Under **Billing**, add credit (€10 is plenty to start).
-3. Under **API Keys**, click **Create Key**, give it a name (e.g. `coach`) and copy the key (it starts with `sk-ant-`). You only see it once.
-4. Expected cost with the recommended model: roughly €5–10 a month (about €0.50–1 per weekend meeting, a few cents per check-in or chat message). Cheaper models are in the **Model** dropdown.
+Pick one provider and get an API key there. You pay the provider for what the coach uses.
 
-More AI providers are coming.
+| Provider | Where | Notes |
+|---|---|---|
+| **anthropic** (Claude) | console.anthropic.com → Billing (add credit) → API Keys → Create Key | Key starts with `sk-ant-`. |
+| **openai** (GPT) | platform.openai.com → Billing → API keys → Create new secret key | |
+| **gemini** (Google) | aistudio.google.com → Get API key | Has a free tier for some models (with low limits). |
+| **mistral** | console.mistral.ai → Billing → API Keys → Create new key | European provider, cheapest. |
+
+Then choose a **level**. The add-on picks the provider's model for it (prices per 1M tokens in/out, December 2026):
+
+| Level | anthropic | openai | gemini | mistral |
+|---|---|---|---|---|
+| **recommended** | claude-opus-5-5 ($4/$20) | gpt-6.2-sol ($2/$10) | gemini-4-neon ($3/$15) | mistral-large ($0.70/$2.10) |
+| **most capable** | claude-fable-5-2 ($8/$40) | gpt-6.2-astra ($8/$40) | gemini-4-carbon ($4/$20) | mistral-large ($0.70/$2.10) |
+| **cheaper** | claude-sonnet-5-5 ($2/$10) | gpt-6.1-terra ($1/$5) | gemini-4-hydrogen ($1.50/$7.50) | mistral-small-latest ($0.15/$0.60) |
+| **cheapest** | claude-haiku-5-5 ($0.10/$0.50) | gpt-6-luna ($0.10/$0.50) | gemini-3.5-flash-lite ($0.30/$2.50) | mistral-small-latest ($0.15/$0.60) |
+
+Rough monthly cost with **recommended**: Claude €5–10, GPT €3–5, Gemini €4–7, Mistral €1–2 (a weekend meeting is the biggest part; check-ins and chat cost cents). The coach was developed and tested most with Claude; other providers work, but plans may differ in quality. Cheaper levels give less thorough plans.
+
+Want a specific model? Put its ID in **AI → Own model**; it overrides the level.
 
 ### 4. Install and configure the add-on
 1. In Home Assistant: **Settings → Apps** (older versions: **Add-ons**) → **App store** (Add-on Store) → ⋮ (top right) → **Repositories**, and add `https://github.com/jobvdnoort/ha-coach`.
 2. Open **Endurance Coach** in the store and click **Install**. Home Assistant builds it on your machine, which takes a few minutes.
 3. Open the **Configuration** tab and fill in:
    - **intervals.icu** → API key and Athlete ID (step 2)
-   - **AI** → API key (step 3), and pick a model
+   - **AI** → provider, API key (step 3) and level
    - **Telegram** → Bot token (step 1). Leave **Chat ID** at `0` for now.
    - **Coach** → your language
    
@@ -66,7 +81,7 @@ You can redo the intake anytime with `/intake`, or add details later with `/prof
 The add-on adds a **Coach** item to the Home Assistant sidebar (turn on **Show in sidebar** on the Info tab if you don't see it). It's the same conversation as in Telegram:
 - Everything the coach sends, and everything you write in Telegram, appears there too (from the moment you install version 0.11; Telegram doesn't let bots read older messages).
 - What you type there is handled exactly as if you sent it in Telegram, and shows up in Telegram as "🏠 You (in Home Assistant): …". Buttons work the same way.
-- The chips above the text box are shortcuts for the commands (`/plan`, `/status`, `/races`, …).
+- The buttons above the text box are shortcuts, each with a short explanation: 🎯 Goals, 📅 My plan, 📊 How am I doing, 📌 Fixed sessions, 👤 Profile, 👥 Staff meeting, ❓ Help.
 - It also works in the Home Assistant app on your phone.
 
 ### Busy weeks: fixed, flexible and optional sessions
@@ -100,6 +115,17 @@ The head coach makes a new version and sends it for approval. When you tap **Wri
 - In the evening the coach looks at today's calendar. Was a planned session not done (or hasn't it come in yet)? Then you get "I see your tempo run from today isn't done. Everything OK?". Your answer goes into the normal conversation: the team hears about it, and if you say e.g. "move it to tomorrow" the coach makes an adjusted plan for you to approve. Flexible sessions whose window continues just move to the next day, and skipping an optional session is fine, so neither triggers the question.
 - Didn't answer a check-in? A few hours later you get one short reminder. Never at night, never more than once.
 
+### Goals: races, weight, getting fitter
+Not everyone trains for a race. Your goals can be anything: a race, losing weight, getting fitter, a faster 5 km, a lower resting heart rate, training three times a week.
+
+- Tell the coach in a normal message ("I want to lose 5 kg before summer"), during the intake, or with `/goals <goal>`.
+- **Start measurement**: when a goal is added, the coach records where you start from intervals.icu: weight, resting heart rate, HRV, fitness (CTL), FTP, threshold paces, hours and sessions per week (whatever is relevant and available).
+- **Start test**: for fitness and performance goals the coach proposes a simple test (e.g. 5 km at a hard, even effort) and plans it in the coming week. Tell the coach your result; that's your starting point. The staff plans a repeat after 6–8 weeks.
+- No numbers in intervals.icu (e.g. no weight)? The coach asks where you start; the first value you tell becomes the start.
+- Tell the coach new measurements anytime ("I weighed 82.5 this morning"); they're saved with the goal.
+- `/goals` (or 🎯 Goals in the sidebar) shows each goal with start → now and your measurements. `/goals done 2` marks goal 2 as reached, `/goals remove 2` removes it.
+- All coaches see your goals and plan towards them, e.g. the nutrition coach for a weight goal.
+
 ### Races
 Your races go into the intervals.icu calendar as real race events (A = main goal, B = important, C = training race), after you approve them:
 - The intake saves every race with its date, distance, priority and goal, and offers a button to add them.
@@ -128,8 +154,9 @@ Every option has a short explanation on the Configuration tab itself (in English
 |---|---|---|
 | **intervals.icu** (required) | API key, Athlete ID | From intervals.icu → Settings → Developer Settings. Athlete ID `0` = the owner of the key. |
 | | Write notes to intervals.icu | Save your check-in answers in the activity description in intervals.icu. |
-| **AI** (required) | Provider, API key | The AI service that runs the staff. For now Anthropic. |
-| | Model | `claude-opus-5-5`: recommended for coaching (€€€, about €5–10 a month). `claude-sonnet-5-5`: good and cheaper (€€). `claude-haiku-5-5`: cheapest (€), less thorough plans. `claude-fable-5-2`: most capable (€€€€, about twice Opus). |
+| **AI** (required) | Provider, API key | The AI service that runs the staff: `anthropic`, `openai`, `gemini` or `mistral`. |
+| | Level | `recommended`, `most capable`, `cheaper` or `cheapest`; see the table under step 3 for the model per provider. |
+| | Own model | Optional: a model ID of the chosen provider instead of the level. |
 | **Telegram** | Bot token, Chat ID | Fill in both to talk to your coach on Telegram. |
 | **Coach** | Language | English, Nederlands, Deutsch, Français, Español or Italiano. The coaches write in it; with Nederlands the bot's own texts (buttons, calendar notes, dates) are Dutch too. |
 | | Timezone | `auto` = the timezone of Home Assistant. |
@@ -150,7 +177,7 @@ Every option has a short explanation on the Configuration tab itself (in English
 
 ## Commands
 
-`/races`, `/fixed`, `/intake`, `/profile`, `/meeting`, `/plan`, `/status`, `/checkin`, `/skip`, `/help`
+`/goals`, `/races`, `/fixed`, `/intake`, `/profile`, `/meeting`, `/plan`, `/status`, `/checkin`, `/skip`, `/help`
 
 ## Notes
 - Data is stored in the add-on's `/data` folder and is included in Home Assistant backups.

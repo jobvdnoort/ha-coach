@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from .models import CLAUDE_MODEL_LEVEL, LEVELS, PROVIDERS, model_for
+
 log = logging.getLogger(__name__)
 
 DATA_DIR = os.environ.get("COACH_DATA_DIR", "/data")
@@ -27,7 +29,7 @@ FALLBACK_TIMEZONE = "Europe/Amsterdam"
 # Must match the options in config.yaml (a test checks this).
 DEFAULTS: dict = {
     "intervals": {"api_key": "", "athlete_id": "0", "write_notes": True},
-    "ai": {"provider": "anthropic", "api_key": "", "model": "claude-opus-5-5"},
+    "ai": {"provider": "anthropic", "api_key": "", "level": "recommended", "model": ""},
     "telegram": {"bot_token": "", "chat_id": 0},
     "coach": {"language": "English", "timezone": "auto"},
     "team": ["analyst", "recovery", "nutrition", "swim", "bike", "run", "triathlon"],
@@ -48,7 +50,6 @@ DEFAULTS: dict = {
 }
 
 LANGUAGES = ["English", "Nederlands", "Deutsch", "Français", "Español", "Italiano"]
-MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"]
 TIMEZONES = ["Europe/Amsterdam", "Europe/Brussels", "Europe/Luxembourg", "Europe/London", "Europe/Dublin",
              "Europe/Lisbon", "Europe/Paris", "Europe/Berlin", "Europe/Zurich", "Europe/Vienna", "Europe/Madrid",
              "Europe/Rome", "Europe/Copenhagen", "Europe/Oslo", "Europe/Stockholm", "Europe/Helsinki",
@@ -185,10 +186,10 @@ def migrate(old: dict) -> dict:
 
     put("ai", "api_key", old.get("anthropic_api_key") or None)
     if old.get("model"):
-        if old["model"] in MODELS:
-            put("ai", "model", old["model"])
+        if old["model"] in CLAUDE_MODEL_LEVEL:
+            put("ai", "level", CLAUDE_MODEL_LEVEL[old["model"]])
         else:
-            log.warning("Model %r is no longer in the list; using %s.", old["model"], DEFAULTS["ai"]["model"])
+            put("ai", "model", old["model"])  # kept as own model
 
     put("telegram", "bot_token", old.get("telegram_bot_token") or None)
     put("telegram", "chat_id", int(old["telegram_chat_id"]) if old.get("telegram_chat_id") else None)
@@ -215,6 +216,19 @@ def migrate(old: dict) -> dict:
         put("targets", "run", "pace range" if old["run_target"] == "pace" else "heart rate zone")
     put("targets", "heart_rate_guidance", old.get("heart_rate_guidance"))
     return new
+
+
+def upgrade_ai(options: dict) -> tuple[dict, bool]:
+    """0.10/0.11 picked a Claude model from a list; since 0.12 you pick a level and the provider's model follows."""
+    ai = options.get("ai")
+    if not isinstance(ai, dict) or ai.get("model") not in CLAUDE_MODEL_LEVEL:
+        return options, False
+    if ai.get("provider", "anthropic") != "anthropic":
+        return options, False
+    new = copy.deepcopy(options)
+    new["ai"]["level"] = CLAUDE_MODEL_LEVEL[ai["model"]]
+    new["ai"]["model"] = ""
+    return new, True
 
 
 def carry_over(options: dict, supervisor: Supervisor | None) -> dict:
@@ -259,7 +273,7 @@ def resolve_timezone(value: str) -> str:
 
 
 def from_options(options: dict) -> Config:
-    o = _merged(options)
+    o = _merged(upgrade_ai(options)[0])
     iv, ai, tg, coach, pl, tg_ = o["intervals"], o["ai"], o["telegram"], o["coach"], o["planning"], o["targets"]
     if not tg_["heart_rate_guidance"]:  # no heart rate at all: heart-rate targets fall back to the default
         for sport in ("swim", "bike", "run"):
@@ -274,7 +288,7 @@ def from_options(options: dict) -> Config:
         intervals_athlete_id=str(iv["athlete_id"] or "0").strip(),
         ai_api_key=str(ai["api_key"] or "").strip(),
         ai_provider=ai["provider"],
-        model=ai["model"],
+        model=model_for(ai["provider"], ai["level"], ai.get("model") or ""),
         language=coach["language"],
         timezone=resolve_timezone(coach["timezone"]),
         poll_minutes=int(pl["poll_minutes"]),
@@ -306,6 +320,12 @@ def load() -> Config:
             stored = supervisor.stored_options()
             if is_legacy(stored):
                 options = carry_over(stored, supervisor)
+            else:
+                upgraded, changed = upgrade_ai(stored)
+                if changed:
+                    supervisor.save_options(upgraded)
+                    log.info("Model setting changed to the level '%s'.", upgraded["ai"]["level"])
+                    options = upgraded
         except Exception:
             log.exception("Could not read the stored settings from Home Assistant")
     if is_legacy(options):  # running outside Home Assistant with an old options file
@@ -315,6 +335,7 @@ def load() -> Config:
     missing = [label for label, value in (("Telegram → Bot token", cfg.telegram_bot_token),
                                           ("intervals.icu → API key", cfg.intervals_api_key),
                                           ("AI → API key", cfg.ai_api_key)) if not value]
+    log.info("AI: %s, model %s", PROVIDERS.get(cfg.ai_provider, {}).get("label", cfg.ai_provider), cfg.model)
     if missing:
         raise SystemExit(f"Missing settings: {', '.join(missing)}. Fill them in on the add-on Configuration tab.")
     return cfg
