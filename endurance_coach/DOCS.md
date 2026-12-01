@@ -71,9 +71,17 @@ Want a specific model? Put its ID in **AI → Own model**; it overrides the leve
 Something not working? Open the **Log** tab: the add-on says there which setting is missing or rejected.
 
 ### 5. Intake
-On first start the head coach opens an **intake conversation**: your goals and races, your history in each sport, how the last months went, availability, health, nutrition and how you like to be coached. It has already looked at your last 12 months in intervals.icu and asks about what it sees.
+On first start the head coach opens an **intake conversation**, like a first meeting with a new coach. It has already looked at your last 12 months in intervals.icu and asks about what it sees. It covers:
 
-When the intake is done, the whole staff reviews your **last two months against your 12-month history** and sends a **baseline assessment**: where you stand, what's going well (and should stay), limiters, whether your goals are realistic, and your first plan. If you're already training well, they'll say so and keep what works.
+1. **Health & medical** (most important): the 7 standard **PAR-Q** health questions (answer "all no" or the numbers that are yes), current pains, earlier injuries or operations, medical conditions (heart, asthma, diabetes, blood pressure, joints) and medication that affects heart rate or recovery (e.g. beta blockers). If a PAR-Q answer is yes and no doctor has cleared you, the staff keeps the intensity low and advises you to see a doctor first.
+2. **Goals & motivation**: what you want to achieve and by when, why it matters to you, and what worked or didn't before.
+3. **Experience & preferences**: sport history, current level, what you enjoy and what you don't.
+4. **Lifestyle & recovery**: desk or physical work, sleep, stress, eating habits, allergies and diet wishes.
+5. **Practical**: days per week and minutes per session, your weekly template, where you train and what you have, and how often and how you want contact.
+
+You can skip any question. When the intake is done, the whole staff reviews your **last two months against your 12-month history** and sends a **baseline assessment**: where you stand, what's going well (and should stay), limiters, whether your goals are realistic, and your first plan.
+
+**Missing something?** The coach checks your profile against these topics. What's missing (for example the PAR-Q if you did the intake before version 0.13), it asks later: one thing at a time, health first, in a morning check-in or when it fits in a conversation, and not more than once every few days. Want to fill it in at once? Ask the coach "what do you still want to know about me?".
 
 You can redo the intake anytime with `/intake`, or add details later with `/profile <text>`.
 

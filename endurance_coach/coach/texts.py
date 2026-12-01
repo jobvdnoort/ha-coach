@@ -11,7 +11,7 @@ HELP_EN = """🏅 Your coaching staff
 
 After every training I'll ask how it went. Just reply in your own words: how it felt, what you ate and drank, any niggles.
 
-First time: the head coach starts with an intake (goals, history, availability, health, nutrition), the staff reviews your last two months and 12-month history, and you get a baseline assessment + first plan.
+First time: the head coach starts with an intake (health, goals and motivation, experience, lifestyle, practical matters), the staff reviews your last two months and 12-month history, and you get a baseline assessment + first plan.
 
 Busy weeks: sessions can be fixed (/fixed), flexible within a group of days (e.g. Mon or Tue) or optional. If you skip a flexible session, I move it to the next day of its window in the morning. For optional sessions you get a go/skip advice that morning.
 
@@ -39,7 +39,7 @@ HELP_NL = """🏅 Je coachingstaf
 
 Na elke training vraag ik hoe het ging. Antwoord gewoon in je eigen woorden: hoe het voelde, wat je at en dronk, eventuele pijntjes.
 
-De eerste keer begint de hoofdcoach met een intake (doelen, historie, beschikbaarheid, gezondheid, voeding). Daarna bekijkt de staf je laatste twee maanden en je afgelopen 12 maanden, en krijg je een nulmeting + eerste plan.
+De eerste keer begint de hoofdcoach met een intake (gezondheid, doelen en motivatie, ervaring, leefstijl, praktische zaken). Daarna bekijkt de staf je laatste twee maanden en je afgelopen 12 maanden, en krijg je een nulmeting + eerste plan.
 
 Drukke weken: trainingen kunnen vast zijn (/fixed), flexibel binnen een groep dagen (bijv. ma of di) of optioneel. Sla je een flexibele training over, dan schuif ik hem 's ochtends door naar de volgende dag. Voor optionele trainingen krijg je die ochtend een go/skip-advies.
 

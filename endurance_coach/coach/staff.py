@@ -1,6 +1,7 @@
 """The coaching staff: weekly meeting, plan revisions, check-ins, chat and profile."""
 
 import asyncio
+import hashlib
 import json
 import logging
 from datetime import date, timedelta
@@ -687,6 +688,7 @@ class Staff:
             profile=self.store.get("profile") or "(empty)",
             overview=self.store.get("intake_overview") or "{}",
             fixed=self.fixed_text(),
+            headings=prompts.PROFILE_HEADINGS,
         )
         messages = history + [{"role": "user", "content": message}]
         result = await self.llm.json(system, messages, prompts.INTAKE_SCHEMA, effort="medium", max_tokens=6000)
@@ -712,16 +714,30 @@ class Staff:
             ws = [f"{w['date']} {w['sport']} {w['name']} {w['duration_min']}min: {' | '.join(w['description'].split(chr(10)))}"
                   for w in self.store.workouts(plan["id"])]
             plan_txt = f"{plan['start_date']}..{plan['end_date']} ({plan['status']}), focus: {plan['week_focus']}\n" + "\n".join(ws)
-        system = self.system() + "\n\n" + prompts.CHAT_TASK.format(pack=pack_json(pack), plan=plan_txt)
+        gaps = ""
+        missing = self.profile_gaps()
+        if missing:
+            due = self.gap_due(today)
+            gaps = ("Things the staff doesn't know yet about the athlete (health first):\n"
+                    + "\n".join(f"- {t}: {prompts.PROFILE_TOPICS[t]}" for t in missing) + "\n"
+                    + ("You may ask about ONE of them when it fits naturally and the athlete isn't busy with something "
+                       "else; then set asked_about to its id. For parq, list the 7 standard questions:\n" + prompts.PARQ
+                       if due else "Don't bring these up yourself now (you asked something recently).")
+                    + "\nIf the athlete asks what you still want to know, ask about up to three of them, and set "
+                      "asked_about to the first.\n")
+        system = self.system() + "\n\n" + prompts.CHAT_TASK.format(pack=pack_json(pack), plan=plan_txt, gaps=gaps)
         messages = self._conversation(self.store.recent_chat(16) + [{"role": "user", "content": message}])
         result = await self.llm.json(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=4000)
         self.store.add_chat("user", message)
         self.store.add_chat("assistant", result["reply"])
         self.add_team_note(result.get("team_note", ""), today)
         result["saved_progress"] = self.record_progress(result.get("goal_progress") or [], today)
+        if result.get("asked_about"):
+            self.mark_gap_asked(result["asked_about"], today)
         if result["profile_note"].strip():
             profile = self.store.get("profile") or ""
             self.store.set("profile", f"{profile}\n- {result['profile_note'].strip()} (noted {today.isoformat()})".strip())
+            asyncio.create_task(self._refresh_gaps_quietly())
         return result
 
     @staticmethod
@@ -744,14 +760,68 @@ class Staff:
         plan = self.store.latest_plan()
         plan_txt = "\n".join(f"{w['date']} {w['name']} {w['duration_min']}min" for w in self.store.workouts(plan["id"])) \
             if plan else "(no plan)"
-        task = prompts.WELLBEING_TASK.format(language=self.language, data=json.dumps(data, ensure_ascii=False), plan=plan_txt)
+        await self.refresh_gaps()
+        topic = self.gap_due(today)
+        gap = ""
+        if topic:
+            gap = prompts.GAP_QUESTION_PARQ if topic == "parq" else \
+                prompts.GAP_QUESTION.format(topic=prompts.PROFILE_TOPICS[topic])
+            self.mark_gap_asked(topic, today)
+        task = prompts.WELLBEING_TASK.format(language=self.language, data=json.dumps(data, ensure_ascii=False),
+                                             plan=plan_txt, gap=gap)
         text = await self.llm.text(self.system(), [{"role": "user", "content": task}], effort="low", max_tokens=2000)
         self.store.add_chat("assistant", text)
         return text
 
+    # --- what the staff doesn't know yet --------------------------------------------
+    GAP_PAUSE_DAYS = 3  # at most one profile question every few days
+    GAP_REPEAT_DAYS = 14  # don't ask about the same topic again within two weeks
+
+    def profile_gaps(self) -> list[str]:
+        """Missing topics, health first (the order of PROFILE_TOPICS)."""
+        missing = set((self.store.get("profile_gaps") or {}).get("missing") or [])
+        return [t for t in prompts.PROFILE_TOPICS if t in missing]
+
+    async def refresh_gaps(self) -> list[str]:
+        """Checks the profile against the topics a coach needs. Only runs when the profile or notes changed."""
+        profile = self.store.get("profile")
+        if not profile:
+            return []
+        notes = self.team_notes_text()
+        key = hashlib.sha256((profile + notes).encode()).hexdigest()
+        cached = self.store.get("profile_gaps") or {}
+        if cached.get("key") == key:
+            return self.profile_gaps()
+        topics = "\n".join(f"- {k}: {v}" for k, v in prompts.PROFILE_TOPICS.items())
+        task = prompts.GAPS_TASK.format(topics=topics, profile=profile, notes=notes)
+        result = await self.llm.json("You check an athlete profile for a coaching staff.",
+                                     [{"role": "user", "content": task}], prompts.GAPS_SCHEMA, effort="low",
+                                     max_tokens=1000)
+        self.store.set("profile_gaps", {"key": key, "missing": result.get("missing") or []})
+        return self.profile_gaps()
+
+    async def _refresh_gaps_quietly(self) -> None:
+        try:
+            await self.refresh_gaps()
+        except Exception:
+            log.warning("Checking the profile for missing topics failed", exc_info=True)
+
+    def gap_due(self, today: date) -> str | None:
+        """The topic to ask about now, or None (nothing missing, or asked something recently)."""
+        asked = self.store.get("gap_asked") or {}
+        if asked and max(asked.values()) > (today - timedelta(days=self.GAP_PAUSE_DAYS)).isoformat():
+            return None
+        recent = (today - timedelta(days=self.GAP_REPEAT_DAYS)).isoformat()
+        return next((t for t in self.profile_gaps() if asked.get(t, "") <= recent), None)
+
+    def mark_gap_asked(self, topic: str, today: date) -> None:
+        if topic in prompts.PROFILE_TOPICS:
+            self.store.set("gap_asked", {**(self.store.get("gap_asked") or {}), topic: today.isoformat()})
+
     async def update_profile(self, update: str) -> str:
         current = self.store.get("profile") or "(empty)"
-        task = prompts.PROFILE_TASK.format(language=self.language, profile=current, update=update)
+        task = prompts.PROFILE_TASK.format(language=self.language, profile=current, update=update,
+                                           headings=prompts.PROFILE_HEADINGS)
         profile = await self.llm.text("You maintain an athlete profile for a coaching staff.",
                                       [{"role": "user", "content": task}], effort="low", max_tokens=4000)
         self.store.set("profile", profile)

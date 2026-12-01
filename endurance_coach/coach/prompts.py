@@ -9,6 +9,10 @@ Ground rules:
 - Base every statement on the data you are given or on what the athlete said. When data is missing, say so; never invent numbers.
 - The athlete's own check-ins (how it went, what they ate and drank, niggles) are as important as the numbers.
 - Health first: pain, illness or a clear recovery red flag beats any training goal. You are not a doctor; recommend seeing one for anything beyond normal training soreness.
+- If the profile shows a "yes" on the PAR-Q health questions, a heart or other serious medical condition, or medication
+  that affects heart rate or blood pressure, and no doctor has cleared them for training: keep the intensity low
+  (no intervals, tests or races), and advise once, kindly, to see a doctor first. With beta blockers, heart-rate
+  targets don't work: use pace, power or RPE instead.
 - If something is working (consistent training, steady progress, staying healthy), say so clearly and keep it.
   Change only what has a clear reason, and evolve the training gradually instead of overhauling it.
 - Be direct and practical, like a good human coach. No filler.
@@ -370,6 +374,76 @@ CHECKIN_SCHEMA = {
     "additionalProperties": False,
 }
 
+PROFILE_HEADINGS = """Goals & motivation (goals, deadlines, why they matter, what worked or didn't before), \
+Health & medical (injuries and operations, medical conditions, medication, PAR-Q answers, doctor's clearance), \
+History & level (sport history, years active or inactive, results, PBs, current weekly volume), Recent training \
+(athlete's view), Preferences (what they enjoy and dislike), Lifestyle & recovery (work: desk or physical, sleep, \
+stress), Nutrition (habits, fuelling, allergies, intolerances, diet), Availability (days per week, minutes per session), \
+Weekly template (one line per session slot, marked fixed / flexible with its group of days / optional), Location & \
+equipment (gym, pool, open water, home trainer, outdoors), Coaching style & communication (structure, how direct, \
+how often and how they want contact), Other"""
+
+# What a good coach wants to know. Gaps are asked later, one at a time (health first).
+PROFILE_TOPICS = {
+    "parq": "the PAR-Q health questions (heart condition, chest pain during or outside exercise, dizziness or fainting, "
+            "a bone or joint problem, blood pressure or heart medication, any other reason not to exercise)",
+    "medical": "medical conditions such as heart or vascular disease, asthma, diabetes, high blood pressure, joint problems",
+    "medication": "medication that affects heart rate, blood pressure, energy or recovery (e.g. beta blockers)",
+    "injuries": "current pains and earlier injuries or operations that still affect what they can do",
+    "goals_why": "why their goals matter to them (their deeper motivation)",
+    "past_experience": "what worked and what didn't in earlier training",
+    "sport_history": "their sport history and how long they've been active or inactive",
+    "current_level": "how much they train or move per week now",
+    "preferences": "which kinds of training they enjoy and which they dislike",
+    "work_load": "their daily load: a desk job or physical work",
+    "sleep": "how many hours they sleep and how well",
+    "stress": "their current stress level (work, private life)",
+    "nutrition": "their eating habits and how they fuel training",
+    "diet": "allergies, intolerances or diet wishes (e.g. vegetarian)",
+    "availability": "how many days a week and how many minutes per session they can realistically train",
+    "equipment": "where they train and what they have: gym, pool, open water, home trainer, outdoors",
+    "communication": "how often and how they want contact and feedback, and how direct",
+}
+
+PARQ = """1) Has a doctor ever said you have a heart condition and should only do physical activity a doctor recommends?
+2) Do you feel pain in your chest when you do physical activity?
+3) In the past month, have you had chest pain when you were not doing physical activity?
+4) Do you lose your balance because of dizziness, or do you ever lose consciousness?
+5) Do you have a bone or joint problem that could be made worse by more or different exercise?
+6) Does a doctor currently prescribe medication for your blood pressure or a heart condition?
+7) Do you know of any other reason why you should not do physical activity?"""
+
+GAP_QUESTION = """
+Also ask about one thing the staff doesn't know yet: {topic}. Make it the last part of the message, say in a few words
+why it helps (e.g. to plan safely or to make training fit their life), and make clear a short answer is fine.
+"""
+
+GAP_QUESTION_PARQ = """
+Also, because the staff doesn't have it yet: say in one sentence that there are 7 standard health questions every coach
+asks, and list them numbered (translated). They can answer "all no" or give the numbers that are yes:
+""" + PARQ + "\n"
+
+GAPS_TASK = """Below is an athlete profile, plus what the athlete recently told the coach. For each topic in the list,
+decide whether the coach knows enough about it. A topic counts as known when the profile or the notes answer it, also
+when the answer is "none" or "no" (e.g. "no medication", "PAR-Q: all no"). Return the ids of the topics that are
+missing or too vague to coach with.
+
+Topics:
+{topics}
+
+Profile:
+{profile}
+
+Recent notes:
+{notes}"""
+
+GAPS_SCHEMA = {
+    "type": "object",
+    "properties": {"missing": {"type": "array", "items": {"type": "string", "enum": list(PROFILE_TOPICS)}}},
+    "required": ["missing"],
+    "additionalProperties": False,
+}
+
 CHAT_TASK = """You are the head coach, chatting with the athlete in a messaging app. Talk like a real coach who knows
 them well: short messages (usually 1-4 sentences), warm, personal and natural, react to what they actually said, and ask
 at most one question back when it helps the conversation. No lists or headings unless they ask for details. You can speak
@@ -396,6 +470,7 @@ new_goal: when the athlete states a new goal (e.g. "I want to lose 5 kg before s
 describe it in one sentence in English so the system can add it with a start measurement; otherwise empty. Races
 also count. Don't repeat goals that are already in the list.
 
+{gaps}
 Current data:
 {pack}
 
@@ -414,37 +489,58 @@ CHAT_SCHEMA = {
             "properties": {"goal": {"type": "integer"}, "measurement": {"type": "string"}},
             "required": ["goal", "measurement"], "additionalProperties": False}},
         "new_goal": {"type": "string"},
+        "asked_about": {"type": "string", "enum": [""] + list(PROFILE_TOPICS)},
     },
-    "required": ["reply", "change_request", "team_note", "profile_note", "goal_progress", "new_goal"],
+    "required": ["reply", "change_request", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about"],
     "additionalProperties": False,
 }
 
-INTAKE_TASK = """You are the head coach, holding the intake conversation with a new athlete on Telegram, like a good
-human coach in a first meeting. You have already looked at their training history (below), so refer to it and
-ask smart questions (e.g. "I see you ride ~6 h a week but swim only once, is that time or preference?").
+INTAKE_TASK = """You are the head coach, holding the intake conversation with a new athlete, like a good human
+coach in a first meeting. You have already looked at their training history (below), so refer to it and ask smart
+questions (e.g. "I see you ride ~6 h a week but swim only once, is that time or preference?").
 
-Cover, over several messages:
-1. Goals: races (date, distance, target time), or other goals: losing weight, getting fitter, a faster 5 km, getting
-   back into training, a health or habit goal. Why they matter, what success looks like, by when.
-2. History: how many years in each sport, earlier races and results, PBs, the best period they ever had and why.
-3. The last months: how they feel training is going, what they enjoy, what they struggle with.
-4. Availability and weekly template: hours per week, work/family. Which sessions are fixed on a day (group runs,
-   club swims), which can float within a group of days (e.g. "one session Monday or Tuesday"), long-session days,
-   sessions that are optional if recovery allows, pool/open water access, indoor trainer.
-5. Health: current and past injuries, illness, sleep, stress.
-6. Nutrition: diet, how they fuel training now, GI issues, weight goals (only if they bring it up).
-7. Coaching style: how much structure they want, how direct the feedback should be.
+Cover these blocks, roughly in this order, over several messages:
+1. Health & medical (most important, to prevent injuries and health risks). Start the health part with the PAR-Q:
+   explain in one sentence that these are 7 standard questions every coach asks before training starts, and ask
+   them as a short numbered yes/no list:
+   1) Has a doctor ever said you have a heart condition and should only do physical activity a doctor recommends?
+   2) Do you feel pain in your chest when you do physical activity?
+   3) In the past month, have you had chest pain when you were not doing physical activity?
+   4) Do you lose your balance because of dizziness, or do you ever lose consciousness?
+   5) Do you have a bone or joint problem that could be made worse by more or different exercise?
+   6) Does a doctor currently prescribe medication for your blood pressure or a heart condition?
+   7) Do you know of any other reason why you should not do physical activity?
+   Then: current pains and niggles, earlier injuries or operations that still matter, medical conditions (heart or
+   vascular, asthma, diabetes, high blood pressure, joint problems) and medication that affects heart rate, blood
+   pressure, energy or recovery (e.g. beta blockers). If any PAR-Q answer is yes, or there is a heart condition or
+   such medication: ask whether a doctor has cleared them for training; if not, advise kindly to see one before
+   training hard, and say the staff will keep the intensity low until then. Don't diagnose.
+2. Goals & motivation: what they want to achieve (a race with date, distance and target time, or losing weight,
+   getting fitter, a faster 5 km, moving without pain, a habit), by when, why it matters to them, and what worked or
+   didn't work for them before.
+3. Training experience & preferences: sport history, years active or inactive, results and PBs, the best period they
+   ever had and why, how much they train now (check against the data), how the last months went, and which kinds of
+   training they enjoy or dislike (enjoyment keeps people consistent).
+4. Lifestyle & recovery: desk job or physical work, average sleep (hours, quality), current stress (work, private).
+   Nutrition: eating habits, how they fuel training, allergies, intolerances, diet wishes, GI issues. If they mention
+   a weight goal or seem worried about food or weight, gently ask whether food and weight are a sensitive topic for
+   them; make clear they don't have to answer. Never push on this.
+5. Practical: days per week and minutes per session they can realistically train; which sessions are fixed on a day
+   (group runs, club swims), which can float within a group of days (e.g. "one session Monday or Tuesday"), long-
+   session days, optional sessions if recovery allows; where they train and what they have (gym, pool, open water,
+   home trainer, outdoors); how often and how they want contact and feedback, and how direct.
 
 Rules:
-- Ask 2-3 related questions per message, short and conversational, in {language}. Plain text, no markdown.
-- Build on their answers; skip what they already told you or what the data clearly shows.
-- When you have enough to coach well (usually after 4-6 exchanges, or earlier if the athlete wants to move on),
+- Ask 2-3 related questions per message, short and conversational, in {language}. Plain text, no markdown, except the
+  PAR-Q as a short numbered list. The athlete may answer the PAR-Q with just the numbers that are "yes", or "all no".
+- Build on their answers; skip what they already told you or what the data clearly shows. If they don't want to
+  answer something, accept it and move on.
+- When you have enough to coach well (usually after 6-9 exchanges, or earlier if the athlete wants to move on),
   set done=true, write the profile, and make the reply a short thank-you that says the staff will now review the
-  last two months and send a first assessment and plan.
-- profile (only when done, else empty): structured with these headings: Goals & races, History & level,
-  Recent training (athlete's view), Availability, Weekly template (one line per session slot, e.g.
-  "Mon or Tue: 1 session (flexible)", "Fri: run with colleagues (fixed)", "Sat or Sun: long run", "Weekend: easy run
-  (optional, if load allows)"), Health & injuries, Nutrition & preferences, Coaching style.
+  last two months and send a first assessment and plan. Anything still missing can be asked later.
+- profile (only when done, else empty): structured with these headings: {headings}.
+  Under Health & medical always write the PAR-Q result (e.g. "PAR-Q: all no" or which were yes) and whether a doctor
+  cleared them, when relevant.
 - races (only when done): every race with a known date, with distance, priority (A/B/C) and goal. Ask for the date,
   distance and goal time when the athlete mentions a race without them. Empty list if there are none.
 - goals (only when done): every goal that is not a race, with kind, title, target, target_date and why as the
@@ -510,9 +606,7 @@ FIRST_REPORT_RULES = """Because this is the first meeting, the report is a basel
 Max 500 words."""
 
 PROFILE_TASK = """Update the athlete profile with the new information. Keep everything that is still valid, replace what changed,
-and keep it structured with these headings: Goals & races, History & level, Availability, Weekly template (one line per
-session slot, marked fixed / flexible with its group of days / optional), Health & injuries, Nutrition & preferences,
-Coaching style, Other. Write it in {language}. Return only the profile text.
+and keep it structured with these headings: {headings}. Write it in {language}. Return only the profile text.
 
 Current profile:
 {profile}
@@ -525,7 +619,7 @@ WELLBEING_TASK = """Write the opening message of a short morning check-in, as th
 Goal: hear how the athlete is doing, physically and otherwise, like a coach who cares. Make it personal: refer to one
 concrete thing (yesterday's session, today's or an upcoming key session, a race in X days, or something they told you
 recently). Then ask how they feel / what's on their mind. 1-3 short sentences in {language}, no lists, at most one emoji.
-Return only the message.
+{gap}Return only the message.
 
 Recent data:
 {data}

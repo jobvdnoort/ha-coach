@@ -266,6 +266,8 @@ class CoachBot:
         except Exception:
             log.exception("Could not start the Home Assistant panel")
             self.panel = None
+        if self.store.get("profile"):
+            app.create_task(self.staff._refresh_gaps_quietly())
         if self.chat_id and not self.store.get("greeted"):
             self.store.set("greeted", True)
             await self.send(app.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
