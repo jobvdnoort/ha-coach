@@ -363,6 +363,7 @@ class CoachBot:
         """Evening check: was a planned session not done today? Then ask if everything is OK."""
         if self.staff.intake_active() or self.reviewing():
             return
+        await self.staff.sync_calendar(self.today(), self.today())
         today = self.today().isoformat()
         planned = [w for w in self.store.scheduled_on(today)
                    if not w["optional"] and not w["missed_asked"] and (not w["flex_until"] or w["flex_until"] <= today)]
@@ -588,6 +589,8 @@ class CoachBot:
 
     async def offer_leftovers(self, bot, plan_id: int) -> None:
         """Sessions of an earlier plan that the new one didn't replace stay, unless the athlete says remove them."""
+        plan = self.store.plan(plan_id)
+        await self.staff.sync_calendar(self.today(), date.fromisoformat(plan["end_date"]))
         rows = self.staff.leftovers(plan_id, self.today())
         if not rows:
             return
