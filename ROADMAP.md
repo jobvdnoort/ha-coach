@@ -1,0 +1,122 @@
+# Roadmap: versie 1.0.0
+
+Doel: de add-on is te gebruiken zonder Telegram, met een AI-aanbieder naar keuze,
+en heeft een configuratiescherm dat je snapt zonder de code te lezen.
+
+Status: **gepland**. Nog niets hiervan is gebouwd.
+
+---
+
+## 1. Info-pagina en uiterlijk
+
+- [ ] `icon.png` en `logo.png` toevoegen, zodat de add-on in de store en op de Info-tab een eigen plaatje heeft.
+- [ ] `README.md` herschrijven als echte voorstelpagina: wat de coach doet, het team (sportwetenschapper,
+      herstel-, voedings-, zwem-, fiets-, loop-, triatlon-, kracht- en mentale coach), een week in het leven
+      van de coach (check-ins, ochtendvraag, staff meeting, plan in intervals.icu) en schermafbeeldingen.
+      Plaatjes via een vaste URL, omdat de Info-tab relatieve paden niet altijd laadt.
+- [ ] De beschrijving noemt geen specifieke AI-aanbieder meer ("powered by intervals.icu and AI").
+
+## 2. App in het zijmenu, met chat
+
+- [ ] Add-on krijgt een paneel in het Home Assistant-zijmenu (`ingress`, eigen icoon en titel "Coach").
+- [ ] In dat paneel een chatvenster: hetzelfde gesprek als op Telegram, dus check-ins, ochtendvraag,
+      planbespreking en knoppen werken ook daar.
+- [ ] Telegram wordt optioneel. Zonder Telegram-gegevens draait de coach alleen in het paneel.
+- [ ] Later, los van 1.0: een dashboard-kaart (Lovelace card) met het plan van vandaag en de laatste
+      berichten. Dat vraagt een aparte JavaScript-kaart, daarom eerst het paneel.
+
+## 3. Configuratiescherm opnieuw ingedeeld
+
+Alle velden krijgen een leesbare naam en een uitlegregel onder het veld (via vertalingen in het Engels en
+Nederlands), dus geen `_` meer in beeld. Velden die bij elkaar horen staan in een groep:
+
+| Groep | Velden | Verplicht |
+|---|---|---|
+| **Telegram** | Bot-token, Chat-ID | Nee, samen of allebei leeg |
+| **intervals.icu** | API-sleutel, Atleet-ID | Ja |
+| **AI** | Aanbieder (keuzelijst), API-sleutel | Ja |
+| **Coach** | Taal, Tijdzone, team | Ja |
+| **Planning** | Meetingdagen, meetingtijd, ochtendtijd, ochtendvragen, avondcheck, herinneringen | Ja |
+| **Trainingsdoelen** | per sport, zie punt 5 | Ja |
+| **intervals.icu-notities** | Notities naar intervals.icu schrijven | Ja |
+
+Losse wijzigingen:
+
+- [ ] **Taal**: keuzelijst (English, Nederlands, Deutsch, Français, Español, Italiano). Bepaalt de taal van
+      alle coaches, knoppen en kalendernotities.
+- [ ] **Tijdzone**: keuzelijst, standaard "Zelfde als Home Assistant".
+- [ ] **Polling**: standaard 25 minuten (was 10).
+- [ ] **Ochtendtijd**: standaard 08:00 (was 06:30).
+- [ ] **Meetingdagen**: uitleg erbij: "Op deze dagen houdt het team de weekmeeting direct na je lange
+      training. Is er geen lange training, dan volgt de meeting de dag erna op de meetingtijd."
+- [ ] **Fallback meeting time** heet voortaan **Meetingtijd zonder lange training**, met dezelfde uitleg.
+- [ ] **Planbespreking**: leesbare keuzes ("Sessie voor sessie" / "Alles tegelijk") met uitleg.
+- [ ] **Notities naar intervals.icu schrijven**: blijft, standaard aan.
+- [ ] Bestaande instellingen uit 0.9 worden bij de eerste start overgenomen, zodat niemand opnieuw hoeft in
+      te vullen.
+
+## 4. Meerdere AI-aanbieders
+
+- [ ] Keuze uit **Anthropic, Mistral, OpenAI en Google Gemini**, elk met een eigen API-sleutel.
+- [ ] Modelkeuze uit een lijst met per model:
+      - prijsindicatie (€ goedkoop, €€ midden, €€€ duur),
+      - een label **Aanbevolen voor coaching** bij het model dat de planning en meetings het best doet.
+- [ ] Het configuratiescherm van Home Assistant kan een tweede keuzelijst niet laten afhangen van de eerste.
+      Daarom: aanbieder en sleutel in de configuratie, het model kiezen in het paneel (punt 2), waar de lijst
+      wel per aanbieder verandert. Zonder keuze gebruikt de coach het aanbevolen model van die aanbieder.
+- [ ] Een tussenlaag in de code zodat de coaches niet weten welke aanbieder er draait. Functies die alleen bij
+      één aanbieder bestaan (zoals prompt caching) gebruikt de coach waar ze er zijn.
+- [ ] Prijzen en aanbevelingen worden bij het bouwen gecontroleerd en in de documentatie gedateerd.
+
+## 5. Trainingsdoelen per sport
+
+`run_target` wordt **Trainingsdoelen**, met per sport een keuze:
+
+| Sport | Keuzes |
+|---|---|
+| Zwemmen | tempo per 100 m, of hartslag |
+| Fietsen | vermogen, of hartslag |
+| Lopen | tempo per km, of hartslag |
+
+Per sport ook **zone** (bijv. "Z2") of **bereik** (bijv. "4:45-5:00/km", "200-220 W").
+De workouts in intervals.icu gebruiken die vorm. `heart_rate_guidance` blijft bestaan.
+
+## 6. Lange training past zich aan
+
+- [ ] **Lange training (minuten)** staat standaard op **Automatisch**: de coach kijkt naar je langste
+      trainingen van de afgelopen 6 tot 8 weken. Wie al vaker 2 uur traint, krijgt geen grens van 90 minuten.
+- [ ] Een vaste waarde invullen kan nog steeds.
+
+## 7. Atleetlogboek: wat de hele staf moet weten
+
+Nu: wat je tegen de bot zegt komt als teamnotitie of profielnotitie bij **alle** coaches terecht, ook bij de
+voedings- en herstelcoach. Maar teamnotities verdwijnen na 4 weken, en een blessure is niet als blessure
+herkenbaar.
+
+Nieuw:
+
+- [ ] Een **logboek** met soorten: blessure, ziekte, welzijn (slaap, stress, werk), beschikbaarheid
+      (vakantie, drukke week) en voeding.
+- [ ] Elk punt heeft een status: **actief** of **opgelost**. Actieve punten blijven bij alle coaches in beeld
+      tot ze opgelost zijn, hoe lang dat ook duurt.
+- [ ] De coach vraagt bij een actief punt na een paar dagen hoe het gaat, en sluit het als het over is.
+- [ ] De planning houdt rekening met actieve punten (minder belasting bij een blessure, geen sessies tijdens
+      vakantie).
+- [ ] Bekijken en aanpassen via `/log` op Telegram en in het paneel.
+
+## 8. Documentatie
+
+- [ ] `DOCS.md` bijgewerkt voor alle nieuwe instellingen, met uitleg over aanbieders, modellen en kosten.
+- [ ] `CHANGELOG.md` met een sectie 1.0.0 en welke instellingen hernoemd zijn.
+
+---
+
+## Volgorde van bouwen
+
+1. Configuratie: groepen, vertalingen, keuzelijsten, nieuwe standaardwaarden, overnemen van oude instellingen (3)
+2. Info-pagina, icoon en logo (1)
+3. Trainingsdoelen per sport en automatische lange training (5, 6)
+4. Atleetlogboek (7)
+5. Tussenlaag voor AI-aanbieders, daarna Mistral, OpenAI en Gemini (4)
+6. Paneel met chat, Telegram optioneel, modelkeuze in het paneel (2, 4)
+7. Documentatie (8)
