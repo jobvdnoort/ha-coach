@@ -99,7 +99,7 @@ Is een PAR-Q-antwoord "ja", heb je een hartaandoening of medicijnen die je harts
 - **Avondcheck**: 's avonds kijkt de coach of de trainingen van vandaag gedaan zijn. Zo niet, dan vraagt hij of alles goed is. Zeg je bijvoorbeeld "schuif hem naar morgen", dan maakt hij een aangepast plan voor je.
 - **Herinnering**: geef je geen antwoord op een check-in, dan vraagt de coach het een paar uur later nog één keer. Nooit 's nachts.
 - **Weekvergadering**: na je lange training op een meetingdag vergadert het team. Was er geen lange training, dan op de laatste meetingdag op de meetingtijd. Je krijgt een terugblik en een plan voor de volgende week.
-- **Het plan doorlopen**: de coach laat de trainingen één voor één zien. Zeg "ok" (of tik ✅ Akkoord) en de training staat direct in je intervals.icu-kalender, als gestructureerde training voor je horloge. Stel een vraag of zeg wat je anders wilt ("10 minuten korter", "kan dit op donderdag?") en je krijgt een aangepaste versie. "De rest ook akkoord" zet de overige trainingen er in één keer in. Zonder jouw akkoord komt er niets in je kalender.
+- **Het plan doorlopen**: de coach laat de trainingen één voor één zien. Zeg "ok" (of tik ✅ Akkoord) en de training staat direct in je intervals.icu-kalender, als gestructureerde training voor je horloge. Stel een vraag of zeg wat je anders wilt ("10 minuten korter", "kan dit op donderdag?") en je krijgt een aangepaste versie. "De rest ook akkoord" zet de overige trainingen er in één keer in. Zonder jouw akkoord komt er niets in of uit je kalender: een goedgekeurde training vervangt alleen de vorige versie van dezelfde training (zelfde dag, zelfde sport). Blijven er trainingen uit je vorige plan over, dan vraagt de coach of ze mogen blijven staan. `/herstel` (of `/restore`, of gewoon "zet mijn trainingen terug") zet terug wat de coach heeft vervangen.
 - **Plan aanpassen**: kan altijd, ook als het al in je kalender staat. Zeg het gewoon ("deze week geen woensdag"), gebruik `/change <wat>`, of tik op **✏️ Plan aanpassen**. Bij akkoord worden de oude trainingen vanaf vandaag vervangen; voorbije dagen blijven staan.
 
 ### Vaste, flexibele en optionele trainingen
@@ -194,7 +194,7 @@ Commando's werken in Telegram (tik op **/** of de menuknop voor de lijst met uit
 | `/fixed` | Je vaste wekelijkse trainingen; `/fixed <omschrijving>` voegt toe. |
 | `/status` | Fitheid, vermoeidheid, vorm en het volume van deze week. |
 | `/profile` | Wat de coach van je weet; `/profile <tekst>` voegt iets toe. |
-| `/meeting` | De weekvergadering nu houden (terugblik + nieuw plan). |
+| `/meeting` | De weekvergadering nu houden (terugblik + nieuw plan). Loopt je plan nog een paar dagen (midden in de week), dan is het een **check**: het team kijkt hoe je week gaat, je plan blijft staan en je krijgt hooguit een voorstel voor een aanpassing (✅ Aanpassen / 👍 Laat maar zo). `/meeting nieuw` maakt toch een nieuw plan. |
 | `/checkin` | Opnieuw inchecken over je laatste training. |
 | `/skip` | De openstaande check-in overslaan. |
 | `/intake` | De intake opnieuw doen. |
@@ -317,7 +317,7 @@ Is a PAR-Q answer "yes", do you have a heart condition or medication that affect
 - **Evening check**: in the evening the coach looks whether today's sessions were done. If not, it asks if everything is OK. Say e.g. "move it to tomorrow" and it makes an adjusted plan for you.
 - **Reminder**: no answer to a check-in? The coach asks once more a few hours later. Never at night.
 - **Weekly meeting**: after your long session on a meeting day the team meets. No long session? Then on the last meeting day at the meeting time. You get a review and a plan for next week.
-- **Going through the plan**: the coach shows the sessions one at a time. Say "ok" (or tap ✅ OK) and the session goes straight into your intervals.icu calendar, as a structured workout for your watch. Ask a question or say what you'd like different ("10 minutes shorter", "can this be on Thursday?") and you get an adjusted version. "The rest is fine too" puts the remaining sessions in at once. Nothing goes on your calendar without your approval.
+- **Going through the plan**: the coach shows the sessions one at a time. Say "ok" (or tap ✅ OK) and the session goes straight into your intervals.icu calendar, as a structured workout for your watch. Ask a question or say what you'd like different ("10 minutes shorter", "can this be on Thursday?") and you get an adjusted version. "The rest is fine too" puts the remaining sessions in at once. Nothing goes on or comes off your calendar without your approval: an approved session only replaces the earlier version of that same session (same day, same sport). If sessions from your previous plan are left over, the coach asks whether to keep them. `/restore` (or just "put my sessions back") puts back what the coach replaced.
 - **Changing a plan**: always possible, also when it's already in your calendar. Just say it ("no Wednesday this week"), use `/change <what>`, or tap **✏️ Change this plan**. On approval the old sessions from today on are replaced; past days stay.
 
 ### Fixed, flexible and optional sessions
@@ -412,7 +412,7 @@ Commands work in Telegram (tap **/** or the menu button for the list with explan
 | `/fixed` | Your fixed weekly sessions; `/fixed <description>` adds one. |
 | `/status` | Fitness, fatigue, form and this week's volume. |
 | `/profile` | What the coach knows about you; `/profile <text>` adds something. |
-| `/meeting` | Hold the weekly meeting now (review + new plan). |
+| `/meeting` | Hold the weekly meeting now (review + new plan). While your plan still has a few days to go (mid-week) it's a **check**: the team looks at how your week is going, your plan stays and at most you get a proposed change (✅ Change it / 👍 Keep it as it is). `/meeting new` makes a new plan anyway. |
 | `/checkin` | Check in on your latest training again. |
 | `/skip` | Skip the open check-in. |
 | `/intake` | Redo the intake. |

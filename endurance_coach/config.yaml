@@ -1,5 +1,5 @@
 name: Endurance Coach
-version: "1.0.0"
+version: "1.0.1"
 slug: endurance_coach
 description: AI triathlon coaching staff, powered by your intervals.icu data
 arch:

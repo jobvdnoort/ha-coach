@@ -501,12 +501,13 @@ class Staff:
         self.store.set("memory", memory[-12:])
 
     # --- weekly meeting --------------------------------------------------------
-    async def _coach_report(self, role: str, pack_block: dict, analyst: str | None, initial: bool = False) -> str:
+    async def _coach_report(self, role: str, pack_block: dict, analyst: str | None, initial: bool = False,
+                            check: bool = False) -> str:
         title, _, task, _ = prompts.ROLES[role]
         content = [pack_block]
         if analyst:
             content.append({"type": "text", "text": f"Sports scientist report:\n{analyst}"})
-        note = f"{prompts.FIRST_MEETING_NOTE}\n\n" if initial else ""
+        note = f"{prompts.FIRST_MEETING_NOTE}\n\n" if initial else f"{prompts.CHECK_NOTE}\n\n" if check else ""
         content.append({"type": "text", "text": f"{note}You are the {title}. {task}"})
         return await self.llm.text(self.system(), [{"role": "user", "content": content}], effort="medium", max_tokens=6000)
 
@@ -555,6 +556,29 @@ class Staff:
         self._remember(result["memory_notes"], today)
         self.store.record_meeting(week_key(today), plan_id)
         return plan_id
+
+    async def hold_check(self, today: date, plan_id: int, progress=None) -> dict:
+        """Mid-week check: the team looks at how the current plan is going. No new plan; at most a proposed change."""
+        plan = self.store.plan(plan_id)
+        end = date.fromisoformat(plan["end_date"])
+        pack = await build_pack(self.iv, self.store, today, today, end)
+        pack_block = {"type": "text", "text": f"Data pack (JSON):\n{pack_json(pack)}", "cache_control": {"type": "ephemeral"}}
+        if progress:
+            await progress(self.t("🗣️ The team is looking at how your week is going…"))
+        roles = list(self.team)
+        reports = await asyncio.gather(*(self._coach_report(r, pack_block, None, check=True) for r in roles))
+        minutes = dict(zip(roles, reports))
+        remaining = "\n".join(f"- {w['date']} {w['sport']} {w['name']} {w['duration_min']} min"
+                               for w in self.store.workouts(plan_id)
+                               if w["event_id"] and w["date"] >= today.isoformat()) or "(none)"
+        staff_txt = "\n\n".join(f"### {prompts.ROLES[r][0]}\n{t}" for r, t in minutes.items())
+        task = prompts.CHECK_TASK.format(start=plan["start_date"], end=plan["end_date"], remaining=remaining)
+        result = await self.llm.json(
+            self.system(),
+            [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}],
+            prompts.CHECK_SCHEMA, effort="high", max_tokens=6000)
+        self._remember(result.get("memory_notes", ""), today)
+        return {**result, "minutes": minutes}
 
     @staticmethod
     def _clean_workouts(workouts: list[dict], start: date, end: date) -> list[dict]:
@@ -619,41 +643,98 @@ class Staff:
         self._remember(result["memory_notes"], today)
         return new_id
 
-    def replaces_calendar(self, plan_id: int, today: date) -> bool:
+    def _old_versions(self, plan_id: int, today: date, day: str | None = None, sport: str | None = None) -> list:
+        """Calendar workouts of earlier plans in this plan's days (from today on), optionally one day and sport."""
         plan = self.store.plan(plan_id)
-        return self.store.db.execute(
-            "SELECT 1 FROM workouts WHERE event_id IS NOT NULL AND plan_id<>? AND date>=? AND date<=? LIMIT 1",
-            (plan_id, max(plan["start_date"], today.isoformat()), plan["end_date"])).fetchone() is not None
+        rows = self.store.db.execute(
+            "SELECT * FROM workouts WHERE event_id IS NOT NULL AND plan_id<? AND date>=? AND date<=? ORDER BY date, id",
+            (plan_id, max(plan["start_date"], today.isoformat()), plan["end_date"])).fetchall()
+        group = lambda t: SPORT_GROUP.get(t or "", t)  # noqa: E731
+        return [w for w in rows if (day is None or w["date"] == day) and (sport is None or group(w["sport"]) == group(sport))]
 
-    async def clear_old_versions(self, plan_id: int, today: date) -> list[str]:
-        """Removes calendar workouts of earlier versions in this plan's days (from today on). Runs once per plan."""
-        if self.store.get(f"cleared:{plan_id}"):
-            return []
+    def replaces_calendar(self, plan_id: int, today: date) -> bool:
+        return bool(self._old_versions(plan_id, today))
+
+    def leftovers(self, plan_id: int, today: date) -> list:
+        """Earlier-version workouts still on the calendar next to this plan's sessions."""
+        return self._old_versions(plan_id, today)
+
+    async def _remove(self, rows: list, plan_id: int, today: date) -> list[str]:
         errors = []
-        plan = self.store.plan(plan_id)
-        from_day = max(plan["start_date"], today.isoformat())
-        old = self.store.db.execute(
-            "SELECT * FROM workouts WHERE event_id IS NOT NULL AND plan_id<>? AND date>=? AND date<=?",
-            (plan_id, from_day, plan["end_date"])).fetchall()
-        if old:
-            done_today = {SPORT_GROUP.get(a.get("type", ""), a.get("type"))
-                          for a in await self.iv.activities(today.isoformat(), today.isoformat())}
-            for w in old:
-                if w["date"] == today.isoformat() and SPORT_GROUP.get(w["sport"], w["sport"]) in done_today:
-                    continue  # already trained today: keep it as the record
-                try:
-                    await self.iv.delete_event(w["event_id"])
-                except Exception as e:
-                    if "404" not in str(e):  # already deleted by hand is fine
-                        log.exception("Deleting old workout %s failed", w["id"])
-                        errors.append(f"remove old {w['date']} {w['name']}: {e}")
-                        continue
-                self.store.set_event_id(w["id"], None)
-            for pid in {w["plan_id"] for w in old}:
+        if not rows:
+            return errors
+        done_today = {SPORT_GROUP.get(a.get("type", ""), a.get("type"))
+                      for a in await self.iv.activities(today.isoformat(), today.isoformat())}
+        for w in rows:
+            if w["date"] == today.isoformat() and SPORT_GROUP.get(w["sport"], w["sport"]) in done_today:
+                continue  # already trained today: keep it as the record
+            try:
+                await self.iv.delete_event(w["event_id"])
+            except Exception as e:
+                if "404" not in str(e):  # already deleted by hand is fine
+                    log.exception("Deleting old workout %s failed", w["id"])
+                    errors.append(f"remove old {w['date']} {w['name']}: {e}")
+                    continue
+            self.store.mark_removed(w["id"], plan_id)
+        for pid in {w["plan_id"] for w in rows}:
+            still = self.store.db.execute("SELECT 1 FROM workouts WHERE plan_id=? AND event_id IS NOT NULL AND date>=? "
+                                          "LIMIT 1", (pid, today.isoformat())).fetchone()
+            if not still:
                 self.store.set_plan_status(pid, "superseded")
-        if not errors:
-            self.store.set(f"cleared:{plan_id}", True)
         return errors
+
+    async def replace_same_slot(self, plan_id: int, w, today: date) -> list[str]:
+        """The athlete approved new session w: only the earlier version of that same session (same day, same sport)
+        leaves the calendar. Nothing else is ever removed without the athlete asking."""
+        return await self._remove(self._old_versions(plan_id, today, w["date"], w["sport"]), plan_id, today)
+
+    async def remove_leftovers(self, plan_id: int, today: date) -> list[str]:
+        """Only when the athlete taps 'remove': the remaining earlier-version workouts in this plan's days."""
+        return await self._remove(self.leftovers(plan_id, today), plan_id, today)
+
+    async def restore_removed(self, today: date) -> tuple[int, list[str]]:
+        """Puts back the workouts the bot took off the calendar (from today on) and takes the sessions that replaced
+        them (same day and sport) off again. Plans being discussed are stopped."""
+        group = lambda t: SPORT_GROUP.get(t or "", t)  # noqa: E731
+        # Per day and sport only the most recently removed version comes back (not every older layer).
+        latest: dict = {}
+        for w in self.store.removed_workouts(today.isoformat()):
+            key = (w["date"], group(w["sport"]))
+            latest[key] = max(latest.get(key, 0), w["removed_by"])
+        rows = []
+        for w in self.store.removed_workouts(today.isoformat()):
+            if w["removed_by"] == latest[(w["date"], group(w["sport"]))]:
+                rows.append(w)
+            else:
+                self.store.update_workout(w["id"], removed_by=None)
+        errors, restored = [], 0
+        for w in rows:
+            for n in self.store.db.execute(
+                    "SELECT * FROM workouts WHERE plan_id=? AND event_id IS NOT NULL AND date=?",
+                    (w["removed_by"], w["date"])).fetchall():
+                if group(n["sport"]) != group(w["sport"]):
+                    continue
+                try:
+                    await self.iv.delete_event(n["event_id"])
+                except Exception as e:
+                    if "404" not in str(e):
+                        errors.append(f"remove {n['date']} {n['name']}: {e}")
+                        continue
+                self.store.update_workout(n["id"], event_id=None, approved=0, review_state="skipped")
+            try:
+                await self.write_workout(w)
+            except Exception as e:
+                log.exception("Restoring workout %s failed", w["id"])
+                errors.append(f"{w['date']} {w['name']}: {e}")
+                continue
+            self.store.update_workout(w["id"], removed_by=None)
+            self.store.set_plan_status(w["plan_id"], "written")
+            restored += 1
+        for pid in {w["removed_by"] for w in rows}:
+            plan = self.store.plan(pid)
+            if plan and plan["status"] == "draft":
+                self.store.set_plan_status(pid, "discarded")
+        return restored, errors
 
     async def write_workout(self, w) -> None:
         head, name = [], w["name"]
@@ -669,13 +750,14 @@ class Staff:
         self.store.set_event_id(w["id"], str(ev.get("id", "?")))
 
     async def write_plan(self, plan_id: int, today: date) -> tuple[int, list[str]]:
-        """Writes all approved workouts. Workouts from earlier versions in the same days are removed first."""
-        errors = await self.clear_old_versions(plan_id, today)
-        written = 0
+        """Writes all approved workouts. Only the earlier version of each of those sessions is replaced."""
+        errors, written = [], 0
         for w in self.store.workouts(plan_id):
             if not w["approved"] or w["event_id"]:
                 continue
             try:
+                if not w["fixed"]:
+                    errors += await self.replace_same_slot(plan_id, w, today)
                 await self.write_workout(w)
                 written += 1
             except Exception as e:  # keep going; report per workout

@@ -386,6 +386,39 @@ Max 350 words.
 
 memory_notes: short notes (max 80 words) the staff should remember next week, e.g. agreements with the athlete, niggles to watch, fuelling experiments."""
 
+CHECK_NOTE = """This is a MID-WEEK CHECK, not the weekly planning meeting. The current plan stays; nobody makes a new plan.
+Look at how this week is going so far (sessions done vs. planned, how they felt, recovery, anything the athlete shared)
+and say only whether the remaining sessions of this week still fit. Keep your report short (max 120 words)."""
+
+CHECK_TASK = """You are the head coach. The athlete asked for a mid-week check. Below are the data pack and the short
+reports from your staff. The current plan (from {start} up to and including {end}) stays as it is, unless something
+really needs to change (fatigue, illness, a niggle, missed sessions, a busy week, something the athlete told you).
+Do NOT make a new plan and do not plan beyond {end}.
+
+Remaining sessions of the current plan:
+{remaining}
+
+report: plain text for a Telegram message in the athlete's language (no markdown tables, no # headers, emoji are fine):
+how the week is going so far, what stands out, one line per coach with their key point, and your conclusion:
+"the plan stays" or what you'd change. Max 200 words.
+change_summary: only if something should change: one or two sentences for the athlete, in their language, saying
+what you'd change and why. Empty when the plan stays (that is the normal outcome).
+change_request: the same change as a precise instruction for the head coach in English (dates, sessions, numbers),
+or empty. Only touch what needs to change; everything else stays.
+memory_notes: short notes (max 60 words) the staff should remember, or empty."""
+
+CHECK_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "report": {"type": "string"},
+        "change_summary": {"type": "string"},
+        "change_request": {"type": "string"},
+        "memory_notes": {"type": "string"},
+    },
+    "required": ["report", "change_summary", "change_request", "memory_notes"],
+    "additionalProperties": False,
+}
+
 REVISE_TASK = """You are the head coach. You proposed the plan below and the athlete asked for changes.
 Adjust the plan to the feedback while keeping the training goals intact. If a request is unwise, adjust as
 much as is sensible and explain why in the report. Keep the same date window ({start} to {end}).
@@ -548,6 +581,10 @@ agreed on). The system then makes a new version and sends it with approve button
 workouts in the calendar. In that case keep the reply to one or two sentences saying the new version is coming.
 Never tell the athlete to edit workouts by hand. Leave change_request empty for questions and normal chat.
 
+restore_calendar: true when the athlete says sessions disappeared from their calendar or asks to put back the
+previous sessions/plan. The system then puts back every session it removed and takes the replacing ones off again;
+keep the reply to one sentence saying you're putting them back. Never claim you can't do this. Otherwise false.
+
 team_note: anything the athlete shared that the whole team should know now: sleep, stress, mood, motivation, work or
 family events, illness, niggles, travel. One factual sentence in English; empty if there's nothing new.
 
@@ -578,6 +615,7 @@ CHAT_SCHEMA = {
     "properties": {
         "reply": {"type": "string"},
         "change_request": {"type": "string"},
+        "restore_calendar": {"type": "boolean"},
         "team_note": {"type": "string"},
         "profile_note": {"type": "string"},
         "goal_progress": {"type": "array", "items": {
@@ -588,7 +626,7 @@ CHAT_SCHEMA = {
         "asked_about": {"type": "string", "enum": [""] + list(PROFILE_TOPICS)},
         "log": {"type": "array", "items": LOG_ITEM},
     },
-    "required": ["reply", "change_request", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
+    "required": ["reply", "change_request", "restore_calendar", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
                  "log"],
     "additionalProperties": False,
 }
@@ -734,6 +772,8 @@ messaging app. You are now discussing the session below. Read the athlete's mess
   date inside the plan window and follow the workout text rules. Explain the change briefly in reply.
 - skip: they don't want this session in the calendar at all.
 - approve_rest: they say the rest is fine too / "zet alles maar in" -> this and all remaining sessions are approved.
+- restore_previous: they say sessions disappeared from their calendar, or they want their previous sessions/plan
+  back ("zet mijn trainingen terug") -> the system stops this plan and puts back what was removed.
 - discuss: a question or remark -> answer it in reply and end by asking if the session is OK like this.
 reply: 1-3 short, natural sentences in {language}. For approve and approve_rest keep it to a few words; the next session
 is shown automatically. workout: only for revise, otherwise null.
@@ -766,7 +806,7 @@ REVIEW_SCHEMA = {
     "type": "object",
     "properties": {
         "reply": {"type": "string"},
-        "action": {"type": "string", "enum": ["approve", "revise", "skip", "approve_rest", "discuss"]},
+        "action": {"type": "string", "enum": ["approve", "revise", "skip", "approve_rest", "restore_previous", "discuss"]},
         "workout": {"anyOf": [REVIEW_WORKOUT, {"type": "null"}]},
     },
     "required": ["reply", "action", "workout"],
