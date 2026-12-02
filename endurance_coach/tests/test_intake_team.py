@@ -23,6 +23,7 @@ class IntakeLLM:
 
     async def json(self, system, messages, schema, **kw):
         self.systems.append(system)
+        self.messages = messages
         if schema is prompts.INTAKE_SCHEMA:
             self.turns += 1
             if self.turns == 1:
@@ -179,7 +180,14 @@ def test_adjust_instead(tmp_path):
         msg = [m for m in c.store.messages_since(0) if m.get("buttons")][-1]
         await c.panel_button(msg["id"], "tm:edit")
     run(edit())
-    assert not c.store.get("team_proposal") and "Vaste staf" in texts(c)[-1]
+    assert c.store.get("team_proposal") and texts(c)[-1].startswith("Wat wil je anders?")
+    assert c.store.get("awaiting_team_edit")
+
+    run(c.panel_text("Liever geen mental coach, wel een fietscoach"))
+    task = c.staff.llm.messages[0]["content"]
+    assert "Liever geen mental coach, wel een fietscoach" in task and "fixed staff run, mental, guidance close" in task
+    assert not c.store.get("awaiting_team_edit")
+    assert buttons(c)[-2:] == ["tm:ok", "tm:edit"]  # a new proposal to accept
     assert c.meetings == []  # /team for someone who already coaches: no first meeting
 
 
@@ -261,3 +269,46 @@ def test_photo_or_video_is_reserved_for_the_form_analyst(tmp_path):
     run(c.on_media(update, SimpleNamespace(bot=c.bot)))
     assert texts(c)[-1].startswith("🎥 Dank je! Foto's en video's bekijken")
     assert c.store.messages_since(0)[0]["text"] == "📎 mijn squat"
+
+
+def test_the_coach_knows_the_day_and_time(tmp_path):
+    from datetime import datetime
+    c = make_coach(tmp_path)
+    c.staff.now = lambda: datetime(2026, 12, 2, 10, 5)
+    c.staff.today = lambda: date(2026, 12, 2)
+    system = c.staff.system()
+    assert system.startswith("Now: Wednesday 2 December 2026, around 10:00")
+    assert "This week runs from Monday 30 November to Sunday 6 December; next week starts Monday 7 December" in system
+
+
+def test_messages_sent_while_the_coach_answers_are_answered_together(tmp_path):
+    c = make_coach(tmp_path)
+    seen = []
+
+    async def handle_text(text, ctx):
+        seen.append(text)
+        await asyncio.sleep(0.01)
+    c.handle_text = handle_text
+
+    async def go():
+        await asyncio.gather(c.panel_text("Bruggenloop 13 december"), c.panel_text("En 15 kilometer"),
+                             c.panel_text("Doel 1:15"))
+    run(go())
+    assert seen == ["Bruggenloop 13 december", "En 15 kilometer\n\nDoel 1:15"]
+
+
+def test_fixed_session_already_on_the_calendar_isnt_planned_again(tmp_path):
+    c = make_coach(tmp_path)
+    c.staff.store.set("fixed_sessions", [{"weekday": "fri", "sport": "Run", "name": "Lunchrun met werk",
+                                          "duration_minutes": 35, "description": "- 35m Z2", "notes": ""}])
+    coach_ws = [{"date": "2026-12-04", "sport": "Run", "name": "Lunchrun met werk", "duration_minutes": 35,
+                 "purpose": "", "description": "- 35m Z2", "flexible_until": "", "optional": False,
+                 "optional_condition": ""},
+                {"date": "2026-12-03", "sport": "Ride", "name": "Zwift", "duration_minutes": 45, "purpose": "",
+                 "description": "- 45m Z2", "flexible_until": "", "optional": False, "optional_condition": ""}]
+    on_calendar = [{"id": 1, "date": "2026-12-04", "name": "Lunchrun met werk"}]
+    out = c.staff._with_fixed(coach_ws, date(2026, 12, 3), date(2026, 12, 13), on_calendar)
+    fridays = [(w["date"], w["event_id"], w["fixed"]) for w in out if w["sport"] == "Run"]
+    # Both in the plan, once each; 4 Dec is linked to the event already in the calendar, 11 Dec is still to write.
+    assert fridays == [("2026-12-04", "1", True), ("2026-12-11", None, True)]
+    assert [w["name"] for w in out if w["sport"] == "Ride"] == ["Zwift"]

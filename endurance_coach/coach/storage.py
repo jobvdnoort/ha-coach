@@ -248,10 +248,10 @@ class Store:
         for w in workouts:
             self.db.execute(
                 "INSERT INTO workouts(plan_id, date, sport, name, duration_min, description, purpose, flex_until, "
-                "optional, condition, fixed) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                "optional, condition, fixed, event_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                 (plan_id, w["date"], w["sport"], w["name"], w["duration_minutes"], w["description"], w["purpose"],
                  w.get("flexible_until") or None, int(bool(w.get("optional"))), w.get("optional_condition") or None,
-                 int(bool(w.get("fixed")))),
+                 int(bool(w.get("fixed"))), w.get("event_id") or None),
             )
         self.db.commit()
         return plan_id

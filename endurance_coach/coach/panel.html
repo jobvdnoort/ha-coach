@@ -200,7 +200,7 @@ const T = {
           telegram: "Telegram (optional)", telegramHint: "Also chat with your coach in Telegram. Create a bot with @BotFather and fill in its token; leave the chat ID at 0, save, and send your bot a message: it replies with your chat ID.",
           botToken: "Bot token", chatId: "Chat ID", tgRemove: "Stop using Telegram",
           tg: { off: "", connected: "✓ Connected", chat_id: "Connected. Send your bot a message to get your chat ID.", token: "✗ Telegram doesn't accept this token", network: "Can't reach Telegram, trying again…", connecting: "Connecting…" },
-          save: "Save", saving: "Saving…", savedOk: "✓ Saved", errors: "Please check: ",
+          save: "Save", saving: "Saving…", savedOk: "✓ Saved", unsaved: "Not saved yet: click Save", leaveUnsaved: "Your settings aren't saved yet. Leave without saving?", errors: "Please check: ",
           err: { "telegram.in_use": "this Telegram bot is already used by someone else; make your own bot", save: "Home Assistant didn't accept the settings" },
           days: { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" },
           levels: { "recommended": "recommended", "most capable": "most capable", "cheaper": "cheaper", "cheapest": "cheapest" },
@@ -249,7 +249,7 @@ const T = {
           telegram: "Telegram (optioneel)", telegramHint: "Ook via Telegram met je coach praten. Maak een bot met @BotFather en vul het token in; laat de chat-ID op 0, sla op en stuur je bot een bericht: hij antwoordt met je chat-ID.",
           botToken: "Bot-token", chatId: "Chat-ID", tgRemove: "Telegram niet meer gebruiken",
           tg: { off: "", connected: "✓ Verbonden", chat_id: "Verbonden. Stuur je bot een bericht om je chat-ID te krijgen.", token: "✗ Telegram accepteert dit token niet", network: "Telegram is niet bereikbaar, ik probeer het opnieuw…", connecting: "Verbinden…" },
-          save: "Opslaan", saving: "Opslaan…", savedOk: "✓ Opgeslagen", errors: "Controleer: ",
+          save: "Opslaan", saving: "Opslaan…", savedOk: "✓ Opgeslagen", unsaved: "Nog niet opgeslagen: klik op Opslaan", leaveUnsaved: "Je instellingen zijn nog niet opgeslagen. Toch weggaan zonder opslaan?", errors: "Controleer: ",
           err: { "telegram.in_use": "deze Telegram-bot gebruikt iemand anders al; maak je eigen bot", save: "Home Assistant accepteerde de instellingen niet" },
           days: { mon: "ma", tue: "di", wed: "wo", thu: "do", fri: "vr", sat: "za", sun: "zo" },
           levels: { "recommended": "aanbevolen", "most capable": "sterkste", "cheaper": "goedkoper", "cheapest": "goedkoopst" },
@@ -280,7 +280,14 @@ function applyLang() {
   }
 }
 
+let settingsDirty = false;  // typed in the settings but not saved yet
+window.addEventListener("beforeunload", (e) => { if (settingsDirty) { e.preventDefault(); e.returnValue = ""; } });
+
 function setView(v) {
+  if (view === "settings" && v !== "settings" && settingsDirty) {
+    if (!confirm(T[lang].s.leaveUnsaved)) return;
+    settingsDirty = false;
+  }
   view = v;
   $("log").classList.toggle("hidden", v !== "chat"); $("footer").classList.toggle("hidden", v !== "chat");
   $("settings").classList.toggle("hidden", v !== "settings");
@@ -544,6 +551,9 @@ function renderSettings(note) {
     st.telegram.bot_token_set ? sw("tg_remove", s.tgRemove, false) : null));
 
   const saveStatus = h("span", { class: "status" + (note ? " ok" : "") }, note || "");
+  settingsDirty = false;
+  const changed = () => { settingsDirty = true; saveStatus.className = "status bad"; saveStatus.textContent = s.unsaved; };
+  box.oninput = changed; box.onchange = changed;
   box.append(h("div", { class: "savebar" }, h("button", { type: "button", onclick: () => save(saveStatus) }, s.save), saveStatus));
 }
 
@@ -576,6 +586,7 @@ async function save(status) {
     status.textContent = s.errors + (res.errors || ["?"]).map((e) => s.err[e] || e).join(", ");
     return;
   }
+  settingsDirty = false;
   status.className = "status ok"; status.textContent = s.savedOk;
   const wasMissing = missing.length;
   missing = res.missing || [];

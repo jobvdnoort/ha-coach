@@ -15,7 +15,9 @@ Other topics without a specialist are covered briefly by the head coach."""
 
 NO_ON_CALL = "Topics without a specialist on the team are covered briefly by the head coach."
 
-STAFF_CONTEXT = """You are part of a personal coaching staff for one amateur endurance athlete. The staff the athlete chose:
+STAFF_CONTEXT = """{now}
+
+You are part of a personal coaching staff for one amateur endurance athlete. The staff the athlete chose:
 {staff_list}
 - Head coach: {head_coach}
 {on_call}
@@ -31,6 +33,11 @@ Ground rules:
 - If something is working (consistent training, steady progress, staying healthy), say so clearly and keep it.
   Change only what has a clear reason, and evolve the training gradually instead of overhauling it.
 - Be direct and practical, like a good human coach. No filler.
+- When the athlete names a known event ("de marathon van Enschede", "the Dam tot Damloop"), use what you know about it:
+  when it is usually held and which distances it offers. If it has more than one distance (e.g. a full and a half
+  marathon), ask which one. Propose the date you expect as a question ("that's usually in April, so Sunday 18 April
+  2027?") because dates change from year to year; only save it as a race once the athlete has confirmed the date and
+  distance. Don't make up an event or distances you don't know: then ask.
 - The athlete's preferences in the profile (and in the staff notes) override any default in these instructions.
 - {hr_rule}
 - Write everything the athlete sees in {language}: messages, workout names, purposes and section headers. Use metric units.
@@ -203,6 +210,11 @@ FIXED_TASK = """Turn the athlete's description of a fixed weekly session into a 
 (duration, pace, distance); never make it harder or longer. The description is a structured workout in intervals.icu
 text, e.g. "- 35m 6:15/km Pace" for a steady run at 6:15 per km, or "- 35m Z1-Z2 HR" if only an effort was given.
 name: short, e.g. "Social run with colleagues". notes: anything else they said (group, place, why), in {language}.
+If this changes one of the current fixed sessions below (e.g. only the pace), keep everything they didn't mention
+exactly as it is: the same weekday, sport, name and duration.
+
+Current fixed sessions:
+{fixed}
 
 Athlete's description:
 {text}"""
@@ -598,6 +610,14 @@ agreed on). The system then makes a new version and sends it with approve button
 workouts in the calendar. In that case keep the reply to one or two sentences saying the new version is coming.
 Never tell the athlete to edit workouts by hand. Leave change_request empty for questions and normal chat.
 
+Fixed sessions: the same every week, on the same day. They're always in the plan and in the calendar exactly as set:
+{fixed}
+fixed_change: when the athlete wants to add a fixed session or change one (other pace, duration, day or name), write
+the complete session as it should be from now on, in the athlete's language with all numbers, e.g. "vrijdag lunchrun
+met collega's, 35 min op 6:00-6:30/km". The system saves it and updates it in the calendar from today on; say so in
+one sentence. Don't also put it in change_request. When they ask where a fixed session is: it's in the plan below
+(marked fixed) and in their calendar. Removing one goes with /fixed. Otherwise empty.
+
 restore_calendar: true when the athlete says sessions disappeared from their calendar or asks to put back the
 previous sessions/plan. The system then puts back every session it removed and takes the replacing ones off again;
 keep the reply to one sentence saying you're putting them back. Never claim you can't do this. Otherwise false.
@@ -642,6 +662,7 @@ CHAT_SCHEMA = {
     "properties": {
         "reply": {"type": "string"},
         "change_request": {"type": "string"},
+        "fixed_change": {"type": "string"},
         "restore_calendar": {"type": "boolean"},
         "team_note": {"type": "string"},
         "profile_note": {"type": "string"},
@@ -657,7 +678,7 @@ CHAT_SCHEMA = {
             "required": ["role", "reason"], "additionalProperties": False},
         "follow_up": FOLLOW_UP,
     },
-    "required": ["reply", "change_request", "restore_calendar", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
+    "required": ["reply", "change_request", "fixed_change", "restore_calendar", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
                  "log", "consult", "follow_up"],
     "additionalProperties": False,
 }
@@ -793,6 +814,12 @@ Profile:
 Logbook:
 {log}"""
 
+TEAM_FEEDBACK = """
+
+Your earlier proposal: fixed staff {previous}, guidance {guidance}. The athlete wants something different:
+{feedback}
+Make a new proposal that follows their wish; keep the rest of the earlier proposal unless it no longer fits."""
+
 TEAM_SCHEMA = {
     "type": "object",
     "properties": {
@@ -844,7 +871,7 @@ Recent data:
 This week's plan:
 {plan}"""
 
-REVIEW_TASK = """You are the head coach, going through next week's plan with the athlete ONE session at a time in a
+REVIEW_TASK = """You are the head coach, going through the new plan (from tomorrow on) with the athlete ONE session at a time in a
 messaging app. You are now discussing the session below. Read the athlete's message and decide:
 - approve: they agree ("ok", "prima", "goed", "doen", a thumbs up) -> it goes into the calendar.
 - revise: they want something changed in THIS session -> return the complete updated session in workout. Keep the

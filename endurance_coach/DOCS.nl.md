@@ -131,7 +131,7 @@ Bij de eerste start praat alleen de **hoofdcoach** met je, in een kort **intakeg
 
 Je mag elke vraag overslaan. De rest (je sportverleden, wat je leuk vindt, werk en stress, waar je traint) vraagt de coach later, één ding tegelijk.
 
-**Je team.** Aan het eind stelt de hoofdcoach je **vaste staf** voor, met per coach een reden, en de begeleiding die je koos. Tik op **✅ Zo starten** en het staat in je instellingen (net alsof je ⚙️ Instellingen zelf opslaat), of op **✏️ Aanpassen** om het te wijzigen bij ⚙️ Instellingen → Vaste staf. Lichte begeleiding = een ochtendvraag op maandag en geen herinneringen; normaal = maandag en donderdag, een herinnering na 3 uur; intensief = maandag, woensdag en vrijdag, een herinnering na 2 uur. Je kunt dit later allemaal aanpassen.
+**Je team.** Aan het eind stelt de hoofdcoach je **vaste staf** voor, met per coach een reden, en de begeleiding die je koos. Tik op **✅ Zo starten** en het staat in je instellingen (net alsof je ⚙️ Instellingen zelf opslaat), of op **✏️ Aanpassen** en zeg wat je anders wilt (een coach erbij of eraf, meer of minder begeleiding): de hoofdcoach maakt dan een nieuw voorstel. Je kunt het ook zelf wijzigen bij ⚙️ Instellingen → Vaste staf. Lichte begeleiding = een ochtendvraag op maandag en geen herinneringen; normaal = maandag en donderdag, een herinnering na 3 uur; intensief = maandag, woensdag en vrijdag, een herinnering na 2 uur. Je kunt dit later allemaal aanpassen.
 
 **Nog niet gekoppeld aan intervals.icu?** De intake kan toch beginnen. Koppel intervals.icu bij ⚙️ Instellingen (plak nooit een sleutel in de chat); zodra dat werkt, leest de hoofdcoach je geschiedenis.
 
@@ -172,6 +172,7 @@ Sporten zijn modules: nu zwemmen, fietsen, lopen en kracht; andere (bijv. Hyrox)
 - **Midden in de week**: `/meeting` terwijl je plan nog loopt is een check door de hoofdcoach: hoe gaat je week, het plan blijft, hooguit één voorstel voor een aanpassing.
 - **Vervolgvragen**: mist de hoofdcoach iets wat hij nodig heeft (hoe je kuit voelt na de loop van vandaag), dan mag hij het later die dag of de volgende ochtend vragen. Nooit 's nachts, hooguit één open vraag, en niet midden in een check-in.
 - **Het plan doorlopen**: de coach laat de trainingen één voor één zien. Zeg "ok" (of tik ✅ Akkoord) en de training staat direct in je intervals.icu-kalender, als gestructureerde training voor je horloge. Stel een vraag of zeg wat je anders wilt ("10 minuten korter", "kan dit op donderdag?") en je krijgt een aangepaste versie. "De rest ook akkoord" zet de overige trainingen er in één keer in. Zonder jouw akkoord komt er niets in of uit je kalender: een goedgekeurde training vervangt alleen de vorige versie van dezelfde training (zelfde dag, zelfde sport). Blijven er trainingen uit je vorige plan over, dan vraagt de coach of ze mogen blijven staan. `/herstel` (of `/restore`, of gewoon "zet mijn trainingen terug") zet terug wat de coach heeft vervangen.
+- **Meer berichten achter elkaar**: de coach beantwoordt één bericht tegelijk. Wat je stuurt terwijl hij nog antwoordt, beantwoordt hij daarna samen, in één antwoord.
 - **Plan aanpassen**: kan altijd, ook als het al in je kalender staat. Zeg het gewoon ("deze week geen woensdag"), gebruik `/change <wat>`, of tik op **✏️ Plan aanpassen**. Bij akkoord worden de oude trainingen vanaf vandaag vervangen; voorbije dagen blijven staan.
 
 <img src="images/nl/plan.png" alt="Het plan voor volgende week training voor training doornemen" width="360">
@@ -187,7 +188,7 @@ za of zo: lange duurloop
 weekend: rustige loop, alleen als de belasting het toelaat (optioneel)
 ```
 
-- **Vast** verandert nooit. Instellen met `/fixed`, bijv. `/fixed vrijdag rondje met collega's, 35 min op 6:15/km`. Ze komen in elk plan (gemarkeerd 📌) en het team plant eromheen. `/fixed` toont ze, `/fixed remove 1` verwijdert er een.
+- **Vast** verandert nooit. Instellen met `/fixed`, bijv. `/fixed vrijdag rondje met collega's, 35 min op 6:15/km`. Ze komen in elk plan (gemarkeerd 📌) en het team plant eromheen. `/fixed` toont ze, `/fixed remove 1` verwijdert er een. Aanpassen? Zeg het gewoon ("de lunchrun op vrijdag is 6:00–6:30/km") of gebruik `/fixed` opnieuw: het wordt opgeslagen en de trainingen die al in je kalender staan worden vanaf vandaag bijgewerkt. Een vaste training die al in je kalender staat, blijft daar één keer staan: een aangepast plan zet hem er niet nog eens in, en hij wordt nooit aangeboden om weg te halen.
 - **Flexibel** staat in het plan als bijv. *ma 30 nov – di 1 dec 🔀* en komt op de eerste dag in je kalender. Niet gedaan? Dan schuift de coach hem op de **ochtendtijd** door naar de volgende dag en laat het je weten.
 - **Optioneel** staat er als *❔ optioneel* met een voorwaarde. Die ochtend kijkt de herstelcoach naar je vorm, HRV, slaap en recente trainingen en stuurt ✅ doen of ⏸️ overslaan.
 
@@ -212,6 +213,7 @@ Wedstrijden komen na jouw akkoord als echte wedstrijd in je intervals.icu-kalend
 - `/races` toont je wedstrijden en het aantal dagen tot de start.
 - `/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel` voegt toe of wijzigt; `/races remove 2` verwijdert (ook uit de kalender als de bot hem erin zette).
 - Een wedstrijd die al in intervals.icu staat, wordt gekoppeld, niet dubbel aangemaakt.
+- Noem je een bekend evenement ("de marathon van Enschede"), dan stelt de coach voor wanneer die meestal is en vraagt hij welke afstand, als er meer zijn. Hij slaat hem op zodra je datum en afstand hebt bevestigd. De coach zoekt het niet online op, dus check de datum op de site van het evenement.
 
 ## Logboek (blijft jaren bewaard)
 Wat er over langere tijd toe doet, komt in je **logboek** en blijft daar, jarenlang:
@@ -318,5 +320,8 @@ Elk ander bericht gaat naar de hoofdcoach. Zolang er een check-in openstaat, tel
 - **"API key was rejected"**: de sleutel van intervals.icu of de AI-aanbieder klopt niet, of er is geen tegoed.
 - **De Telegram-bot antwoordt niet**: is de app gestart? Wat zegt ⚙️ Instellingen → Telegram? Klopt het Chat-ID? Gebruikt een andere app of computer hetzelfde bot-token? Dat kan maar op één plek tegelijk.
 - **Geen check-in na een training**: activiteiten die alleen via Strava in intervals.icu komen, zijn niet via de API beschikbaar. Koppel je horloge direct aan intervals.icu. Bij de eerste start slaat de bot bestaande activiteiten over en checkt hij alleen in bij nieuwe.
+- **"… returned an empty answer"**: de AI-aanbieder (vooral Mistral) stuurt soms niets terug. De coach heeft het zelf al opnieuw geprobeerd; stuur je bericht nog een keer.
+- **Een training staat dubbel in je kalender**: sinds 1.3.2 haalt de coach een dubbele vaste training zelf weg (alleen als hij ze er zelf in zette). Iets anders: verwijder er één in intervals.icu; de coach merkt dat op.
+- **Instellingen kwijt**: instellingen bij ⚙️ Instellingen blijven alleen bewaard na **Opslaan**. Het paneel toont "Nog niet opgeslagen" en waarschuwt als je weggaat zonder op te slaan.
 - **Workouts zien er raar uit op je horloge**: controleer na het eerste plan één training in intervals.icu.
 - **Coach niet in het zijmenu**: zet **In zijbalk tonen** aan op de tab Info.

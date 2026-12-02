@@ -3,7 +3,7 @@
 Doel: de hoofdcoach doet de intake en stelt het team voor; specialisten zitten óf vast in de weekmeeting óf
 worden op afroep ingeschakeld; sporten zijn losse modules; de beveiligingsscore gaat van 7 naar 8.
 
-Status: **1.2.0 en 1.3.0 gebouwd**. Open: het AppArmor-profiel van "complain" naar afdwingen zodra de logs op echte installaties schoon zijn; de vorm- en videoanalist echt laten analyseren; een uploadknop voor foto's in het paneel.
+Status: **1.2.0 en 1.3.0 gebouwd**, met fixes in 1.3.1 (Mistral-model) en 1.3.2 (zie CHANGELOG). Open: het AppArmor-profiel van "complain" naar afdwingen zodra de logs op echte installaties schoon zijn; de vorm- en videoanalist echt laten analyseren; een uploadknop voor foto's in het paneel. Bewust niet gedaan: wedstrijddata online opzoeken (kan per aanbieder anders, kost extra).
 
 ## 0. Uitgangspunt: wie dit al draait merkt niets
 
@@ -111,7 +111,7 @@ Home Assistant begint bij 5 en geeft nu +2 voor Ingress, dus 7. De hoogste score
 ## 7. Voorstel voor het startteam
 
 - [x] `INTAKE_SCHEMA` krijgt `sports`, `guidance` en `team_proposal` (rollen + korte reden per rol).
-- [x] Na de intake: het voorstel met **✅ Zo starten** en **✏️ Aanpassen** (instellingenscherm, of zeg het in de chat).
+- [x] Na de intake: het voorstel met **✅ Zo starten** en **✏️ Aanpassen** (de hoofdcoach vraagt wat je anders wilt en maakt een nieuw voorstel; of zelf in het instellingenscherm).
       Bij ✅ opslaan via de bestaande instellingen-route (voor de eigenaar ook in de Home Assistant-opties), daarna
       de eerste meeting zoals nu.
 - [x] Standaard als er nog geen voorstel is: hoofdcoach + sportwetenschapper + herstelcoach + de gekozen sportcoaches.

@@ -127,9 +127,12 @@ class CoachBot:
                            {"swim": cfg.swim_target, "bike": cfg.bike_target, "run": cfg.run_target},
                            cfg.heart_rate_guidance, cfg.team, cfg.on_demand)
         self.meeting_lock = asyncio.Lock()
+        self.chat_lock = asyncio.Lock()  # one chat message at a time, so replies don't cross each other
+        self.inbox: list[str] = []  # messages that came in while the coach was still answering
         self.chat_id = cfg.telegram_chat_id
         self.t = Texts(cfg.language)
         self.staff.today = self.today
+        self.staff.now = lambda: datetime.now(self.tz)
         self.commands: dict = {}
         for name, fn in [("start", self.cmd_help), ("help", self.cmd_help), ("meeting", self.cmd_meeting),
                          ("plan", self.cmd_plan), ("status", self.cmd_status), ("profile", self.cmd_profile),
@@ -354,6 +357,7 @@ class CoachBot:
         if self.store.get("profile"):
             self.spawn(self.staff._refresh_gaps_quietly())
             self.spawn(self.seed_log_quietly())
+            self.spawn(self.staff.tidy_fixed(self.today()))
         if not self.store.get("greeted"):
             self.store.set("greeted", True)
             await self.send(self.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
@@ -548,10 +552,20 @@ class CoachBot:
             await self.start_first_meeting(bot)
 
     async def edit_team(self, bot) -> None:
-        self.store.delete("team_proposal")
-        await self.send(bot, self.t("No problem. Add or remove coaches in the Coach panel in Home Assistant under ⚙️ "
-                                    "Settings → Fixed staff, and save. Or tell me what you'd like different and I'll "
-                                    "make a new proposal with /team."))
+        if not self.store.get("team_proposal"):
+            await self.send(bot, self.t("This proposal is no longer open. /team makes a new one."))
+            return
+        self.store.set("awaiting_team_edit", True)
+        await self.send(bot, self.t("What would you like different? For example a coach added or removed, or more or "
+                                    "less guidance. Tell me and I'll make a new proposal."))
+
+    async def revise_team(self, bot, feedback: str) -> None:
+        proposal = await self.staff.propose_team(self.today(), feedback=feedback,
+                                                 previous=self.store.get("team_proposal"))
+        if proposal:
+            await self.present_team(bot, proposal)
+        else:
+            await self.send(bot, self.t("I couldn't make a proposal; tell me a bit more about your goals first."))
 
     async def cmd_team(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         bot = ctx.bot
@@ -803,6 +817,7 @@ class CoachBot:
         await self.send(bot, plan["report"], InlineKeyboardMarkup(
             [[InlineKeyboardButton(self.t("🗒️ Staff notes"), callback_data=f"n:{plan_id}")]]))
         # Fixed sessions don't need discussing: they go straight into the calendar.
+        await self.staff.tidy_fixed(self.today())
         fixed = [w for w in self.store.workouts(plan_id) if w["fixed"] and w["approved"] and not w["event_id"]]
         if fixed:
             for w in fixed:
@@ -811,8 +826,14 @@ class CoachBot:
                 except Exception:
                     log.exception("Writing fixed workout failed")
         n = len([w for w in self.store.workouts(plan_id) if not w["fixed"]])
+        if not n:
+            # Only fixed sessions: nothing to go through, and nothing of an earlier plan is offered for removal.
+            self.store.set_plan_status(plan_id, "written")
+            await self.send(bot, self.t("Your plan is in your calendar; there's nothing new to approve."),
+                            self.plan_markup(plan_id))
+            return
         self.store.set("review", {"plan_id": plan_id, "workout_id": None, "history": [], "ts": time.time()})
-        await self.send(bot, self.t("Let's go through next week's {n} sessions one by one.", n=n))
+        await self.send(bot, self.t("Let's go through the {n} sessions of the new plan one by one.", n=n))
         await self.present_next(bot)
 
     async def present_next(self, bot) -> None:
@@ -878,7 +899,9 @@ class CoachBot:
         self.store.set_plan_status(r["plan_id"], "written" if n else "discarded")
         await self.send(bot, self.t("✅ Done: {n} sessions are in your calendar. Have a good training week!", n=n),
                         self.plan_markup(r["plan_id"]))
-        await self.offer_leftovers(bot, r["plan_id"])
+        if any(w["event_id"] and not w["fixed"] for w in ws):
+            # Only when new sessions went in: a plan that was skipped entirely replaces nothing.
+            await self.offer_leftovers(bot, r["plan_id"])
 
     async def offer_leftovers(self, bot, plan_id: int) -> None:
         """Sessions of an earlier plan that the new one didn't replace stay, unless the athlete says remove them."""
@@ -904,6 +927,7 @@ class CoachBot:
                 self.store.set_plan_status(r["plan_id"], "discarded")
         self.store.delete("awaiting_feedback")
         restored, errors = await self.staff.restore_removed(self.today())
+        await self.staff.tidy_fixed(self.today())
         if not restored and not errors:
             await self.send(bot, self.t("I haven't removed anything from your calendar that I can put back."))
             return
@@ -1140,7 +1164,17 @@ class CoachBot:
                 await q.answer()
 
     async def on_text(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
-        text = update.message.text.strip()
+        """Messages are answered one at a time. What comes in while the coach is still answering is answered
+        together afterwards, so the coach sees everything at once instead of replying to each part separately."""
+        self.inbox.append(update.message.text.strip())
+        if self.chat_lock.locked():
+            return
+        async with self.chat_lock:
+            while self.inbox:
+                text, self.inbox = "\n\n".join(self.inbox), []
+                await self.handle_text(text, ctx)
+
+    async def handle_text(self, text: str, ctx) -> None:
         bot = ctx.bot
         self.store.delete("open_question")  # the athlete answered
         await self.typing(bot)
@@ -1150,6 +1184,12 @@ class CoachBot:
                 if not self.staff.intake_active():
                     await self.after_intake(bot)
                 return
+
+            if self.store.get("awaiting_team_edit"):
+                self.store.delete("awaiting_team_edit")
+                if self.store.get("team_proposal"):  # gone when the staff started without an answer
+                    await self.revise_team(bot, text)
+                    return
 
             if not self.connected():
                 await self.need_intervals(bot)
@@ -1195,6 +1235,8 @@ class CoachBot:
             if result.get("restore_calendar"):
                 await self.restore_calendar(bot)
                 return
+            if (result.get("fixed_change") or "").strip():
+                await self.apply_fixed_change(bot, result["fixed_change"].strip())
             change = result["change_request"].strip()
             if change:
                 plan = self.store.latest_plan()
@@ -1218,9 +1260,22 @@ class CoachBot:
             "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form "
             "& video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?"))
 
+    async def apply_fixed_change(self, bot, text: str) -> None:
+        f, updated, errors = await self.staff.change_fixed(text, self.today())
+        msg = self.t("📌 Fixed every {day}: {name} · {min} min", day=self.t.weekday(f["weekday"]), name=f["name"],
+                     min=f["duration_minutes"]) + "\n" + f["description"].strip()
+        if updated:
+            msg += "\n\n" + self.t("Updated in your calendar: {n}×.", n=updated)
+        if errors:
+            msg += "\n\n" + self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors)
+        await self.send(bot, msg)
+
     async def revise_and_send(self, bot, plan_id: int, feedback: str) -> None:
         await self.send(bot, self.t("🧠 The head coach is making a new version of the plan…"))
-        new_id = await self.staff.revise_plan(plan_id, feedback, self.today())
+        new_id, report = await self.staff.revise_plan(plan_id, feedback, self.today())
+        if new_id is None:
+            await self.send(bot, report + "\n\n" + self.t("Your plan stays as it is; nothing changes in your calendar."))
+            return
         await self.deliver_plan(bot, new_id)
 
     async def cmd_restore(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -1527,13 +1582,9 @@ class CoachBot:
         if arg:
             await self.typing(bot)
             try:
-                f = await self.staff.add_fixed(arg)
+                await self.apply_fixed_change(bot, arg)
             except LLMError as e:
                 await self.send(bot, f"⚠️ {e}")
-                return
-            await self.send(bot, f"📌 Fixed every {f['weekday'].capitalize()}: {f['name']} · {f['duration_minutes']} min\n"
-                                 f"{f['description'].strip()}\n\nIt's added to every plan exactly like this; the staff counts "
-                                 "its load and plans around it.")
             return
         items = self.staff.fixed_sessions()
         if not items:

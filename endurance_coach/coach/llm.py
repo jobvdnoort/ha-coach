@@ -1,5 +1,6 @@
 """The AI behind the staff: Claude through the Anthropic SDK, other providers through their OpenAI-compatible API."""
 
+import asyncio
 import json
 import logging
 
@@ -14,6 +15,10 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 class LLMError(RuntimeError):
     pass
+
+
+class _Transient(LLMError):
+    """A failure that's worth one more try: an empty answer, a server error or a timeout."""
 
 
 class LLM:
@@ -90,6 +95,18 @@ class OpenAICompatibleLLM:
 
     async def _complete(self, system: str, messages: list[dict], effort: str, max_tokens: int,
                         response_format: dict | None = None) -> str:
+        # Mistral in particular now and then answers with nothing or a passing server error: try once more.
+        for attempt in (1, 2):
+            try:
+                return await self._complete_once(system, messages, effort, max_tokens, response_format)
+            except _Transient as e:
+                if attempt == 2:
+                    raise LLMError(str(e)) from e
+                log.warning("%s (trying once more)", e)
+                await asyncio.sleep(2)
+
+    async def _complete_once(self, system: str, messages: list[dict], effort: str, max_tokens: int,
+                             response_format: dict | None = None) -> str:
         body: dict = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}]
@@ -103,6 +120,8 @@ class OpenAICompatibleLLM:
             body["response_format"] = response_format
         try:
             r = await self.client.post("/chat/completions", json=body)
+        except httpx.TimeoutException as e:
+            raise _Transient(f"{self.name} took too long to answer, please try again.") from e
         except httpx.HTTPError as e:
             raise LLMError(f"Could not reach {self.name} (network problem).") from e
         if r.status_code in (401, 403):
@@ -111,6 +130,8 @@ class OpenAICompatibleLLM:
             raise LLMError(f"{self.name} rate limit or quota reached, try again later.")
         if r.status_code == 404:
             raise LLMError(f"{self.name} doesn't know the model {self.model}.")
+        if r.status_code >= 500:
+            raise _Transient(f"{self.name} API error {r.status_code}: {r.text[:300]}")
         if r.status_code >= 400:
             raise LLMError(f"{self.name} API error {r.status_code}: {r.text[:300]}")
         data = r.json()
@@ -123,7 +144,7 @@ class OpenAICompatibleLLM:
         if isinstance(content, list):
             content = self._flatten(content)
         if not content:
-            raise LLMError(f"{self.name} returned an empty answer, please try again.")
+            raise _Transient(f"{self.name} returned an empty answer, please try again.")
         return content.strip()
 
     async def text(self, system: str, messages: list[dict], effort: str = "medium", max_tokens: int = 8000) -> str:
@@ -135,10 +156,11 @@ class OpenAICompatibleLLM:
         try:
             text = await self._complete(system, messages, effort, max_tokens, fmt)
         except LLMError as e:
-            if "API error 400" not in str(e):
+            if "API error 400" not in str(e) and "empty answer" not in str(e):
                 raise
-            # Some models don't accept every schema keyword: ask for plain JSON with the schema in the prompt.
-            log.warning("Structured output was refused (%s); asking for plain JSON instead", e)
+            # Some models don't accept every schema keyword, or now and then answer a schema with nothing:
+            # ask for plain JSON with the schema in the prompt.
+            log.warning("Structured output failed (%s); asking for plain JSON instead", e)
             hint = ("\n\nAnswer with only a JSON object that matches this JSON schema, no other text:\n"
                     + json.dumps(schema))
             text = await self._complete(system + hint, messages, effort, max_tokens, {"type": "json_object"})

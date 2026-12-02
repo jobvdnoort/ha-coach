@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.2
+- **✏️ Adjust on the team proposal asks what you'd like different** and the head coach makes a new proposal from your answer, instead of sending you to ⚙️ Settings
+- **The coach knows what day and time it is**: no more "sleep well" at ten in the morning, and "this week" and "next week" are the right days. The plan review now says "the sessions of the new plan" instead of "next week's"
+- **Messages in quick succession are answered together**: what you send while the coach is still answering is answered in one go afterwards, instead of several replies crossing each other
+- **Known events**: name a race like "the Enschede marathon" and the coach suggests when it usually is and asks which distance (full or half), and saves it once you've confirmed
+- **Fixed sessions no longer appear twice or go missing**: after a change to the plan, a fixed session (like a weekly lunch run) that was already in your calendar was added again. Now it's part of every plan, linked to the session already in your calendar, so `/plan` shows it and it's never written twice or offered for removal. Doubles from earlier versions are cleaned up by themselves, and a fixed session you changed earlier (e.g. a pace added with `/fixed`) is updated in your calendar after the update (only sessions the coach put there)
+- **Change a fixed session by just saying it**: "the Friday lunch run is 6:00–6:30/km" saves the new pace and updates that session in your calendar from today on, in place. `/fixed` does the same
+- **A plan change never empties your plan**: when a new version would have no sessions of its own (e.g. after "I miss my Friday runs"), your plan stays as it is, and you're no longer asked to remove the sessions of your previous plan
+- **Settings in the panel**: "Not saved yet" appears as soon as you change something, and you're warned when you leave without saving
+- **Fewer "empty answer" errors**: when the AI provider (Mistral in particular) answers with nothing, a server error or a timeout, the coach tries once more before showing an error; an empty answer to a structured request is asked again as plain JSON
+
 ## 1.3.1
 - **Mistral works again**: the recommended and most capable levels asked Mistral for `mistral-large`, a model ID Mistral doesn't accept. They now use `mistral-large-latest`
 

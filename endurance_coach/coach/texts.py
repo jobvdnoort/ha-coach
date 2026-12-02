@@ -181,7 +181,7 @@ NL = {
     "🔎 Looking for races in your profile…": "🔎 Ik zoek de wedstrijden in je profiel…",
     "📊 The sports scientist is going through your numbers…": "📊 De sportwetenschapper duikt in je cijfers…",
     "🗣️ The rest of the team is giving their input…": "🗣️ De rest van het team geeft input…",
-    "Let's go through next week's {n} sessions one by one.": "Laten we de {n} trainingen van volgende week één voor één doornemen.",
+    "Let's go through the {n} sessions of the new plan one by one.": "Laten we de {n} trainingen van het nieuwe plan één voor één doornemen.",
     "OK like this, or would you like something different?": "Is dit goed zo, of wil je iets anders?",
     "✅ OK": "✅ Akkoord",
     "⏭️ Don't schedule": "⏭️ Niet inplannen",
@@ -290,15 +290,23 @@ NL = {
     "On call, when there's a reason: {names}.": "Op afroep, als er een reden is: {names}.",
     "Guidance": "Begeleiding",
     "✅ Start like this": "✅ Zo starten", "✏️ Adjust": "✏️ Aanpassen",
+    "What would you like different? For example a coach added or removed, or more or less guidance. Tell me and I'll "
+    "make a new proposal.":
+        "Wat wil je anders? Bijvoorbeeld een coach erbij of eraf, of meer of minder begeleiding. Vertel het me en ik maak "
+        "een nieuw voorstel.",
     "This proposal is no longer open. /team makes a new one.": "Dit voorstel staat niet meer open. /team maakt een nieuw voorstel.",
     "👍 Done, that's your team. You can change it any time under ⚙️ Settings in the Coach panel.":
         "👍 Geregeld, dit is je team. Je kunt het altijd aanpassen onder ⚙️ Instellingen in het Coach-paneel.",
-    "No problem. Add or remove coaches in the Coach panel in Home Assistant under ⚙️ Settings → Fixed staff, and save. Or tell me what you'd like different and I'll make a new proposal with /team.":
-        "Geen probleem. Voeg coaches toe of haal ze weg in het Coach-paneel in Home Assistant onder ⚙️ Instellingen → Vaste staf, en sla op. Of vertel me wat je anders wilt en ik maak een nieuw voorstel met /team.",
     "I couldn't make a proposal; tell me a bit more about your goals first.":
         "Ik kon geen voorstel maken; vertel me eerst wat meer over je doelen.",
     "Your fixed staff: let the head coach propose one": "Je vaste staf: laat de hoofdcoach een voorstel doen",
     "(photo or video)": "(foto of video)",
+    "📌 Fixed every {day}: {name} · {min} min": "📌 Vast elke {day}: {name} · {min} min",
+    "Updated in your calendar: {n}×.": "Bijgewerkt in je kalender: {n}×.",
+    "Your plan stays as it is; nothing changes in your calendar.":
+        "Je plan blijft zoals het is; er verandert niets in je kalender.",
+    "Your plan is in your calendar; there's nothing new to approve.":
+        "Je plan staat in je kalender; er is niets nieuws om goed te keuren.",
     "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form & video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?":
         "Dank je! Foto's en video's bekijken (je squat, zwemslag of fietshouding) komt binnenkort: onze vorm- en videoanalist maakt zich er klaar voor. Kun je voor nu in woorden beschrijven waar ik naar moet kijken?",
 }
@@ -315,6 +323,14 @@ class Texts:
     @property
     def help(self) -> str:
         return self(HELP_EN)
+
+    def weekday(self, key: str) -> str:
+        """'fri' -> 'Friday' / 'vrijdag'."""
+        keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+        en = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        nl = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
+        i = keys.index(key) if key in keys else 0
+        return (nl if self.nl else en)[i]
 
     def day(self, iso: str) -> str:
         d = date.fromisoformat(iso[:10])
