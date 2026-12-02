@@ -275,9 +275,10 @@ class Staff:
                 if self.DAYS.index(f["weekday"]) != d.weekday():
                     continue
                 iso = d.isoformat()
+                # The fixed session replaces anything the coach put in its place, also when it's already on the calendar.
+                out = [w for w in out if not (w["date"] == iso and w["sport"] == f["sport"])]
                 if any(e.get("date") == iso and (e.get("name") or "").lower() == f["name"].lower() for e in on_calendar):
                     continue  # already on the calendar
-                out = [w for w in out if not (w["date"] == iso and w["sport"] == f["sport"])]
                 out.append({"date": iso, "sport": f["sport"], "name": f["name"], "duration_minutes": f["duration_minutes"],
                             "purpose": self.t("Fixed session") + (f": {f['notes']}" if f.get("notes") else ""),
                             "description": f["description"], "flexible_until": "", "optional": False,
@@ -808,6 +809,7 @@ class Staff:
         # so they don't count as "already on the calendar".
         pack = await build_pack(self.iv, self.store, today, start, end)
         replaced = {w["event_id"] for w in old_ws if w["event_id"]}
+        on_calendar = list(pack["already_on_calendar_in_plan_window"])  # fixed sessions are never replaced: they stay
         pack["already_on_calendar_in_plan_window"] = [
             e for e in pack["already_on_calendar_in_plan_window"] if str(e.get("id")) not in replaced]
         pj = pack_json(pack)
@@ -819,7 +821,7 @@ class Staff:
         content = [{"type": "text", "text": f"Data pack (JSON):\n{pj}"}, {"type": "text", "text": task}]
         result = await self.llm.json(self.system(), [{"role": "user", "content": content}], prompts.PLAN_SCHEMA, effort="high")
         workouts = self._clean_workouts(result["workouts"], start, end)
-        workouts = self._with_fixed(workouts, start, end, pack["already_on_calendar_in_plan_window"])
+        workouts = self._with_fixed(workouts, start, end, on_calendar)
         new_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
                                         pj, json.loads(old["minutes_json"] or "{}"), workouts)
         self._remember(result["memory_notes"], today)

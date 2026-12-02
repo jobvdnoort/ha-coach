@@ -295,3 +295,19 @@ def test_messages_sent_while_the_coach_answers_are_answered_together(tmp_path):
                              c.panel_text("Doel 1:15"))
     run(go())
     assert seen == ["Bruggenloop 13 december", "En 15 kilometer\n\nDoel 1:15"]
+
+
+def test_fixed_session_already_on_the_calendar_isnt_planned_again(tmp_path):
+    c = make_coach(tmp_path)
+    c.staff.store.set("fixed_sessions", [{"weekday": "fri", "sport": "Run", "name": "Lunchrun met werk",
+                                          "duration_minutes": 35, "description": "- 35m Z2", "notes": ""}])
+    coach_ws = [{"date": "2026-12-04", "sport": "Run", "name": "Lunchrun met werk", "duration_minutes": 35,
+                 "purpose": "", "description": "- 35m Z2", "flexible_until": "", "optional": False,
+                 "optional_condition": ""},
+                {"date": "2026-12-03", "sport": "Ride", "name": "Zwift", "duration_minutes": 45, "purpose": "",
+                 "description": "- 45m Z2", "flexible_until": "", "optional": False, "optional_condition": ""}]
+    on_calendar = [{"id": 1, "date": "2026-12-04", "name": "Lunchrun met werk"}]
+    out = c.staff._with_fixed(coach_ws, date(2026, 12, 3), date(2026, 12, 13), on_calendar)
+    fridays = [w for w in out if w["sport"] == "Run"]
+    assert [w["date"] for w in fridays] == ["2026-12-11"]  # 4 Dec is on the calendar already; 11 Dec isn't
+    assert [w["name"] for w in out if w["sport"] == "Ride"] == ["Zwift"]
