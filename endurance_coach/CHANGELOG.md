@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+- **Training diary** (`/diary` or `/dagboek`): every week the coach writes down what was planned and what was done, what went well and what less well, concretely (sessions, paces, what you said), and keeps it for years. Every coach reads it, so the staff builds on what works for you
+- **The same kind of session again**: after a key session (intervals, tempo, long, a test) the coach compares it with one of the same kind from at least about three weeks ago, on the values (pace or power per block, heart rate at that pace, how even, RPE, feel, circumstances), not only on how it felt. The comparison goes into the diary
+- **Reflection moments**: a debrief after a race, a look back after a goal, when several sessions were missed, when an injury or illness is over, and about every four weeks on the block. At most one every few days and none in the week before an A or B race. Your answer is kept with it; lasting lessons go into the logbook
+- **Your profile stays current**: corrections replace the old line, and what is over (an illness that's resolved, a request that's done) goes. About once a week the coach reads the whole profile again and asks you when a line may be outdated. Every earlier version is kept, so nothing is lost
+- **Races and goals in your intervals.icu calendar by themselves**: races on their date with their priority (also months ahead), goals with a date as a 🎯 note. No button needed; races you already added yourself are linked, not doubled. The coach no longer says it can't do this
+- **The coach is honest about what it saves**: it only says it changed your profile (or logbook, or plan) when it actually did, and doesn't add details you didn't say
+- Nothing is converted on the update: the diary is a new table, and all your data stays where it is
+
 ## 1.3.5
 - **The coach sees your intervals**: until now the coaches only got the average over the whole session, so after 3x2 km they had to ask what pace the blocks were. Now they get the blocks from intervals.icu (warm-up, work, recovery, cool-down with pace or speed, heart rate and power) for the check-in after training and for the sessions of the last week. The check-in also gets the planned session, so the coach can say whether the blocks were on target, even or fading
 - **Ask "how did my training go?"** and the coach looks at the data itself: for the sessions of the last week it has the blocks and the planned workout with its targets. After training, the check-in also gives its own verdict on the session

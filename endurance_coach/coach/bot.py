@@ -37,6 +37,7 @@ GOAL_EMOJI = {"weight": "⚖️", "fitness": "💪", "performance": "⏱️", "h
 MENU_COMMANDS = [("goals", "Your goals and progress: races, weight, getting fitter"),
                  ("plan", "This week's sessions"),
                  ("log", "Your logbook: injuries, illness, lessons, over the years"),
+                 ("diary", "Your training diary: what went well and less well, reflections"),
                  ("status", "How you're doing: fitness, fatigue, volume"),
                  ("change", "Change the plan"),
                  ("restore", "Put back sessions the coach removed from your calendar"),
@@ -140,6 +141,7 @@ class CoachBot:
                          ("fixed", self.cmd_fixed), ("change", self.cmd_change), ("races", self.cmd_races),
                          ("goals", self.cmd_goals), ("doelen", self.cmd_goals),
                          ("log", self.cmd_log), ("logboek", self.cmd_log),
+                         ("diary", self.cmd_diary), ("dagboek", self.cmd_diary),
                          ("restore", self.cmd_restore), ("herstel", self.cmd_restore), ("team", self.cmd_team)]:
             self.commands[name] = fn if name in NO_DATA_COMMANDS else self.needs_data(fn)
         self.typing_until = 0.0
@@ -359,6 +361,7 @@ class CoachBot:
             self.spawn(self.staff._refresh_gaps_quietly())
             self.spawn(self.seed_log_quietly())
             self.spawn(self.staff.tidy_fixed(self.today()))
+            self.spawn(self.sync_goal_calendar())
         if not self.store.get("greeted"):
             self.store.set("greeted", True)
             await self.send(self.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
@@ -447,6 +450,50 @@ class CoachBot:
             log.exception("Optional-session advice failed")
         if messages:
             await self.send(ctx.bot, self.t("☀️ Good morning!") + "\n\n" + "\n\n".join(messages))
+        await self.sync_goal_calendar()
+        try:  # a week without a staff meeting still gets its diary entry
+            yesterday = today - timedelta(days=1)
+            if today.weekday() == 0 and self.store.latest_plan():
+                await self.staff.write_week_diary(yesterday)
+        except Exception:
+            log.warning("Writing the week in the training diary failed", exc_info=True)
+        try:
+            await self.staff.review_profile(today, force=False)
+        except Exception:
+            log.warning("Reviewing the profile failed", exc_info=True)
+        await self.reflection_moment(ctx.bot)
+
+    async def reflection_moment(self, bot) -> bool:
+        """A moment to look back: after a race, a goal, missed sessions, an injury or illness that is over, or a block.
+        Not in the middle of something else. Returns True when one was sent."""
+        if self.staff.intake_active() or self.reviewing() or self.store.pending_checkin():
+            return False
+        due = self.staff.due_reflection(self.today())
+        if not due:
+            return False
+        try:
+            message = await self.staff.reflect(self.today(), due)
+        except Exception:
+            log.exception("The reflection moment failed")
+            return False
+        if message:
+            await self.send(bot, "🪞 " + message)
+            self.open_question("reflection")
+        return bool(message)
+
+    async def sync_goal_calendar(self) -> str:
+        """Races and goals with a date into intervals.icu. Returns a short line for the athlete ('' when nothing new)."""
+        if not self.connected():
+            return ""
+        try:
+            written, errors = await self.staff.sync_goal_calendar(self.today())
+        except Exception:
+            log.warning("Putting races and goals in the calendar failed", exc_info=True)
+            return ""
+        msg = self.t("📅 Put {n} race(s) and goal(s) in your intervals.icu calendar.", n=written) if written else ""
+        if errors:
+            log.warning("Some races or goals could not be written: %s", errors)
+        return msg
 
     async def post_init(self, app: Application) -> None:
         try:
@@ -492,6 +539,7 @@ class CoachBot:
             await self.ask_next(self.bot)
 
     async def after_intake(self, bot) -> None:
+        await self.sync_goal_calendar()
         if self.staff.upcoming_races(self.today()) or self.staff.active_goals():
             await self.send_goals(bot)
         for g in self.staff.active_goals():
@@ -1220,6 +1268,7 @@ class CoachBot:
                 goal = await self.staff.revise_goal(goal_id, text, self.today())
                 if goal:
                     await self.present_goal(bot, goal, new=False)
+                    await self.sync_goal_calendar()
                 return
 
             plan_id = self.store.get("awaiting_feedback")
@@ -1445,6 +1494,10 @@ class CoachBot:
         added = await self.staff.add_goals(parsed.get("goals") or [], today, parsed.get("snapshot"))
         for g in added:
             await self.present_goal(bot, g)
+        if parsed.get("races") or added:
+            line = await self.sync_goal_calendar()
+            if line and (announce_only or not parsed.get("races")):
+                await self.send(bot, line)
         if parsed.get("races") and not announce_only:
             await self.send_races(bot)
         if not added and not parsed.get("races") and not announce_only:
@@ -1459,6 +1512,8 @@ class CoachBot:
             n = int(num)
             status = "removed" if word in ("remove", "verwijder") else "achieved"
             goal = self.staff.set_goal_status(n, status)
+            if goal:
+                await self.sync_goal_calendar()
             if not goal:
                 await self.send(bot, self.t("There's no goal {n}. /goals shows the numbers.", n=n))
             elif status == "achieved":
@@ -1530,6 +1585,37 @@ class CoachBot:
                                    "\"/log gels on long runs give me stomach trouble\""))
         await self.send(bot, "\n".join(lines), self.log_markup())
 
+    DIARY_EMOJI = {"week": "📅", "comparison": "🔁", "reflection": "🪞", "athlete": "💬"}
+    DIARY_SHOWN = 8
+
+    async def send_diary(self, bot) -> None:
+        entries = self.store.diary_entries(limit=self.DIARY_SHOWN)
+        lines = [self.t("📔 Your training diary")]
+        for e in entries:
+            text = e["text"].strip()
+            if len(text) > 900:
+                text = text[:900].rstrip() + "…"
+            lines.append(f"\n{self.DIARY_EMOJI.get(e['kind'], '•')} {self.t.day(e['day'])} · {e['title']}\n{text}")
+        total = self.store.db.execute("SELECT COUNT(*) FROM diary").fetchone()[0]
+        if total > len(entries):
+            lines.append("\n" + self.t("…and {n} earlier entries, all kept.", n=total - len(entries)))
+        if not entries:
+            lines.append(self.t("Still empty. Every week I write down what went well and what less, I compare key "
+                                "sessions with earlier ones of the same kind, and after a block, a race or a goal we "
+                                "look back together. It's all kept here, for years."))
+        lines.append("\n" + self.t("Add something yourself: /diary <what>, e.g. \"/diary the long run felt easy "
+                                    "after a good night's sleep\""))
+        await self.send(bot, "\n".join(lines))
+
+    async def cmd_diary(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        arg = update.message.text.partition(" ")[2].strip()
+        if arg:
+            today = self.today()
+            self.staff.save_diary_note(arg, today, self.staff.open_reflection(today))
+            await self.send(ctx.bot, self.t("📔 Saved in your training diary."))
+            return
+        await self.send_diary(ctx.bot)
+
     async def cmd_log(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         arg = update.message.text.partition(" ")[2].strip()
         bot = ctx.bot
@@ -1584,6 +1670,7 @@ class CoachBot:
         except LLMError as e:
             await self.send(bot, f"⚠️ {e}")
             return
+        await self.sync_goal_calendar()
         await self.send_races(bot)
 
     async def cmd_fixed(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:

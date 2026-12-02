@@ -48,17 +48,22 @@ class ScriptedLLM:
                                "measure": "gewicht (kg)", "start_value": "83.2 kg", "target_value": "79 kg",
                                "start_date": "2026-12-01", "realistic": "Veilig tempo.", "smart_missing": [],
                                "proposal": None}]}
+        if schema is prompts.PROFILE_TIDY_SCHEMA:
+            return {"profile": self.tidy(messages[-1]["content"], "\n\nLogbook"), "removed": [], "question": ""}
         raise AssertionError(schema)
 
-    async def text(self, system, messages, **kw):
-        task = messages[-1]["content"]
-        self.calls.append(("text", system, task, None))
-        profile = task.split("Current profile:\n", 1)[1].split("\n\nNew information", 1)[0]
+    def tidy(self, task, end):
+        profile = task.split("Current profile:\n", 1)[1].split(end, 1)[0]
         notes = [line for line in profile.splitlines() if "(noted" in line]
         tidy = [line for line in profile.splitlines() if "(noted" not in line]
         tidy.insert(0, "Health & medical: " + " ".join(n.split("- ", 1)[1].split(" (noted")[0] for n in notes))
         self.missing = ["equipment"] if "gym" not in profile else []
         return "\n".join(tidy)
+
+    async def text(self, system, messages, **kw):
+        task = messages[-1]["content"]
+        self.calls.append(("text", system, task, None))
+        return self.tidy(task, "\n\nNew information")
 
 
 def run(coro):
@@ -105,10 +110,33 @@ def test_tidy_never_loses_the_profile(c):
     c.store.set("profile", OLD_PROFILE + "\n- No medication. (noted 2026-12-01)")
 
     async def short(*a, **k):
-        return "Health: ok"
-    c.staff.llm.text = short
+        return {"profile": "Health: ok", "removed": [], "question": ""}
+    c.staff.llm.json = short
     run(c.staff._tidy_profile())
     assert c.store.get("profile").endswith("- No medication. (noted 2026-12-01)")
+
+
+def test_every_earlier_profile_version_is_kept(c):
+    """1.4: tidying may now remove what is over, but the old version is kept: nothing is ever lost."""
+    c.store.set("profile", OLD_PROFILE)
+    c.store.set_profile(OLD_PROFILE + "\nHealth: flu for three days, keep an eye on it.", "chat")
+    tidy = OLD_PROFILE + "\nHealth: no current complaints."
+
+    async def answer(system, messages, schema, **k):
+        assert "Logbook (active and resolved)" in messages[-1]["content"]
+        return {"profile": tidy, "removed": ["flu (over, see the logbook)"], "question": "Do you travel a lot?"}
+    c.staff.llm.json = answer
+    removed = run(c.staff.review_profile(TODAY))
+    assert removed == ["flu (over, see the logbook)"]
+    assert c.store.get("profile") == tidy
+    history = c.store.get("profile_history")
+    assert [h["profile"] for h in history] == [OLD_PROFILE, OLD_PROFILE + "\nHealth: flu for three days, keep an eye on it."]
+    assert "flu" in history[-1]["reason"]
+    assert c.store.get("profile_question") == "Do you travel a lot?"
+    # the same question isn't asked twice
+    c.store.delete("profile_question")
+    run(c.staff.review_profile(TODAY))
+    assert c.store.get("profile_question") is None
 
 
 def test_new_athlete_intake_stores_everything(c):

@@ -50,6 +50,12 @@ CREATE TABLE IF NOT EXISTS athlete_log (
     start_date TEXT, kind TEXT, status TEXT, title TEXT, details TEXT,
     until TEXT, resolved_date TEXT, updates TEXT, source TEXT, last_news TEXT
 );
+-- 1.4: the training diary: what went well and less well, comparisons and reflections, kept for years (never trimmed)
+CREATE TABLE IF NOT EXISTS diary (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day TEXT, kind TEXT, title TEXT, text TEXT, key TEXT, source TEXT, ts REAL
+);
+CREATE INDEX IF NOT EXISTS diary_day ON diary(day);
 """
 
 
@@ -118,6 +124,51 @@ class Store:
     def delete(self, key: str) -> None:
         self.db.execute("DELETE FROM kv WHERE key=?", (key,))
         self.db.commit()
+
+    # --- profile: every earlier version is kept, so tidying it never loses anything ----------
+    PROFILE_VERSIONS = 200
+
+    def set_profile(self, text: str, reason: str = "") -> None:
+        old = self.get("profile")
+        if old == text:
+            return
+        if old:
+            history = self.get("profile_history", [])
+            history.append({"ts": time.time(), "profile": old, "reason": reason})
+            self.set("profile_history", history[-self.PROFILE_VERSIONS:])
+        self.set("profile", text)
+
+    # --- training diary (kept for years) -----------------------------------
+    def add_diary(self, day: str, kind: str, title: str, text: str, key: str = "", source: str = "") -> int:
+        cur = self.db.execute("INSERT INTO diary(day, kind, title, text, key, source, ts) VALUES(?, ?, ?, ?, ?, ?, ?)",
+                              (day, kind, title, text, key, source, time.time()))
+        self.db.commit()
+        return cur.lastrowid
+
+    def append_diary(self, entry_id: int, text: str) -> None:
+        row = self.db.execute("SELECT text FROM diary WHERE id=?", (entry_id,)).fetchone()
+        if row:
+            self.db.execute("UPDATE diary SET text=? WHERE id=?", (f"{row['text']}\n\n{text}".strip(), entry_id))
+            self.db.commit()
+
+    def diary_has(self, key: str) -> bool:
+        return bool(key) and self.db.execute("SELECT 1 FROM diary WHERE key=?", (key,)).fetchone() is not None
+
+    def diary_entries(self, kinds: tuple = (), since: str = "", limit: int = 0) -> list[dict]:
+        sql, args = "SELECT * FROM diary WHERE day>=?", [since]
+        if kinds:
+            sql += f" AND kind IN ({','.join('?' * len(kinds))})"
+            args += list(kinds)
+        sql += " ORDER BY day DESC, id DESC" + (f" LIMIT {int(limit)}" if limit else "")
+        return [dict(r) for r in reversed(self.db.execute(sql, args).fetchall())]
+
+    def last_diary(self, kinds: tuple) -> dict | None:
+        rows = self.diary_entries(kinds, limit=1)
+        return rows[-1] if rows else None
+
+    def missed_since(self, day: str) -> list[sqlite3.Row]:
+        """Planned sessions the athlete was asked about because they weren't done (see the evening check)."""
+        return self.db.execute("SELECT * FROM workouts WHERE missed_asked=1 AND date>=? ORDER BY date", (day,)).fetchall()
 
     # --- conversation (what the athlete sees, in Telegram and the panel) -------------
     def _next_rev(self) -> int:

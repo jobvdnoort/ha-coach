@@ -6,7 +6,7 @@ Endurance Coach is your own AI coaching staff for swimming, cycling, running and
 
 <img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/chat.png" alt="The Coach panel in Home Assistant" width="360">
 
-**Contents:** [What you need](#what-you-need) · [Installation, step by step](#installation-step-by-step) · [The intake](#the-intake-getting-to-know-you) · [Your team](#your-team-fixed-staff-and-coaches-on-call) · [How it works](#how-it-works-week-by-week) · [Goals](#goals) · [Logbook](#logbook-kept-for-years) · [Several users](#several-users) · [Settings](#settings) · [Commands](#commands) · [Troubleshooting](#troubleshooting)
+**Contents:** [What you need](#what-you-need) · [Installation, step by step](#installation-step-by-step) · [The intake](#the-intake-getting-to-know-you) · [Your team](#your-team-fixed-staff-and-coaches-on-call) · [How it works](#how-it-works-week-by-week) · [Goals](#goals) · [Logbook](#logbook-kept-for-years) · [Training diary](#training-diary-and-reflection-moments) · [Several users](#several-users) · [Settings](#settings) · [Commands](#commands) · [Troubleshooting](#troubleshooting)
 
 ## What you need
 
@@ -207,7 +207,7 @@ Not everyone trains for a race. A goal can be a race, but also losing weight, ge
 - `/goals` (or 🎯 Goals in the sidebar) shows each goal with start → now and your measurements. `/goals done 2` marks goal 2 as reached, `/goals remove 2` removes it.
 
 ### Races
-After your approval, races go into your intervals.icu calendar as real race events (A = main goal, B = important, C = training race).
+Races go into your intervals.icu calendar by themselves, on their date, as real race events (A = main goal, B = important, C = training race), also races months ahead. Goals with a target date get a 🎯 note on that date (not when a race on that day already carries it). Removing a goal also takes its note off the calendar.
 - `/races` shows your races and how many days to go.
 - `/races Bruggenloop 15 km on 13 December, goal 1:15, main goal` adds or changes one; `/races remove 2` removes one (also from the calendar if the bot put it there).
 - A race that's already in intervals.icu is linked, not duplicated.
@@ -219,6 +219,16 @@ What matters over a longer time goes into your **logbook** and stays there, for 
 - **Lessons**: what works for you and what doesn't, e.g. "two gels per hour on long rides work well" or "knee pain after more than 3 hard weeks". They always stay in view.
 
 The coach fills the logbook from your conversations, morning check-ins and check-ins after training; you then get a short "📓 In your logbook: …". Only what you say in your newest message is logged, so something from earlier in the conversation isn't logged twice. The first time, it starts it with what it already knew (your check-ins of the last year, notes and profile). `/log` (or 📓 Logbook in the sidebar) shows it, with a **✅ Resolved** button per active item. Add something yourself: `/log holiday 20 to 27 July`.
+
+## Profile: always up to date
+The coach keeps your profile current instead of only adding to it. A note from the chat goes under the right heading; when you correct something ("I don't travel a lot, just a night in a hotel now and then") the old line is replaced; and what is over (an illness that's resolved in your logbook, a request that's done) goes. About once a week, and whenever something in your logbook is resolved, the coach reads the whole profile again, and when a line may be outdated it asks you about it in a morning check-in. **Nothing is lost**: every earlier version of your profile is kept.
+
+## Training diary and reflection moments
+Next to the logbook (what plays over a longer time) the coach keeps a **training diary**: a concrete record of what went well and what less, kept for years, so you can look back on plans, blocks and goals later.
+- **Every week** (before the weekly meeting, or on Monday when there was none): planned against done, ✅ what went well, ⚠️ what went less well, 📝 notes. Concrete, with sessions, paces and what you said; not a vague summary.
+- **🔁 The same kind of session again**: after a key session (intervals, tempo, a long session, a test) the coach looks for one of the same kind from at least about three weeks ago and compares the values: pace or power per block, heart rate at that pace, how even it was, RPE, feel and circumstances. You hear the main point in the check-in; the comparison goes into the diary.
+- **🪞 Reflection moments**, not right away but when it makes sense: a debrief a day or two after a race (and a look back at the build-up), after a goal's date or when you mark it reached, when you've missed several sessions (to find the reason together, not as a reproach), when an injury or illness is over, and about every four weeks a look back at the block. At most one every few days, and none in the last week before an A or B race. Your answer is added to the same diary entry; lasting lessons go into your logbook.
+- `/diary` (or `/dagboek`, or 📔 Diary in the sidebar) shows the latest entries; `/diary <what>` adds something yourself.
 
 ## Several users
 Everyone in the household with their own Home Assistant account can get their own coach, e.g. your partner. Everyone has their own conversation, their own data (profile, goals, logbook, plans) and settings, and only sees their own. They don't need to be an administrator.
@@ -284,6 +294,7 @@ Commands work in the sidebar (the buttons above the text box, or type them) and 
 | `/change <what>` | Change the plan, e.g. `/change easy runs a bit faster`. |
 | `/goals` | Your goals and progress; `/goals <goal>` adds one. |
 | `/log` | Your logbook; `/log <what>` adds something. |
+| `/diary` | Your training diary; `/diary <what>` adds something. |
 | `/races` | Your races; `/races <description>` adds or changes one. |
 | `/fixed` | Your fixed weekly sessions; `/fixed <description>` adds one. |
 | `/status` | Fitness, fatigue, form and this week's volume. |
@@ -301,6 +312,7 @@ Any other message goes to the head coach. While a check-in is open, your next me
 - Everything (profile, goals, logbook, plans, check-ins, the conversation) is stored in the app's data folder and included in Home Assistant **backups**. Other users' data is in a folder per person (`/data/athletes/`).
 - An **update** keeps your data and settings. When the layout of the settings changes, the app converts them by itself on the first start. To be safe, make a backup before an update.
 - From **1.2/1.3**: your coaches become your fixed staff, exactly as they were (without the triathlon coach, whose work the head coach took over). If you were already coached you get no new intake; `/team` gives a proposal if you'd like one.
+- From **1.4**: nothing is converted; the training diary is a new table next to your data, and every earlier version of your profile is kept. On the first start your races and goals with a date go into your intervals.icu calendar (races you already added there yourself are linked, not doubled).
 - **Uninstalling the app** also deletes your data. When you reinstall, restore a backup.
 
 ## Privacy and safety

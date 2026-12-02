@@ -71,6 +71,11 @@ injury or illness (no sessions that provoke the pain, less intensity, see a doct
 plan no sessions in an absence, and use the lessons (e.g. what works for fuelling). Look at the history for patterns,
 e.g. a niggle that returns after a fast build-up:
 {log}
+
+The training diary (kept for years): per week what was planned and done, what went well and what less well, comparisons
+with earlier sessions of the same kind, and reflections after a block, a race, a goal or missed sessions. Use it to see
+what works for this athlete, to build on it and to point back to it ("three weeks ago this went…"):
+{diary}
 """
 
 LOG_KINDS = ["injury", "illness", "wellbeing", "availability", "nutrition", "training", "life"]
@@ -522,6 +527,13 @@ the fields (use null or an empty string for anything they did not mention; never
   with it.
 - {log_rules}
 
+- comparison: only when the session comes with "earlier_similar" (sessions of the same kind from some weeks ago) and
+  they really are comparable: compare the values, not only how it felt: pace or power per block and over the whole
+  session, heart rate at that pace or power (as data, following the athlete's preferences about heart rate), how even
+  the blocks were, RPE and feel, and the circumstances (sleep, weather, fatigue). Write 2-4 factual sentences in
+  {language} for the training diary: what improved, what didn't, and the likely reason. Mention the main point in the
+  reply too. Otherwise empty.
+
 Session (with "intervals" when intervals.icu has them, and "planned" when it was on the plan: look at the blocks
 yourself and, in the reply, say briefly how they compare to the targets, e.g. on pace, even, or the last one faded;
 don't ask the athlete for numbers that are already here):
@@ -542,10 +554,11 @@ CHECKIN_SCHEMA = {
         "context": {"type": "string", "description": "sleep, stress, weather, equipment, etc."},
         "follow_up_question": {"type": "string"},
         "reply": {"type": "string"},
+        "comparison": {"type": "string"},
         "log": {"type": "array", "items": LOG_ITEM},
     },
     "required": ["how_it_went", "pre_session_food", "fuel_during", "carbs_g", "fluid_ml", "body_issues", "context",
-                 "follow_up_question", "reply", "log"],
+                 "follow_up_question", "reply", "comparison", "log"],
     "additionalProperties": False,
 }
 
@@ -557,6 +570,12 @@ stress), Nutrition (habits, fuelling, allergies, intolerances, diet), Availabili
 Weekly template (one line per session slot, marked fixed / flexible with its group of days / optional), Location & \
 equipment (gym, pool, open water, home trainer, outdoors), Coaching style & communication (structure, how direct, \
 how often and how they want contact), Other"""
+
+PROFILE_RULES = """What belongs in the profile: lasting facts and preferences only. Temporary things (an illness, a niggle,
+a trip or busy week, how the last few days went, something the athlete was asked to do) belong in the logbook, not in
+the profile: leave them out, or at most one short line under its heading that points to the logbook while it still
+plays. Don't keep a line twice (races and goals have their own lists; a short line per goal is enough). Write only what
+the athlete said or the data shows; never add details (e.g. "with fever" when that wasn't said)."""
 
 # What a good coach wants to know. Gaps are asked later, one at a time (health first).
 PROFILE_TOPICS = {
@@ -646,10 +665,24 @@ keep the reply to one sentence saying you're putting them back. Never claim you 
 team_note: anything the athlete shared that the whole team should know now: sleep, stress, mood, motivation, work or
 family events, illness, niggles, travel. One factual sentence in English; empty if there's nothing new.
 
-profile_note: lasting facts or preferences the athlete states (e.g. "always give run targets in pace", a new
-injury, a new race, answers to the PAR-Q, medication, sleep, work, what they enjoy), in English, as complete as the
-athlete said them (several short sentences if needed, e.g. "PAR-Q: all no. No medication. Sleeps about 7 h, well.");
-otherwise empty. It is saved in their profile.
+profile_note: lasting facts or preferences the athlete states (e.g. "always give run targets in pace", answers to the
+PAR-Q, medication, sleep, work, what they enjoy, how often they want contact), in English, as complete as the athlete
+said them (several short sentences if needed, e.g. "PAR-Q: all no. No medication. Sleeps about 7 h, well."); otherwise
+empty. When the athlete says something in their profile is wrong or no longer true, write it as a correction:
+"Correction: <what is true now> (replaces: <the old line>)". It is saved in their profile and the outdated line goes.
+Temporary things (an illness, a niggle, a trip) go in log, not here; when they're over, resolve them in log.
+
+Be honest about what you do: only say you saved, changed or removed something when you fill the matching field in this
+answer (profile_note, log, fixed_change, change_request…), and never add details the athlete didn't say.
+
+Races and goals: the system puts every race from the list in the athlete's intervals.icu calendar on its date, as a
+race event with its priority (A/B/C), and every goal with a target date as a note on that date. This happens by itself;
+never ask the athlete to add them by hand and never say you can't. A new race or goal goes in new_goal.
+
+diary_note: when the athlete reflects with you (on an open reflection below, or on their own: how a block, a race or
+a period went, why sessions were missed, what worked), what they concluded, in {language}: what went well, what less,
+and what we take from it, in their words where possible. It is kept in the training diary for years. Otherwise empty.
+{reflection}
 
 {log_rules}
 
@@ -687,6 +720,7 @@ CHAT_SCHEMA = {
         "restore_calendar": {"type": "boolean"},
         "team_note": {"type": "string"},
         "profile_note": {"type": "string"},
+        "diary_note": {"type": "string"},
         "goal_progress": {"type": "array", "items": {
             "type": "object",
             "properties": {"goal": {"type": "integer"}, "measurement": {"type": "string"}},
@@ -699,8 +733,8 @@ CHAT_SCHEMA = {
             "required": ["role", "reason"], "additionalProperties": False},
         "follow_up": FOLLOW_UP,
     },
-    "required": ["reply", "change_request", "fixed_change", "restore_calendar", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
-                 "log", "consult", "follow_up"],
+    "required": ["reply", "change_request", "fixed_change", "restore_calendar", "team_note", "profile_note", "diary_note", "goal_progress", "new_goal",
+                 "asked_about", "log", "consult", "follow_up"],
     "additionalProperties": False,
 }
 
@@ -873,6 +907,8 @@ Max 500 words."""
 PROFILE_TASK = """Update the athlete profile with the new information. Keep everything that is still valid, replace what changed,
 and keep it structured with these headings: {headings}. Write it in {language}. Return only the profile text.
 
+{rules}
+
 Current profile:
 {profile}
 
@@ -941,6 +977,44 @@ REVIEW_SCHEMA = {
 }
 
 
+PROFILE_TIDY_TASK = """Keep the athlete profile below up to date, like a coach who reads it before every meeting. Today is
+{today}. Structure it with these headings: {headings}. Write it in {language}.
+
+{rules}
+
+Do this:
+- Lines marked "(noted <date>)" at the end are new: put them under the right heading and drop the marker. When a new
+  line corrects or replaces an earlier one (e.g. "Correction: travels now and then, e.g. a night in a hotel in Lelystad"
+  next to "travels a lot"), replace the old line instead of keeping both.
+- Remove or rewrite what is over or no longer true: an illness or injury the logbook shows as resolved (the logbook
+  keeps its history, so it can go from the profile), a request to the athlete that is done or no longer needed,
+  "comes up next week" items whose date has passed, a race that has been run (keep the result under History if known).
+- Keep everything else exactly as it is. Don't shorten lines that are still true, don't merge away details.
+removed: one short line per thing you removed or replaced, in {language} (empty when nothing). The old version is
+kept, so nothing is lost.
+question: when a line is vague or may be outdated and you can't tell from the data (e.g. "travels a lot", "contact
+frequency not discussed"), ONE short question for the athlete in {language} to check it; otherwise empty.
+
+Current profile:
+{profile}
+
+Logbook (active and resolved):
+{log}
+
+Races:
+{races}
+
+Goals:
+{goals}"""
+
+PROFILE_TIDY_SCHEMA = {
+    "type": "object",
+    "properties": {"profile": {"type": "string"}, "removed": {"type": "array", "items": {"type": "string"}},
+                   "question": {"type": "string"}},
+    "required": ["profile", "removed", "question"],
+    "additionalProperties": False,
+}
+
 LOG_SCHEMA = {"type": "object", "properties": {"log": {"type": "array", "items": LOG_ITEM}}, "required": ["log"],
               "additionalProperties": False}
 
@@ -972,7 +1046,105 @@ What the athlete said:
 
 {log_rules}"""
 
+PROFILE_CHECK = """
+Also check one line of their profile that may be outdated, as the last part of the message, in a few words (a short
+answer is fine): {question}
+"""
+
 LOG_FOLLOWUP = """
 Also ask briefly how this is going now (it's in their logbook, last news {since}): {title} ({details}). Make it the
 last part of the message; one question.
 """
+
+
+# --- training diary and reflection moments (1.4) -----------------------------------------------------------------
+DIARY_RULES = """Write like a coach's training diary that is read again months later: concrete and specific (dates,
+sessions, paces, distances, what the athlete said), not a vague summary. Write in {language}. Only what the data and the
+athlete's words show; say so when something isn't known."""
+
+WEEK_DIARY_TASK = """Write the training diary entry for the week {start} to {end}.
+
+{rules}
+
+went_well: what went well (sessions done as planned or better, good feel, progress, consistency, sleep, fuelling that
+worked), one item each. less_well: what went less well (missed or shortened sessions and why, too fast on easy days,
+niggles, bad sleep, stress), one item each. notes: anything else worth knowing later (circumstances, decisions,
+how the athlete felt about the week), 1-3 sentences or empty. lessons: only something to remember for the long term
+(e.g. "after a night under 5 h, intervals the next day fail: move them"); usually empty.
+
+Planned sessions this week (from the coach's plan; fixed = the same every week):
+{planned}
+
+Done (from intervals.icu, with the athlete's check-in):
+{done}
+
+Logbook items that started, changed or ended this week:
+{log}
+
+What the athlete told the coach this week:
+{notes}"""
+
+WEEK_DIARY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "went_well": {"type": "array", "items": {"type": "string"}},
+        "less_well": {"type": "array", "items": {"type": "string"}},
+        "notes": {"type": "string"},
+        "lessons": {"type": "array", "items": LOG_ITEM},
+    },
+    "required": ["went_well", "less_well", "notes", "lessons"],
+    "additionalProperties": False,
+}
+
+REFLECTIONS = {
+    "race": """The athlete raced {topic}. First a short debrief with the athlete: congratulate or support them in one
+sentence, give your own first look at the race from the data (pacing per km or block, how it ended), and ask 2-3 short
+questions: how it felt, pacing, fuelling, what they'd do differently. Then look back at the build-up to this race
+(the diary since the previous race or the last 12 weeks): what worked and what didn't, against the goal.""",
+    "goal": """The athlete's goal {topic} reached its date or was marked as reached. Look back: was it reached, how did
+the numbers move from the start measurement, what helped and what held it back. Ask what they think of it and what
+the next step is.""",
+    "missed": """The athlete missed several planned sessions recently: {topic}. Not as a reproach: look for the reason
+together. Look at the diary and the logbook for a pattern (time, travel, fatigue, sleep, the plan being too ambitious,
+motivation). Ask one or two open questions, and offer one concrete option (e.g. a shorter or more flexible week).""",
+    "log": """An item in the athlete's logbook is over: {topic}. Look back briefly: what likely caused it, what helped
+recovery, how training went during and after it, and what we take from it (a lesson for the logbook when there is
+one). Ask whether they recognise this.""",
+    "block": """It's been about {topic} since the last look back. Reflect on this block: planned against done, how the
+key sessions developed (compare values, not only feel), load and consistency, sleep and life around it, what went well
+and what less, progress towards the goals and races. Name what to keep and what to change in the next block, and ask
+the athlete what they think.""",
+}
+
+REFLECT_TASK = """You are the head coach. Time for a reflection moment with the athlete. Today is {today}.
+
+{what}
+
+{rules}
+
+message: what you send the athlete now, in {language} in a messaging app: personal, warm and direct, short (4-8
+sentences), no headings; it may contain a few short lines with numbers. End with your question(s).
+diary: the reflection for the training diary, in {language}: concrete, with the facts and numbers that matter (a short
+paragraph or a few lines). The athlete's answer is added to it later.
+lessons: lasting lessons for the logbook (status lesson), only when clear; usually empty.
+
+Data (intervals.icu):
+{data}
+
+Training diary (oldest first):
+{diary}"""
+
+REFLECT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "message": {"type": "string"},
+        "diary": {"type": "string"},
+        "lessons": {"type": "array", "items": LOG_ITEM},
+    },
+    "required": ["message", "diary", "lessons"],
+    "additionalProperties": False,
+}
+
+OPEN_REFLECTION = """
+Open reflection: on {date} you started a reflection with the athlete ({kind}: {title}). When their message answers it,
+react like a coach and put what they concluded in diary_note."""

@@ -6,7 +6,7 @@ Endurance Coach is je eigen AI-coachingsteam voor zwemmen, fietsen, hardlopen en
 
 <img src="images/nl/chat.png" alt="Het Coach-paneel in Home Assistant" width="360">
 
-**Inhoud:** [Wat heb je nodig](#wat-heb-je-nodig) · [Installatie, stap voor stap](#installatie-stap-voor-stap) · [De intake](#de-intake-kennismaken) · [Je team](#je-team-vaste-staf-en-coaches-op-afroep) · [Zo werkt het](#zo-werkt-het-week-na-week) · [Doelen](#doelen) · [Logboek](#logboek-blijft-jaren-bewaard) · [Meerdere gebruikers](#meerdere-gebruikers) · [Instellingen](#instellingen) · [Commando's](#commandos) · [Problemen oplossen](#problemen-oplossen)
+**Inhoud:** [Wat heb je nodig](#wat-heb-je-nodig) · [Installatie, stap voor stap](#installatie-stap-voor-stap) · [De intake](#de-intake-kennismaken) · [Je team](#je-team-vaste-staf-en-coaches-op-afroep) · [Zo werkt het](#zo-werkt-het-week-na-week) · [Doelen](#doelen) · [Logboek](#logboek-blijft-jaren-bewaard) · [Trainingsdagboek](#trainingsdagboek-en-reflectiemomenten) · [Meerdere gebruikers](#meerdere-gebruikers) · [Instellingen](#instellingen) · [Commando's](#commandos) · [Problemen oplossen](#problemen-oplossen)
 
 De tabs **Info** en **Documentatie** van de app in Home Assistant zijn in het Engels; de tab **Configuratie** is Nederlands als je Home Assistant in het Nederlands staat. Voor de coach zelf (de chat en ⚙️ Instellingen) kies je bij stap 4 **Nederlands**.
 
@@ -209,7 +209,7 @@ Niet iedereen traint voor een wedstrijd. Een doel kan een wedstrijd zijn, maar o
 - `/goals` (of `/doelen`, of 🎯 Doelen in het zijmenu) toont per doel de start → nu en je metingen. `/goals done 2` markeert doel 2 als behaald, `/goals remove 2` verwijdert het.
 
 ### Wedstrijden
-Wedstrijden komen na jouw akkoord als echte wedstrijd in je intervals.icu-kalender (A = hoofddoel, B = belangrijk, C = trainingswedstrijd).
+Wedstrijden komen vanzelf op hun datum in je intervals.icu-kalender, als echte wedstrijd (A = hoofddoel, B = belangrijk, C = trainingswedstrijd), ook als ze maanden vooruit liggen. Doelen met een streefdatum krijgen een 🎯-notitie op die datum (niet als er die dag al een wedstrijd staat die het doel draagt). Verwijder je een doel, dan gaat de notitie ook uit je kalender.
 - `/races` toont je wedstrijden en het aantal dagen tot de start.
 - `/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel` voegt toe of wijzigt; `/races remove 2` verwijdert (ook uit de kalender als de bot hem erin zette).
 - Een wedstrijd die al in intervals.icu staat, wordt gekoppeld, niet dubbel aangemaakt.
@@ -221,6 +221,16 @@ Wat er over langere tijd toe doet, komt in je **logboek** en blijft daar, jarenl
 - **Lessen**: wat voor jou werkt en wat niet, bijv. "2 gels per uur op lange ritten werkt goed" of "kniepijn na meer dan 3 zware weken". Die blijven altijd in beeld.
 
 De coach vult het logboek vanzelf uit je gesprekken, ochtendvragen en check-ins; je krijgt dan een kort "📓 In je logboek: …". Alleen wat je in je nieuwste bericht zegt wordt gelogd, dus iets van eerder in het gesprek komt er niet twee keer in. De eerste keer start hij het met wat hij al wist (je check-ins van het afgelopen jaar, notities en profiel). `/log` (of `/logboek`, of 📓 Logboek in het zijmenu) toont het, met een knop **✅ Opgelost** per actief punt. Zelf iets toevoegen: `/log vakantie 20 t/m 27 juli`.
+
+## Profiel: altijd actueel
+De coach houdt je profiel bij in plaats van er alleen dingen aan toe te voegen. Een notitie uit de chat komt onder het juiste kopje; als je iets corrigeert ("ik reis niet veel, alleen af en toe een nacht in een hotel") wordt de oude regel vervangen; en wat voorbij is (een ziekte die in je logboek is opgelost, een verzoek dat gedaan is) gaat eruit. Ongeveer eens per week, en zodra er in je logboek iets is opgelost, leest de coach het hele profiel opnieuw; staat er iets dat misschien niet meer klopt, dan vraagt hij het je bij een ochtendvraag. **Er gaat niets verloren**: elke eerdere versie van je profiel blijft bewaard.
+
+## Trainingsdagboek en reflectiemomenten
+Naast het logboek (wat over langere tijd speelt) houdt de coach een **trainingsdagboek** bij: concreet wat goed ging en wat minder, jarenlang bewaard, zodat je later kunt terugkijken op schema's, blokken en doelen.
+- **Elke week** (voor de weekmeeting, of op maandag als die er niet was): gepland tegenover gedaan, ✅ wat goed ging, ⚠️ wat minder ging, 📝 bijzonderheden. Concreet, met trainingen, tempo's en wat je zelf zei; geen vage samenvatting.
+- **🔁 Weer dezelfde soort training**: na een belangrijke training (intervallen, tempo, een lange training, een test) zoekt de coach er een van dezelfde soort van minstens zo'n drie weken terug en vergelijkt hij de waarden: tempo of vermogen per blok, hartslag bij dat tempo, hoe gelijkmatig, RPE, gevoel en omstandigheden. Het belangrijkste hoor je in de check-in; de vergelijking gaat in het dagboek.
+- **🪞 Reflectiemomenten**, niet meteen maar als het zinvol is: een nabespreking een dag of twee na een wedstrijd (en een terugblik op de aanloop), na de datum van een doel of als je het behaald meldt, als je een paar trainingen hebt gemist (om samen de reden te vinden, niet als verwijt), als een blessure of ziekte voorbij is, en ongeveer elke vier weken een terugblik op het blok. Hooguit één per paar dagen, en niet in de laatste week voor een A- of B-wedstrijd. Jouw antwoord komt bij hetzelfde stuk in het dagboek; blijvende lessen gaan in je logboek.
+- `/dagboek` (of `/diary`, of 📔 Dagboek in het zijmenu) toont de laatste stukken; `/dagboek <wat>` voegt zelf iets toe.
 
 ## Meerdere gebruikers
 Iedereen in huis met een eigen Home Assistant-account kan een eigen coach krijgen, bijvoorbeeld je partner. Ieder heeft een eigen gesprek, eigen gegevens (profiel, doelen, logboek, plannen) en eigen instellingen, en ziet alleen die van zichzelf. Beheerder zijn is niet nodig.
@@ -286,6 +296,7 @@ Commando's werken in het zijmenu (de knoppen boven het tekstvak, of typ ze) en i
 | `/change <wat>` | Het plan aanpassen, bijv. `/change rustige runs iets sneller`. |
 | `/goals` of `/doelen` | Je doelen en voortgang; `/goals <doel>` voegt er een toe. |
 | `/log` of `/logboek` | Je logboek; `/log <wat>` voegt iets toe. |
+| `/dagboek` of `/diary` | Je trainingsdagboek; `/dagboek <wat>` voegt iets toe. |
 | `/races` | Je wedstrijden; `/races <omschrijving>` voegt toe of wijzigt. |
 | `/fixed` | Je vaste wekelijkse trainingen; `/fixed <omschrijving>` voegt toe. |
 | `/status` | Fitheid, vermoeidheid, vorm en het volume van deze week. |
@@ -303,6 +314,7 @@ Elk ander bericht gaat naar de hoofdcoach. Zolang er een check-in openstaat, tel
 - Alles (profiel, doelen, logboek, plannen, check-ins, het gesprek) staat in de datamap van de app en gaat mee in de **back-ups** van Home Assistant. Dat van andere gebruikers staat in een eigen map per persoon (`/data/athletes/`).
 - Bij een **update** blijven je gegevens en instellingen staan. Verandert de indeling van de instellingen, dan zet de app ze bij de eerste start zelf om. Maak voor de zekerheid vóór een update een back-up.
 - Vanaf **1.2/1.3**: je coaches worden je vaste staf, precies zoals ze waren (zonder de triatloncoach, wiens werk de hoofdcoach overnam). Werd je al gecoacht, dan krijg je geen nieuwe intake; `/team` geeft een voorstel als je dat wilt.
+- Vanaf **1.4**: er wordt niets omgezet; het trainingsdagboek is een nieuwe tabel naast je gegevens, en elke eerdere versie van je profiel blijft bewaard. Bij de eerste start komen je wedstrijden en doelen met een datum in je intervals.icu-kalender (wedstrijden die je er zelf al in had gezet, worden gekoppeld, niet dubbel aangemaakt).
 - **Verwijder je de app**, dan worden ook je gegevens gewist. Zet bij opnieuw installeren een back-up terug.
 
 ## Privacy en veiligheid
