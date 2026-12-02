@@ -25,8 +25,9 @@ Commands
 /fixed – your fixed weekly sessions, e.g. "/fixed Friday social run with colleagues, 35 min at 6:15/km"
 /profile – show your profile, or "/profile <text>" to add goals, races, availability, injuries…
 /log – your logbook (injuries, illness, absences, lessons), or "/log <what>" to add something
+/diary – your training diary: per week what went well and less well, comparisons with earlier sessions of the same kind, and reflections after a block, a race or a goal
 /goals – your goals and progress, or "/goals <goal>", e.g. "/goals lose 5 kg before summer" or "/goals get fitter"
-/races – your races, e.g. "/races Bruggenloop 15 km on 13 December, goal 1:15, main goal"
+/races – your races, e.g. "/races Bruggenloop 15 km on 13 December, goal 1:15, main goal". Races and goals with a date go into your intervals.icu calendar by themselves
 /meeting – staff meeting now. Mid-week the head coach checks how your week is going (the plan stays); "/meeting new" makes a new plan anyway
 /plan – show the current plan
 /change – change the current plan, e.g. "/change easy runs a bit faster"
@@ -56,8 +57,9 @@ Commando's
 /fixed – je vaste wekelijkse trainingen, bijv. "/fixed vrijdag rustige run met collega's, 35 min op 6:15/km"
 /profile – je profiel bekijken, of "/profile <tekst>" om doelen, wedstrijden, beschikbaarheid, blessures toe te voegen
 /log – je logboek (blessures, ziekte, afwezigheid, lessen), of "/log <wat>" om iets toe te voegen
+/dagboek – je trainingsdagboek: per week wat goed ging en wat minder, vergelijkingen met eerdere trainingen van dezelfde soort, en terugblikken na een blok, een wedstrijd of een doel
 /goals – je doelen en voortgang, of "/goals <doel>", bijv. "/goals 5 kilo afvallen voor de zomer" of "/goals fitter worden"
-/races – je wedstrijden, bijv. "/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel"
+/races – je wedstrijden, bijv. "/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel". Wedstrijden en doelen met een datum komen vanzelf in je intervals.icu-kalender
 /meeting – de stafvergadering nu. Midden in de week checkt de hoofdcoach hoe je week gaat (je plan blijft); "/meeting nieuw" maakt toch een nieuw plan
 /plan – het huidige plan tonen
 /change – het huidige plan aanpassen, bijv. "/change rustige runs iets sneller"
@@ -307,6 +309,25 @@ NL = {
         "Je plan blijft zoals het is; er verandert niets in je kalender.",
     "Your plan is in your calendar; there's nothing new to approve.":
         "Je plan staat in je kalender; er is niets nieuws om goed te keuren.",
+    # 1.4: training diary, reflection moments, races and goals in the calendar
+    "Your training diary: what went well and less well, reflections": "Je trainingsdagboek: wat goed ging en wat minder, terugblikken",
+    "📅 Put {n} race(s) and goal(s) in your intervals.icu calendar.": "📅 {n} wedstrijd(en) en doel(en) in je intervals.icu-kalender gezet.",
+    "📔 Your training diary": "📔 Je trainingsdagboek",
+    "…and {n} earlier entries, all kept.": "…en {n} eerdere stukken, allemaal bewaard.",
+    "Still empty. Every week I write down what went well and what less, I compare key sessions with earlier ones of the same kind, and after a block, a race or a goal we look back together. It's all kept here, for years.":
+        "Nog leeg. Elke week schrijf ik op wat goed ging en wat minder, ik vergelijk belangrijke trainingen met eerdere van dezelfde soort, en na een blok, een wedstrijd of een doel kijken we samen terug. Het blijft hier allemaal bewaard, jarenlang.",
+    "Add something yourself: /diary <what>, e.g. \"/diary the long run felt easy after a good night's sleep\"":
+        "Zelf iets toevoegen: /dagboek <wat>, bijv. \"/dagboek de lange duurloop ging makkelijk na een goede nacht\"",
+    "📔 Saved in your training diary.": "📔 Bewaard in je trainingsdagboek.",
+    "Planned {p} · done {d} ({h} h, {km} km)": "Gepland {p} · gedaan {d} ({h} u, {km} km)",
+    "Week {n}": "Week {n}",
+    "Missed sessions": "Gemiste trainingen",
+    "Race: {title}": "Wedstrijd: {title}",
+    "Goal: {title}": "Doel: {title}",
+    "{title}": "{title}",
+    "Over: {title}": "Voorbij: {title}",
+    "Block {title}": "Blok {title}",
+    "Your reflection": "Jouw terugblik",
     "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form & video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?":
         "Dank je! Foto's en video's bekijken (je squat, zwemslag of fietshouding) komt binnenkort: onze vorm- en videoanalist maakt zich er klaar voor. Kun je voor nu in woorden beschrijven waar ik naar moet kijken?",
 }

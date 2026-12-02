@@ -4,10 +4,13 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
+import re
 from datetime import date, datetime, timedelta
 
 from . import prompts, roles
-from .datapack import GOAL_METRICS, SPORT_GROUP, build_pack, metrics_snapshot, history_overview, pack_json, summarize_activity, summarize_wellness
+from .datapack import (GOAL_METRICS, SPORT_GROUP, build_pack, metrics_snapshot, history_overview, pack_json, pace_str,
+                       summarize_activity, summarize_wellness, weekly_totals)
 from .intervals import Intervals
 from .llm import LLM
 from .storage import Store
@@ -73,6 +76,7 @@ class Staff:
             team_notes=self.team_notes_text(),
             consult_notes=self.consult_notes_text(self.today()),
             log=self.log_text(self.today()),
+            diary=self.diary_text(self.today()),
             races=self.races_text(self.today()),
             goals=self.goals_text(self.today()),
             hr_rule=prompts.HR_RULES[bool(self.heart_rate_guidance)],
@@ -160,6 +164,8 @@ class Staff:
                     continue  # nothing new (e.g. something from earlier in the conversation, logged again)
                 self.store.update_log(entry["id"], today.isoformat(), details, resolve=action == "resolve")
                 saved.append({"action": action, "title": entry["title"]})
+                if action == "resolve":
+                    self.store.set("profile_review_due", True)  # the profile may still mention it
             elif action == "new" and title:
                 status = item.get("status") if item.get("status") in ("active", "lesson") else "active"
                 past = title.lower().startswith("(past)")
@@ -240,6 +246,262 @@ class Staff:
 
     # --- fixed sessions ----------------------------------------------------------
     DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+    # --- training diary: what went well and less well, kept for years ---------------------------
+    DIARY_PROMPT_WEEKS = 6  # the staff always sees the last weeks in full; reflections show the longer line
+    DIARY_PROMPT_OTHER = 12
+
+    def diary_text(self, today: date) -> str:
+        weeks = self.store.diary_entries(("week",), limit=self.DIARY_PROMPT_WEEKS)
+        other = self.store.diary_entries(("comparison", "reflection", "athlete"),
+                                         since=(today - timedelta(days=120)).isoformat(), limit=self.DIARY_PROMPT_OTHER)
+        entries = sorted(weeks + other, key=lambda e: (e["day"], e["id"]))
+        return "\n".join(self._diary_line(e) for e in entries) or "(empty)"
+
+    @staticmethod
+    def _diary_line(e: dict, limit: int = 1500) -> str:
+        text = (e["text"] or "").strip()
+        if len(text) > limit:
+            text = text[:limit].rstrip() + "…"
+        return f"- {e['day']} [{e['kind']}] {e['title']}:\n  " + text.replace("\n", "\n  ")
+
+    async def write_week_diary(self, today: date) -> int | None:
+        """The diary entry for the days since the previous one (about a week): planned against done, what went well
+        and less well. Once per week; written before the weekly meeting so the staff reads it."""
+        key = f"week:{week_key(today)}"
+        if self.store.diary_has(key):
+            return None
+        start = today - timedelta(days=6)
+        last = self.store.last_diary(("week",))
+        if last:
+            start = max(min(date.fromisoformat(last["day"]) + timedelta(days=1), today), today - timedelta(days=13))
+        s_iso, e_iso = start.isoformat(), today.isoformat()
+        planned = [e for e in await self.iv.events(s_iso, e_iso) if e.get("category") == "WORKOUT"]
+        acts = await self.iv.activities(s_iso, e_iso)
+        checkins = self.store.checkins_since(s_iso)
+        notes = [n for n in self.store.get("team_notes", []) if s_iso <= n["date"] <= e_iso]
+        if not (planned or acts or notes):
+            return None
+        planned_txt = "\n".join(
+            f"- {(e.get('start_date_local') or '')[:10]} {e.get('type') or ''} {e.get('name') or ''}"
+            + (f" ({round(e['moving_time'] / 60)} min)" if e.get("moving_time") else "")
+            + (": " + " | ".join((e.get("description") or "").split("\n"))[:300] if e.get("description") else "")
+            for e in planned) or "(nothing planned)"
+        done = [summarize_activity(a, checkins.get(str(a.get("id")))) for a in acts]
+        log_lines = []
+        for e in self.store.log_entries():
+            dates = [e["start_date"], e.get("resolved_date") or ""] + [u.get("date") or "" for u in e.get("updates") or []]
+            if any(s_iso <= d <= e_iso for d in dates if d):
+                log_lines.append(f"- [{e['kind']}] {e['title']} ({e['status']}, since {e['start_date']}): {e['details']}"
+                                 + "".join(f" / {u['date']}: {u['text']}" for u in e.get("updates") or []))
+        task = prompts.WEEK_DIARY_TASK.format(
+            start=s_iso, end=e_iso, rules=prompts.DIARY_RULES.format(language=self.language), planned=planned_txt,
+            done=json.dumps(done, ensure_ascii=False) if done else "(nothing)", log="\n".join(log_lines) or "(none)",
+            notes="\n".join(f"- {n['date']}: {n['note']}" for n in notes) or "(none)")
+        result = await self.llm.json(self.system(), [{"role": "user", "content": task}], prompts.WEEK_DIARY_SCHEMA,
+                                     effort="low", max_tokens=4000)
+        hours = sum((a.get("moving_time") or 0) for a in acts) / 3600
+        km = sum((a.get("distance") or 0) for a in acts) / 1000
+        lines = [self.t("Planned {p} · done {d} ({h} h, {km} km)", p=len(planned), d=len(acts), h=f"{hours:.1f}",
+                        km=f"{km:.0f}")]
+        lines += [f"✅ {x}" for x in result.get("went_well") or [] if x.strip()]
+        lines += [f"⚠️ {x}" for x in result.get("less_well") or [] if x.strip()]
+        if (result.get("notes") or "").strip():
+            lines.append(f"📝 {result['notes'].strip()}")
+        title = self.t("Week {n}", n=today.isocalendar()[1]) + f": {self.t.day(s_iso)} – {self.t.day(e_iso)}"
+        entry_id = self.store.add_diary(e_iso, "week", title, "\n".join(lines), key, "week")
+        self.apply_log(result.get("lessons") or [], today, "diary")
+        return entry_id
+
+    # --- comparing with earlier sessions of the same kind ------------------------------------
+    SIMILAR_MIN_DAYS, SIMILAR_MAX_DAYS = 18, 150  # "after about three weeks", up to about five months back
+    KEY_WORDS = ("interval", "tempo", "drempel", "threshold", "fartlek", "lange", "long", "duurloop", "race",
+                 "wedstrijd", "test", "heuvel", "hill", "sweet spot", "vo2", "pyramid", "piramide")
+
+    @staticmethod
+    def _pct(x) -> float | None:
+        if not isinstance(x, (int, float)) or not x:
+            return None
+        return x * 100 if x <= 2 else x  # intervals.icu gives intensity in percent; older data as a fraction
+
+    @staticmethod
+    def _words(text: str) -> set[str]:
+        return set(re.findall(r"\d+\s*x\s*\d+|[a-zà-ÿ]{3,}", (text or "").lower()))
+
+    def is_key_session(self, a: dict, planned: list[dict] | None = None) -> bool:
+        """Intervals, tempo, long sessions and tests are worth comparing; an easy half hour isn't."""
+        dur = a.get("moving_time") or 0
+        if dur < 20 * 60:
+            return False
+        name = " ".join([a.get("name") or ""] + [p.get("name") or "" for p in planned or []]).lower()
+        return ((self._pct(a.get("icu_intensity")) or 0) >= 80 or dur >= 75 * 60
+                or any(w in name for w in self.KEY_WORDS) or bool(re.search(r"\d\s*x\s*\d", name)))
+
+    async def similar_sessions(self, a: dict, planned: list[dict] | None = None) -> list[dict]:
+        """Up to two earlier sessions of the same kind (same sport, similar length and intensity, similar name), at
+        least a few weeks ago, with their values and the athlete's check-in. Empty when there's nothing comparable."""
+        try:
+            return await self._similar_sessions(a, planned)
+        except Exception:
+            log.warning("Looking for earlier similar sessions failed", exc_info=True)
+            return []
+
+    async def _similar_sessions(self, a: dict, planned: list[dict] | None) -> list[dict]:
+        group = SPORT_GROUP.get(a.get("type") or "")
+        dur = a.get("moving_time") or 0
+        if not group or not self.is_key_session(a, planned):
+            return []
+        day = date.fromisoformat((a.get("start_date_local") or self.today().isoformat())[:10])
+        acts = await self.iv.activities((day - timedelta(days=self.SIMILAR_MAX_DAYS)).isoformat(),
+                                        (day - timedelta(days=self.SIMILAR_MIN_DAYS)).isoformat())
+        intensity = self._pct(a.get("icu_intensity"))
+        words = self._words(" ".join([a.get("name") or ""] + [p.get("name") or "" for p in planned or []]))
+        scored = []
+        for b in acts:
+            if SPORT_GROUP.get(b.get("type") or "") != group or str(b.get("id")) == str(a.get("id")):
+                continue
+            ratio = (b.get("moving_time") or 0) / dur if dur else 0
+            if not 0.75 <= ratio <= 1.33:
+                continue
+            other = self._pct(b.get("icu_intensity"))
+            if intensity and other and abs(other - intensity) > 8:
+                continue
+            score = 2 * len(words & self._words(b.get("name") or "")) - 5 * abs(math.log(ratio)) \
+                - (abs(other - intensity) / 4 if intensity and other else 1)
+            scored.append((score, b.get("start_date_local") or "", b))
+        scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        out = []
+        for i, (_, _, b) in enumerate(scored[:2]):
+            if i == 0 and b.get("id"):  # the best match with its blocks, so the values can be compared per block
+                b = await self.activity_with_intervals(str(b["id"])) or b
+            row = self.store.activity(str(b.get("id")))
+            checkin = json.loads(row["checkin_json"]) if row and row["checkin_json"] else None
+            summary = summarize_activity(b, checkin)
+            if summary.get("notes"):
+                summary["notes"] = summary["notes"].split(NOTE_MARKER)[0].strip() or None
+            out.append({k: v for k, v in summary.items() if v is not None})
+        return out
+
+    # --- reflection moments ---------------------------------------------------------------------
+    REFLECT_PAUSE_DAYS = 3  # at most one reflection every few days (a race debrief always goes)
+    TAPER_DAYS = 7  # no looking back in the last week before an A or B race
+    BLOCK_DAYS = 28  # a look back at the block about every four weeks
+    MISSED_DAYS, MISSED_COUNT, MISSED_REPEAT_DAYS = 10, 2, 14
+    OPEN_REFLECTION_DAYS = 4
+
+    def _first_plan_day(self) -> str:
+        row = self.store.db.execute("SELECT MIN(start_date) FROM plans").fetchone()
+        return (row[0] or "") if row else ""
+
+    def due_reflection(self, today: date) -> dict | None:
+        """The reflection moment that is due now, or None. Fixed rules, no AI cost. In order: a race just run, a goal
+        reached or at its date, several missed sessions, an injury or illness that is over, and every ~4 weeks the block."""
+        iso = today.isoformat()
+        done = self.store.get("reflections", {})
+        for r in self.races():
+            if (today - timedelta(days=3)).isoformat() <= r["date"] < iso:
+                key = f"race:{r['date']}:{r['name'].lower()}"
+                if not self.store.diary_has(key):
+                    earlier = [x["date"] for x in self.races() if x["date"] < r["date"]]
+                    since = max([(date.fromisoformat(r["date"]) - timedelta(days=84)).isoformat()] + earlier[-1:])
+                    dist = f"{r['distance_km']:g} km, " if r.get("distance_km") else ""
+                    return {"kind": "race", "key": key, "title": r["name"], "day": r["date"], "since": since,
+                            "topic": f"{r['name']} on {r['date']} ({dist}priority {r.get('priority')}, "
+                                     f"goal: {r.get('goal') or 'none set'})"}
+        if max(done.values(), default="") > (today - timedelta(days=self.REFLECT_PAUSE_DAYS)).isoformat():
+            return None
+        taper = (today + timedelta(days=self.TAPER_DAYS)).isoformat()
+        if any(r["date"] <= taper and r.get("priority", "A") in ("A", "B") for r in self.upcoming_races(today)):
+            return None
+        week_ago = (today - timedelta(days=7)).isoformat()
+        for g in self.goals():
+            status = g.get("status", "active")
+            day = g.get("closed", "") if status == "achieved" else (g.get("target_date") or "")[:10] \
+                if status == "active" else ""
+            key = f"goal:{g['id']}"
+            if day and week_ago <= day <= iso and (status == "achieved" or day < iso) and not self.store.diary_has(key):
+                return {"kind": "goal", "key": key, "title": g["title"], "since": g.get("created") or week_ago,
+                        "topic": f"'{g['title']}'" + (f" ({g['target']})" if g.get("target") else "")
+                                 + (" — marked as reached" if status == "achieved" else f" — target date {day}")}
+        missed = self.store.missed_since((today - timedelta(days=self.MISSED_DAYS)).isoformat())
+        if len(missed) >= self.MISSED_COUNT and \
+                done.get("missed", "") <= (today - timedelta(days=self.MISSED_REPEAT_DAYS)).isoformat():
+            return {"kind": "missed", "key": f"missed:{iso}", "title": self.t("Missed sessions"),
+                    "since": (today - timedelta(days=42)).isoformat(),
+                    "topic": ", ".join(f"{w['date']} {w['name']}" for w in missed)}
+        for e in self.store.log_entries(("resolved",)):
+            key = f"log:{e['id']}"
+            if e["kind"] in ("injury", "illness") and (e.get("resolved_date") or "") >= week_ago \
+                    and e.get("source") != "start" and not self.store.diary_has(key):
+                since = (date.fromisoformat(e["start_date"]) - timedelta(days=14)).isoformat() if e["start_date"] else week_ago
+                return {"kind": "log", "key": key, "title": e["title"], "since": since,
+                        "topic": f"{e['title']} ({e['kind']}, {e['start_date']} -> {e['resolved_date']}): {e['details']}"}
+        first = self._first_plan_day()
+        since = done.get("block") or first
+        if first and since <= (today - timedelta(days=self.BLOCK_DAYS)).isoformat():
+            days = (today - date.fromisoformat(since)).days
+            return {"kind": "block", "key": f"block:{iso}", "title": f"{self.t.day(since)} – {self.t.day(iso)}",
+                    "since": since, "topic": f"{days} days ({since} to {iso})"}
+        return None
+
+    REFLECTION_TITLES = {"race": "Race: {title}", "goal": "Goal: {title}", "missed": "{title}",
+                         "log": "Over: {title}", "block": "Block {title}"}
+
+    async def reflect(self, today: date, due: dict) -> str:
+        """Writes the reflection in the diary and returns the message for the athlete. Their answer goes into the
+        same diary entry (see diary_note in the chat)."""
+        since = due.get("since") or (today - timedelta(days=42)).isoformat()
+        acts = await self.iv.activities(since, today.isoformat())
+        checkins = self.store.checkins_since(since)
+        data: dict = {"weekly_totals": weekly_totals(acts)}
+        if due["kind"] == "race":
+            race_day = []
+            for a in [a for a in acts if (a.get("start_date_local") or "")[:10] == due["day"]][:2]:
+                race_day.append(summarize_activity(await self.activity_with_intervals(str(a["id"])),
+                                                   checkins.get(str(a.get("id")))))
+            data["race_day"] = race_day or "no activity found on the race day"
+        data["sessions"] = [{k: v for k, v in {
+            "date": (a.get("start_date_local") or "")[:10], "type": a.get("type"), "name": a.get("name"),
+            "min": round((a.get("moving_time") or 0) / 60), "km": round((a.get("distance") or 0) / 1000, 1),
+            "pace_or_speed": pace_str(a), "avg_hr": a.get("average_heartrate"), "power": a.get("icu_average_watts"),
+            "load": a.get("icu_training_load"), "rpe": a.get("icu_rpe") or a.get("perceived_exertion"),
+            "how_it_went": (checkins.get(str(a.get("id"))) or {}).get("how_it_went"),
+        }.items() if v not in (None, "", 0)} for a in acts][-80:]
+        diary = "\n".join(self._diary_line(e) for e in self.store.diary_entries(since=since)) or "(empty)"
+        task = prompts.REFLECT_TASK.format(
+            today=today.isoformat(), what=prompts.REFLECTIONS[due["kind"]].format(topic=due["topic"]),
+            rules=prompts.DIARY_RULES.format(language=self.language), language=self.language,
+            data=json.dumps(data, ensure_ascii=False), diary=diary)
+        result = await self.llm.json(self.system(), [{"role": "user", "content": task}], prompts.REFLECT_SCHEMA,
+                                     effort="medium", max_tokens=5000)
+        title = self.t(self.REFLECTION_TITLES[due["kind"]], title=due["title"])
+        diary_id = self.store.add_diary(today.isoformat(), "reflection", title, (result.get("diary") or "").strip(),
+                                        due["key"], due["kind"])
+        self.apply_log(result.get("lessons") or [], today, "reflection")
+        self.store.set("reflections", {**self.store.get("reflections", {}), due["kind"]: today.isoformat()})
+        self.store.set("open_reflection", {"kind": due["kind"], "title": title, "date": today.isoformat(),
+                                           "diary_id": diary_id})
+        message = (result.get("message") or "").strip()
+        self.store.add_chat("assistant", message)
+        return message
+
+    def open_reflection(self, today: date) -> dict | None:
+        r = self.store.get("open_reflection")
+        if r and r["date"] < (today - timedelta(days=self.OPEN_REFLECTION_DAYS)).isoformat():
+            self.store.delete("open_reflection")
+            return None
+        return r
+
+    def save_diary_note(self, note: str, today: date, open_r: dict | None = None) -> None:
+        """What the athlete concluded: added to the open reflection, or as its own entry."""
+        note = note.strip()
+        if not note:
+            return
+        if open_r and open_r.get("diary_id"):
+            self.store.append_diary(open_r["diary_id"], f"💬 {self.t.day(today.isoformat())}: {note}")
+            self.store.delete("open_reflection")
+        else:
+            self.store.add_diary(today.isoformat(), "athlete", self.t("Your reflection"), note, source="chat")
 
     def fixed_sessions(self) -> list[dict]:
         return self.store.get("fixed_sessions", [])
@@ -423,6 +685,13 @@ class Staff:
             if g["id"] == target["id"]:
                 g["status"] = status
                 g["closed"] = self.today().isoformat()
+                if status == "removed" and g.get("own") and g.get("event_id"):
+                    # its note comes off the calendar with the next sync
+                    self.store.set("goal_events_to_delete",
+                                   self.store.get("goal_events_to_delete", []) + [g["event_id"]])
+        if status == "removed":  # kept in the history, but no longer shown (nothing is thrown away)
+            self.store.set("removed_goals", (self.store.get("removed_goals", [])
+                                             + [g for g in items if g.get("status") == "removed"])[-100:])
         self.store.set("goals", [g for g in items if g.get("status") != "removed"])
         return target
 
@@ -480,6 +749,7 @@ class Staff:
             return None
         goal.update({k: v for k, v in goal["proposal"].items() if v})
         goal.update(proposal=None, smart_missing=[], smart_ok=True, accepted=self.today().isoformat())
+        goal["dirty"] = bool(goal.get("event_id"))
         self._save_goal(goal)
         return goal
 
@@ -508,6 +778,7 @@ class Staff:
         goal["smart_ok"] = not new.get("smart_missing")
         if goal["smart_ok"]:
             goal["accepted"] = today.isoformat()
+        goal["dirty"] = bool(goal.get("event_id"))
         self._save_goal(goal)
         return goal
 
@@ -611,6 +882,59 @@ class Staff:
                 errors.append(f"{r['date']} {r['name']}: {e}")
         self.store.set("races", items)
         return written, errors
+
+    async def write_goals(self, today: date) -> tuple[int, list[str]]:
+        """Puts every active goal with a target date in the calendar, as a note on that date. A goal on the same day
+        as a race isn't written twice: the race event carries it."""
+        items, written, errors = self.goals(), 0, []
+        race_days = {r["date"] for r in self.races()}
+        for g in items:
+            day = (g.get("target_date") or "")[:10]
+            try:
+                date.fromisoformat(day)
+            except ValueError:
+                continue
+            if g.get("status", "active") != "active" or day < today.isoformat() or day in race_days:
+                continue
+            if g.get("event_id") and not g.get("dirty"):
+                continue
+            name = f"🎯 {g['title']}"
+            desc = "\n".join(x for x in [g.get("target") or "",
+                                          f"{self.t('Measured by')}: {g['measure']}" if g.get("measure") else "",
+                                          g.get("why") or ""] if x)
+            try:
+                if not g.get("event_id"):
+                    same_day = await self.iv.events(day, day)
+                    existing = next((e for e in same_day if (e.get("name") or "").strip().lower() == name.lower()), None)
+                    if existing:
+                        g["event_id"], g["dirty"] = str(existing.get("id")), False
+                        continue
+                if g.get("event_id") and g.get("own"):
+                    try:
+                        await self.iv.delete_event(g["event_id"])
+                    except Exception:
+                        pass  # removed by hand already
+                ev = await self.iv.create_event({"category": "NOTE", "start_date_local": f"{day}T00:00:00",
+                                                 "name": name, "description": desc})
+                g["event_id"], g["dirty"], g["own"] = str(ev.get("id", "?")), False, True
+                written += 1
+            except Exception as e:
+                log.exception("Writing goal %s failed", g["title"])
+                errors.append(f"{day} {g['title']}: {e}")
+        self.store.set("goals", items)
+        for event_id in self.store.get("goal_events_to_delete", []):
+            try:
+                await self.iv.delete_event(event_id)
+            except Exception:
+                log.info("Goal note %s was already gone", event_id)
+        self.store.delete("goal_events_to_delete")
+        return written, errors
+
+    async def sync_goal_calendar(self, today: date) -> tuple[int, list[str]]:
+        """Races (as race events with their priority) and goals with a date (as notes) in the intervals.icu calendar."""
+        n1, e1 = await self.write_races(today)
+        n2, e2 = await self.write_goals(today)
+        return n1 + n2, e1 + e2
 
     def _remember(self, note: str, today: date) -> None:
         if not note.strip():
@@ -725,6 +1049,11 @@ class Staff:
         return await self.llm.text(self.system(), [{"role": "user", "content": content}], effort="medium", max_tokens=6000)
 
     async def hold_meeting(self, today: date, progress=None, initial: bool = False) -> int:
+        if not initial:
+            try:
+                await self.write_week_diary(today)
+            except Exception:
+                log.warning("Writing the week in the training diary failed", exc_info=True)
         start, end = plan_window(today)
         pack = await build_pack(self.iv, self.store, today, start, end, trend_days=63 if initial else 42)
         pj = pack_json(pack)
@@ -1240,6 +1569,10 @@ class Staff:
             session["notes"] = session["notes"].split(NOTE_MARKER)[0].strip() or None
         if planned := self.planned_for(a):
             session["planned"] = planned
+        if not is_followup:
+            similar = await self.similar_sessions(a, planned)
+            if similar:
+                session["earlier_similar"] = similar
         earlier = row["checkin_json"] or "(nothing yet)"
         if is_followup and row["followup_question"]:
             earlier += f"\nCoach asked: {row['followup_question']}"
@@ -1256,10 +1589,15 @@ class Staff:
         if is_followup and row["checkin_json"]:
             merged = json.loads(row["checkin_json"])
             for k, v in result.items():
-                if v not in (None, "") and k not in ("reply", "follow_up_question", "log"):
+                if v not in (None, "") and k not in ("reply", "follow_up_question", "log", "comparison"):
                     merged[k] = v if not merged.get(k) or k in ("carbs_g", "fluid_ml") else f"{merged[k]}; {v}"
-            result = {**merged, "reply": result["reply"], "follow_up_question": "", "log": result.get("log") or []}
+            result = {**merged, "reply": result["reply"], "follow_up_question": "", "log": result.get("log") or [],
+                      "comparison": ""}
 
+        comparison = (result.pop("comparison", None) or "").strip()
+        if comparison and not self.store.diary_has(f"cmp:{act_id}"):
+            self.store.add_diary((a.get("start_date_local") or self.today().isoformat())[:10], "comparison",
+                                 a.get("name") or a.get("type") or "", comparison, f"cmp:{act_id}", "check-in")
         logged = self.apply_log(result.pop("log", None) or [], self.today(), "check-in")
         if logged:
             result["reply"] += "\n\n" + self.log_confirmation(logged)
@@ -1330,7 +1668,7 @@ class Staff:
         result = await self.llm.json(system, messages, prompts.INTAKE_SCHEMA, effort="medium", max_tokens=6000)
         history = messages + [{"role": "assistant", "content": result["reply"]}]
         if result["done"] and result["profile"].strip():
-            self.store.set("profile", result["profile"].strip())
+            self.store.set_profile(result["profile"].strip(), "intake")
             self._store_fixed(result.get("fixed_sessions") or [])
             self.store_races(result.get("races") or [])
             await self.add_goals(result.get("goals") or [], self.today())
@@ -1405,7 +1743,12 @@ class Staff:
                        "'all no' or with the numbers that are yes:\n" + prompts.PARQ + "\n" if "parq" in missing else ""))
         consult_roles = ", ".join(f"{r} ({roles.ROLES[r].title})" for r in self.on_call()) or \
             "none (all coaches are on the fixed staff, or the athlete turned this off; answer for the team yourself)"
+        reflection = ""
+        open_r = self.open_reflection(today)
+        if open_r:
+            reflection = prompts.OPEN_REFLECTION.format(**open_r)
         system = self.system() + "\n\n" + prompts.CHAT_TASK.format(pack=pack_json(pack), plan=plan_txt, gaps=gaps,
+                                                                    reflection=reflection, language=self.language,
                                                                     fixed=self.fixed_text(),
                                                                     log_rules=prompts.LOG_RULES,
                                                                     consult_roles=consult_roles,
@@ -1423,9 +1766,11 @@ class Staff:
             self.queue_consult(c["role"], c.get("reason") or message)
         if result.get("asked_about"):
             self.mark_gap_asked(result["asked_about"], today)
+        self.save_diary_note(result.get("diary_note") or "", today, open_r)
         if result["profile_note"].strip():
             profile = self.store.get("profile") or ""
-            self.store.set("profile", f"{profile}\n- {result['profile_note'].strip()} (noted {today.isoformat()})".strip())
+            self.store.set_profile(f"{profile}\n- {result['profile_note'].strip()} (noted {today.isoformat()})".strip(),
+                                   "chat")
             asyncio.create_task(self._tidy_profile())
         return result
 
@@ -1456,6 +1801,9 @@ class Staff:
             gap = prompts.LOG_FOLLOWUP.format(title=entry["title"], details=entry["details"],
                                               since=entry.get("last_news") or entry["start_date"])
             self.store.set("log_followup", {**(self.store.get("log_followup") or {}), str(entry["id"]): today.isoformat()})
+        elif self.store.get("profile_question"):
+            gap = prompts.PROFILE_CHECK.format(question=self.store.get("profile_question"))
+            self.store.delete("profile_question")
         else:
             topic = self.gap_due(today)
         if topic:
@@ -1505,23 +1853,49 @@ class Staff:
     async def _tidy_profile(self) -> None:
         """Moves notes added at the end of the profile under the right headings, then checks what's still missing.
         The note is saved first, so nothing is lost if this fails."""
-        before = self.store.get("profile") or ""
         try:
-            task = prompts.PROFILE_TASK.format(
-                language=self.language, profile=before, headings=prompts.PROFILE_HEADINGS,
-                update="Put the lines marked '(noted <date>)' at the end under the right headings (keep the "
-                       "information, drop the marker), and keep everything else.")
-            tidy = (await self.llm.text("You maintain an athlete profile for a coaching staff.",
-                                        [{"role": "user", "content": task}], effort="low", max_tokens=4000)).strip()
-            if self.store.get("profile") != before:
-                log.info("The profile changed meanwhile; tidying again with the next note")
-            elif len(tidy) < 0.6 * len(before):
-                log.warning("The tidied profile was much shorter; keeping the notes at the end instead")
-            else:
-                self.store.set("profile", tidy)
+            await self.review_profile(self.today())
         except Exception:
             log.warning("Tidying the profile failed; the notes stay at the end", exc_info=True)
         await self._refresh_gaps_quietly()
+
+    PROFILE_REVIEW_DAYS = 7
+
+    async def review_profile(self, today: date, force: bool = True) -> list[str]:
+        """Keeps the profile current: new notes under their heading, corrections replace the old line, and what is
+        over (a resolved illness, a done request) goes. Every earlier version is kept (profile_history), so nothing is
+        lost. Without force it only runs when something was resolved or a week has passed. Returns what was removed."""
+        before = self.store.get("profile") or ""
+        if not before:
+            return []
+        last = self.store.get("profile_reviewed") or ""
+        if not force and not self.store.get("profile_review_due") \
+                and last > (today - timedelta(days=self.PROFILE_REVIEW_DAYS)).isoformat():
+            return []
+        task = prompts.PROFILE_TIDY_TASK.format(
+            today=today.isoformat(), language=self.language, headings=prompts.PROFILE_HEADINGS,
+            rules=prompts.PROFILE_RULES, profile=before, log=self.log_text(today), races=self.races_text(today),
+            goals=self.goals_text(today))
+        result = await self.llm.json("You maintain an athlete profile for a coaching staff.",
+                                     [{"role": "user", "content": task}], prompts.PROFILE_TIDY_SCHEMA, effort="low",
+                                     max_tokens=6000)
+        tidy = (result.get("profile") or "").strip()
+        self.store.set("profile_reviewed", today.isoformat())
+        self.store.delete("profile_review_due")
+        if self.store.get("profile") != before:
+            log.info("The profile changed meanwhile; tidying again with the next note")
+            return []
+        if len(tidy) < 0.6 * len(before):
+            log.warning("The tidied profile was much shorter; keeping it as it was")
+            return []
+        removed = [r.strip() for r in result.get("removed") or [] if r.strip()]
+        self.store.set_profile(tidy, "tidy: " + "; ".join(removed) if removed else "tidy")
+        question = (result.get("question") or "").strip()
+        asked = self.store.get("profile_questions_asked", [])
+        if question and question not in asked:
+            self.store.set("profile_question", question)
+            self.store.set("profile_questions_asked", (asked + [question])[-30:])
+        return removed
 
     async def _refresh_gaps_quietly(self) -> None:
         try:
@@ -1544,8 +1918,8 @@ class Staff:
     async def update_profile(self, update: str) -> str:
         current = self.store.get("profile") or "(empty)"
         task = prompts.PROFILE_TASK.format(language=self.language, profile=current, update=update,
-                                           headings=prompts.PROFILE_HEADINGS)
+                                           headings=prompts.PROFILE_HEADINGS, rules=prompts.PROFILE_RULES)
         profile = await self.llm.text("You maintain an athlete profile for a coaching staff.",
                                       [{"role": "user", "content": task}], effort="low", max_tokens=4000)
-        self.store.set("profile", profile)
+        self.store.set_profile(profile, "/profile")
         return profile

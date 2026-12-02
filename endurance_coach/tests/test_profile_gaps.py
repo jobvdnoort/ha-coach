@@ -97,4 +97,5 @@ def test_intake_covers_all_blocks(staff):
     for heading in ["Health & medical", "Goals & motivation", "Preferences", "Lifestyle & recovery",
                     "Location & equipment", "Coaching style & communication"]:
         assert heading in prompts.PROFILE_HEADINGS
-    assert prompts.PROFILE_TASK.format(language="x", profile="p", update="u", headings=prompts.PROFILE_HEADINGS)
+    assert prompts.PROFILE_TASK.format(language="x", profile="p", update="u", headings=prompts.PROFILE_HEADINGS,
+                                       rules=prompts.PROFILE_RULES)
