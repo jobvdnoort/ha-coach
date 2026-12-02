@@ -1,5 +1,6 @@
 """Turns raw intervals.icu data into a compact data pack the coaches read."""
 
+import asyncio
 import json
 import logging
 from collections import defaultdict
@@ -33,6 +34,37 @@ def pace_str(a: dict) -> str | None:
     return f"{speed * 3.6:.1f} km/h"
 
 
+MAX_INTERVALS = 40
+
+
+def summarize_intervals(a: dict) -> list[dict]:
+    """The blocks of a session (work and recovery) as intervals.icu gives them, so a coach can judge the intervals
+    themselves and not only the average over the whole session. Empty when there's no interval data."""
+    out = []
+    for i in a.get("icu_intervals") or []:
+        if not isinstance(i, dict):
+            continue
+        block = {"type": a.get("type"), "distance": i.get("distance"), "moving_time": i.get("moving_time") or i.get("elapsed_time"),
+                 "average_speed": i.get("average_speed")}
+        item = {
+            "kind": (i.get("type") or "").lower() or None,  # work / recovery / warmup / cooldown
+            "label": i.get("label"),
+            "km": _r((i.get("distance") or 0) / 1000, 2),
+            "time": _mmss(block["moving_time"]) if block["moving_time"] else None,
+            "pace_or_speed": pace_str(block),
+            "avg_hr": _r(i.get("average_heartrate"), 0),
+            "max_hr": _r(i.get("max_heartrate"), 0),
+            "avg_power": _r(i.get("average_watts"), 0),
+            "cadence": _r(i.get("average_cadence"), 0),
+            "elevation_m": _r(i.get("total_elevation_gain"), 0),
+        }
+        out.append({k: v for k, v in item.items() if v not in (None, "", 0)})
+    if len(out) > MAX_INTERVALS:  # e.g. very many auto-laps: the work blocks matter most
+        work = [x for x in out if x.get("kind") == "work"]
+        out = work[:MAX_INTERVALS] if work else out[:MAX_INTERVALS]
+    return out
+
+
 def summarize_activity(a: dict, checkin: dict | None = None) -> dict:
     out = {
         "id": str(a.get("id")),
@@ -53,6 +85,7 @@ def summarize_activity(a: dict, checkin: dict | None = None) -> dict:
         "feel": FEEL_LABELS.get(a.get("feel"), a.get("feel")),
         "rpe": a.get("icu_rpe") or a.get("perceived_exertion"),
         "notes": (a.get("description") or "")[:600] or None,
+        "intervals": summarize_intervals(a) or None,
         "athlete_checkin": checkin,
     }
     return {k: v for k, v in out.items() if v not in (None, "", 0) or k == "athlete_checkin" and v}
@@ -216,6 +249,7 @@ async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date 
     runs = recent_runs(acts, (today - timedelta(days=21)).isoformat(), checkins)
 
     recent = [a for a in acts if (a.get("start_date_local") or "") >= oldest_detail]
+    await add_interval_detail(iv, recent, (today - timedelta(days=INTERVAL_DAYS)).isoformat())
     if trend_days > 42:
         # First meeting: weekly totals over the longer window plus the 12-month picture.
         return {
@@ -238,6 +272,25 @@ async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date 
         "calendar_last_14_days": summarize_events(events_past),
         "already_on_calendar_in_plan_window": summarize_events(events_next),
     }
+
+
+INTERVAL_DAYS = 7  # sessions this recent get their interval blocks in the data pack
+MAX_DETAILED = 8
+
+
+async def add_interval_detail(iv: Intervals, acts: list[dict], since: str) -> None:
+    """Fetches the interval blocks of the most recent sessions (in place). Failing is fine: then averages only."""
+    todo = [a for a in acts if (a.get("start_date_local") or "") >= since and a.get("id")][-MAX_DETAILED:]
+
+    async def one(a: dict) -> None:
+        try:
+            detail = await iv.activity(str(a["id"]), intervals=True)
+        except Exception:
+            log.debug("No interval detail for %s", a.get("id"), exc_info=True)
+            return
+        if isinstance(detail, dict) and detail.get("icu_intervals"):
+            a["icu_intervals"] = detail["icu_intervals"]
+    await asyncio.gather(*(one(a) for a in todo))
 
 
 def pack_json(pack: dict) -> str:

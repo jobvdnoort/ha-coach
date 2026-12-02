@@ -164,7 +164,7 @@ Sporten zijn modules: nu zwemmen, fietsen, lopen en kracht; andere (bijv. Hyrox)
 
 ![Een week met je coachingsteam](images/nl/week.png)
 
-- **Na elke training** stuurt de coach je de cijfers en vraagt hoe het ging, wat je vooraf en onderweg at en dronk, en of er iets pijn doet. Antwoord gewoon in je eigen woorden. Je antwoord gaat naar het team en wordt bewaard bij de activiteit in intervals.icu (onder "— Coach log —").
+- **Na elke training** stuurt de coach je de cijfers en vraagt hoe het ging, wat je vooraf en onderweg at en dronk, en of er iets pijn doet. Antwoord gewoon in je eigen woorden. Je antwoord gaat naar het team en wordt bewaard bij de activiteit in intervals.icu (onder "— Coach log —"). De coach kijkt ook naar de blokken van de training (de intervallen die intervals.icu vond of je horloge vastlegde: tempo, hartslag, vermogen per blok) en legt ze naast de geplande doelen, dus je hoeft je splits niet door te geven. Ook bij de trainingen van de afgelopen week zien de coaches die blokken.
 - **Ochtendvraag**: op de ingestelde dagen begint de hoofdcoach een kort gesprekje ("hoe voelen de benen na zondag?"). Alles wat je vertelt (slecht geslapen, drukte, een pijntje) hoort het hele team.
 - **Avondcheck**: 's avonds kijkt de coach of de trainingen van vandaag gedaan zijn. Zo niet, dan vraagt hij of alles goed is. Zeg je bijvoorbeeld "schuif hem naar morgen", dan maakt hij een aangepast plan voor je.
 - **Herinnering**: geef je geen antwoord op een check-in, dan vraagt de coach het een paar uur later nog één keer. Nooit 's nachts.

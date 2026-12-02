@@ -1202,13 +1202,32 @@ class Staff:
         return out
 
     # --- check-ins -------------------------------------------------------------
+    async def activity_with_intervals(self, act_id: str) -> dict:
+        """The activity with its interval blocks; without them when intervals.icu can't give those."""
+        try:
+            return await self.iv.activity(act_id, intervals=True)
+        except TypeError:  # a client without interval support
+            return await self.iv.activity(act_id)
+        except Exception:
+            log.warning("Could not load the intervals of %s; using the averages", act_id, exc_info=True)
+            return await self.iv.activity(act_id)
+
+    def planned_for(self, a: dict) -> list[dict]:
+        """What was on the plan that day for this sport, so the coach can hold the intervals against the targets."""
+        day = (a.get("start_date_local") or "")[:10]
+        group = SPORT_GROUP.get(a.get("type") or "", a.get("type"))
+        return [{"name": w["name"], "duration_min": w["duration_min"], "description": w["description"]}
+                for w in self.store.scheduled_on(day) if SPORT_GROUP.get(w["sport"] or "", w["sport"]) == group]
+
     async def handle_checkin(self, act_id: str, message: str, is_followup: bool) -> tuple[str, bool]:
         """Returns (reply text, done)."""
         row = self.store.activity(act_id)
-        a = await self.iv.activity(act_id)
+        a = await self.activity_with_intervals(act_id)
         session = summarize_activity(a)
         if session.get("notes"):
             session["notes"] = session["notes"].split(NOTE_MARKER)[0].strip() or None
+        if planned := self.planned_for(a):
+            session["planned"] = planned
         earlier = row["checkin_json"] or "(nothing yet)"
         if is_followup and row["followup_question"]:
             earlier += f"\nCoach asked: {row['followup_question']}"

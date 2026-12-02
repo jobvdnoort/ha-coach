@@ -8,7 +8,7 @@
 
 ## Wat het doet
 
-- **Check-in na elke training.** Zodra een training in intervals.icu staat, vraagt de coach hoe het ging, wat je at en dronk en of er iets pijn doet. Je antwoord wordt bij de activiteit bewaard.
+- **Check-in na elke training.** Zodra een training in intervals.icu staat, vraagt de coach hoe het ging, wat je at en dronk en of er iets pijn doet. Je antwoord wordt bij de activiteit bewaard. De coach bekijkt je intervallen blok voor blok, niet alleen het gemiddelde.
 - **Elke week een teamvergadering.** Na je lange training bekijkt het team je week: belasting, vorm, herstel, voeding en elke sport. Je krijgt een korte terugblik en een plan voor de volgende week.
 - **Jij beslist.** De coach loopt het plan training voor training met je door. Akkoord, iets anders ("10 minuten korter", "kan dit op donderdag?") of overslaan. Alleen wat jij goedkeurt, komt in je intervals.icu-kalender, als gestructureerde training voor je horloge.
 - **Een gesprek, geen formulier.** Ochtendvragen, een avondcheck als een training ontbreekt, één herinnering als je niet antwoordde. Wat je vertelt (slaap, stress, een pijntje), hoort het hele team.

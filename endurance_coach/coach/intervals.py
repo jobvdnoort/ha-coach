@@ -28,7 +28,11 @@ class Intervals:
         # Activities synced from Strava are not exposed via the API and come back as stubs.
         return [a for a in data if a.get("type")]
 
-    async def activity(self, act_id: str) -> dict:
+    async def activity(self, act_id: str, intervals: bool = False) -> dict:
+        """With intervals=True the reply also holds icu_intervals: the laps/intervals intervals.icu found or the
+        watch recorded (pace, heart rate, power per block)."""
+        if intervals:
+            return await self._get(f"/activity/{act_id}", intervals="true")
         return await self._get(f"/activity/{act_id}")
 
     async def update_activity(self, act_id: str, fields: dict) -> dict:

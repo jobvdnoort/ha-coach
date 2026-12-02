@@ -162,7 +162,7 @@ Sports are modules: swim, bike, run and strength now; others (e.g. Hyrox) can be
 
 ![A week with your coaching staff](https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/week.png)
 
-- **After every training** the coach sends you the numbers and asks how it went, what you ate and drank before and during, and whether anything hurts. Just answer in your own words. Your answer goes to the team and is saved with the activity in intervals.icu (under "— Coach log —").
+- **After every training** the coach sends you the numbers and asks how it went, what you ate and drank before and during, and whether anything hurts. Just answer in your own words. Your answer goes to the team and is saved with the activity in intervals.icu (under "— Coach log —"). The coach also looks at the blocks of the session (the intervals intervals.icu found or your watch recorded: pace, heart rate, power per block) and holds them against the planned targets, so you don't have to report your splits. The coaches see these blocks for the sessions of the last week too.
 - **Morning check-in**: on the set days the head coach starts a short conversation ("how do the legs feel after Sunday?"). Everything you share (bad sleep, a busy week, a niggle) reaches the whole team.
 - **Evening check**: in the evening the coach looks whether today's sessions were done. If not, it asks if everything is OK. Say e.g. "move it to tomorrow" and it makes an adjusted plan for you.
 - **Reminder**: no answer to a check-in? The coach asks once more a few hours later. Never at night.
