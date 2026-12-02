@@ -43,8 +43,8 @@ Daarna kies je een **niveau**; de app kiest het model van de aanbieder (prijzen 
 
 | Niveau | anthropic | openai | gemini | mistral |
 |---|---|---|---|---|
-| **recommended** (aanbevolen) | claude-opus-5-5 ($4/$20) | gpt-6.2-sol ($2/$10) | gemini-4-neon ($3/$15) | mistral-large ($0,70/$2,10) |
-| **most capable** (krachtigst) | claude-fable-5-2 ($8/$40) | gpt-6.2-astra ($8/$40) | gemini-4-carbon ($4/$20) | mistral-large ($0,70/$2,10) |
+| **recommended** (aanbevolen) | claude-opus-5-5 ($4/$20) | gpt-6.2-sol ($2/$10) | gemini-4-neon ($3/$15) | mistral-large-latest ($0,70/$2,10) |
+| **most capable** (krachtigst) | claude-fable-5-2 ($8/$40) | gpt-6.2-astra ($8/$40) | gemini-4-carbon ($4/$20) | mistral-large-latest ($0,70/$2,10) |
 | **cheaper** (goedkoper) | claude-sonnet-5-5 ($2/$10) | gpt-6.1-terra ($1/$5) | gemini-4-hydrogen ($1,50/$7,50) | mistral-small-latest ($0,15/$0,60) |
 | **cheapest** (goedkoopst) | claude-haiku-5-5 ($0,10/$0,50) | gpt-6-luna ($0,10/$0,50) | gemini-3.5-flash-lite ($0,30/$2,50) | mistral-small-latest ($0,15/$0,60) |
 

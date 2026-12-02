@@ -42,8 +42,8 @@ PROVIDERS: dict[str, dict] = {
         "reasoning": False,
         "max_tokens_field": "max_tokens",
         "models": {
-            "recommended": ("mistral-large", 0.70, 2.10),
-            "most capable": ("mistral-large", 0.70, 2.10),
+            "recommended": ("mistral-large-latest", 0.70, 2.10),
+            "most capable": ("mistral-large-latest", 0.70, 2.10),
             "cheaper": ("mistral-small-latest", 0.15, 0.60),
             "cheapest": ("mistral-small-latest", 0.15, 0.60),
         },
