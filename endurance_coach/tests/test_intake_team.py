@@ -269,3 +269,29 @@ def test_photo_or_video_is_reserved_for_the_form_analyst(tmp_path):
     run(c.on_media(update, SimpleNamespace(bot=c.bot)))
     assert texts(c)[-1].startswith("🎥 Dank je! Foto's en video's bekijken")
     assert c.store.messages_since(0)[0]["text"] == "📎 mijn squat"
+
+
+def test_the_coach_knows_the_day_and_time(tmp_path):
+    from datetime import datetime
+    c = make_coach(tmp_path)
+    c.staff.now = lambda: datetime(2026, 12, 2, 10, 5)
+    c.staff.today = lambda: date(2026, 12, 2)
+    system = c.staff.system()
+    assert system.startswith("Now: Wednesday 2 December 2026, around 10:00")
+    assert "This week runs from Monday 30 November to Sunday 6 December; next week starts Monday 7 December" in system
+
+
+def test_messages_sent_while_the_coach_answers_are_answered_together(tmp_path):
+    c = make_coach(tmp_path)
+    seen = []
+
+    async def handle_text(text, ctx):
+        seen.append(text)
+        await asyncio.sleep(0.01)
+    c.handle_text = handle_text
+
+    async def go():
+        await asyncio.gather(c.panel_text("Bruggenloop 13 december"), c.panel_text("En 15 kilometer"),
+                             c.panel_text("Doel 1:15"))
+    run(go())
+    assert seen == ["Bruggenloop 13 december", "En 15 kilometer\n\nDoel 1:15"]

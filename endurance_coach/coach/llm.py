@@ -156,10 +156,11 @@ class OpenAICompatibleLLM:
         try:
             text = await self._complete(system, messages, effort, max_tokens, fmt)
         except LLMError as e:
-            if "API error 400" not in str(e):
+            if "API error 400" not in str(e) and "empty answer" not in str(e):
                 raise
-            # Some models don't accept every schema keyword: ask for plain JSON with the schema in the prompt.
-            log.warning("Structured output was refused (%s); asking for plain JSON instead", e)
+            # Some models don't accept every schema keyword, or now and then answer a schema with nothing:
+            # ask for plain JSON with the schema in the prompt.
+            log.warning("Structured output failed (%s); asking for plain JSON instead", e)
             hint = ("\n\nAnswer with only a JSON object that matches this JSON schema, no other text:\n"
                     + json.dumps(schema))
             text = await self._complete(system + hint, messages, effort, max_tokens, {"type": "json_object"})

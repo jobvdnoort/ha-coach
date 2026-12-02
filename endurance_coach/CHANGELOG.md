@@ -2,7 +2,10 @@
 
 ## 1.3.2
 - **✏️ Adjust on the team proposal asks what you'd like different** and the head coach makes a new proposal from your answer, instead of sending you to ⚙️ Settings
-- **Fewer "empty answer" errors**: when the AI provider (Mistral in particular) answers with nothing, a server error or a timeout, the coach tries once more before showing an error
+- **The coach knows what day and time it is**: no more "sleep well" at ten in the morning, and "this week" and "next week" are the right days. The plan review now says "the sessions of the new plan" instead of "next week's"
+- **Messages in quick succession are answered together**: what you send while the coach is still answering is answered in one go afterwards, instead of several replies crossing each other
+- **Known events**: name a race like "the Enschede marathon" and the coach suggests when it usually is and asks which distance (full or half), and saves it once you've confirmed
+- **Fewer "empty answer" errors**: when the AI provider (Mistral in particular) answers with nothing, a server error or a timeout, the coach tries once more before showing an error; an empty answer to a structured request is asked again as plain JSON
 
 ## 1.3.1
 - **Mistral works again**: the recommended and most capable levels asked Mistral for `mistral-large`, a model ID Mistral doesn't accept. They now use `mistral-large-latest`

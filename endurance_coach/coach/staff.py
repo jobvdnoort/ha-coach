@@ -56,12 +56,14 @@ class Staff:
         self.on_demand = on_demand
         self.t = Texts(language)
         self.today = date.today  # the bot replaces this with its timezone-aware version
+        self.now = datetime.now  # idem, for the time of day
 
     # --- shared context ------------------------------------------------------
     def system(self) -> str:
         memory = self.store.get("memory", [])
         memory_txt = "\n".join(f"- {m['date']}: {m['note']}" for m in memory[-6:]) or "(none yet)"
         return prompts.STAFF_CONTEXT.format(
+            now=self.now_text(),
             language=self.language,
             profile=self.store.get("profile") or NO_PROFILE,
             memory=memory_txt,
@@ -75,6 +77,19 @@ class Staff:
             goals=self.goals_text(self.today()),
             hr_rule=prompts.HR_RULES[bool(self.heart_rate_guidance)],
         )
+
+    def now_text(self) -> str:
+        """Day, date and hour, and which days 'this week' and 'next week' are. Hour, not minute: keeps the prompt cache."""
+        today = self.today()
+        monday = today - timedelta(days=today.weekday())
+        days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+                  "November", "December"]
+        fmt = lambda d: f"{days[d.weekday()]} {d.day} {months[d.month - 1]}"
+        return (f"Now: {fmt(today)} {today.year}, around {self.now().hour:02d}:00 (the athlete's local time). "
+                f"This week runs from {fmt(monday)} to {fmt(monday + timedelta(days=6))}; next week starts "
+                f"{fmt(monday + timedelta(days=7))}. Use this for 'today', 'tomorrow', 'this week' and 'next week', "
+                f"and for the time of day: don't wish good night in the morning.")
 
     def on_call(self) -> list[str]:
         """Roles the head coach may bring in when there's a reason (not on the fixed staff)."""

@@ -127,9 +127,12 @@ class CoachBot:
                            {"swim": cfg.swim_target, "bike": cfg.bike_target, "run": cfg.run_target},
                            cfg.heart_rate_guidance, cfg.team, cfg.on_demand)
         self.meeting_lock = asyncio.Lock()
+        self.chat_lock = asyncio.Lock()  # one chat message at a time, so replies don't cross each other
+        self.inbox: list[str] = []  # messages that came in while the coach was still answering
         self.chat_id = cfg.telegram_chat_id
         self.t = Texts(cfg.language)
         self.staff.today = self.today
+        self.staff.now = lambda: datetime.now(self.tz)
         self.commands: dict = {}
         for name, fn in [("start", self.cmd_help), ("help", self.cmd_help), ("meeting", self.cmd_meeting),
                          ("plan", self.cmd_plan), ("status", self.cmd_status), ("profile", self.cmd_profile),
@@ -822,7 +825,7 @@ class CoachBot:
                     log.exception("Writing fixed workout failed")
         n = len([w for w in self.store.workouts(plan_id) if not w["fixed"]])
         self.store.set("review", {"plan_id": plan_id, "workout_id": None, "history": [], "ts": time.time()})
-        await self.send(bot, self.t("Let's go through next week's {n} sessions one by one.", n=n))
+        await self.send(bot, self.t("Let's go through the {n} sessions of the new plan one by one.", n=n))
         await self.present_next(bot)
 
     async def present_next(self, bot) -> None:
@@ -1150,7 +1153,17 @@ class CoachBot:
                 await q.answer()
 
     async def on_text(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
-        text = update.message.text.strip()
+        """Messages are answered one at a time. What comes in while the coach is still answering is answered
+        together afterwards, so the coach sees everything at once instead of replying to each part separately."""
+        self.inbox.append(update.message.text.strip())
+        if self.chat_lock.locked():
+            return
+        async with self.chat_lock:
+            while self.inbox:
+                text, self.inbox = "\n\n".join(self.inbox), []
+                await self.handle_text(text, ctx)
+
+    async def handle_text(self, text: str, ctx) -> None:
         bot = ctx.bot
         self.store.delete("open_question")  # the athlete answered
         await self.typing(bot)

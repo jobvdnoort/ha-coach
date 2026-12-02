@@ -181,7 +181,7 @@ NL = {
     "🔎 Looking for races in your profile…": "🔎 Ik zoek de wedstrijden in je profiel…",
     "📊 The sports scientist is going through your numbers…": "📊 De sportwetenschapper duikt in je cijfers…",
     "🗣️ The rest of the team is giving their input…": "🗣️ De rest van het team geeft input…",
-    "Let's go through next week's {n} sessions one by one.": "Laten we de {n} trainingen van volgende week één voor één doornemen.",
+    "Let's go through the {n} sessions of the new plan one by one.": "Laten we de {n} trainingen van het nieuwe plan één voor één doornemen.",
     "OK like this, or would you like something different?": "Is dit goed zo, of wil je iets anders?",
     "✅ OK": "✅ Akkoord",
     "⏭️ Don't schedule": "⏭️ Niet inplannen",
