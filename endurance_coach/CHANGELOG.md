@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+- **Fixed staff and coaches on call**: the coaches on your team (now called the fixed staff) join every weekly meeting, as before. The others are on call: the head coach brings them in only when there's a reason, e.g. the recovery coach for a cramping calf or a new injury in your logbook, the mental coach for a dip, the nutrition coach when a race is less than three weeks away (as a guest in the weekly meeting). Their advice comes right after the head coach's reply ("Advice from the recovery coach: …") and the whole staff sees it. At most one consult per coach per day, so costs stay low. Turn it off under ⚙️ Settings → On call
+- **Settings**: the fixed staff is a list with ✕ to remove a coach and **+ Add**; below it the coaches on call
+- **The head coach doesn't depend on a sport**: guards your goals, the season plan and the training phase, and does what the triathlon coach did (balance between sports, bricks, race-specific work) when your goal combines sports. The triathlon coach is no longer a separate coach; if you had it, the rest of your team stays exactly as it was. Old meeting minutes still show it
+- Sports are modules (swim, bike, run, strength), so new sports can be added later without changing the rest
+- **Security rating 8** (was 7): the app has its own AppArmor profile. For now it only logs what it would block, so nothing can break; it will be enforced in a later version
+- Nothing changes in your data or settings: conversation, profile, goals, logbook and plans stay where they are
+
 ## 1.1.1
 - The Info and Documentation tabs are in English, with a step-by-step installation and screenshots of the app. Dutch versions are on GitHub (README.nl.md, DOCS.nl.md)
 - Settings → Notifications no longer shows a stray "null" under the list of phones
