@@ -581,6 +581,7 @@ class CoachBot:
     # ---------------------------------------------------------------- polling & check-ins
     async def poll_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         today = self.today()
+        await self.ask_follow_up(ctx.bot)
         try:
             acts = await self.iv.activities((today - timedelta(days=2)).isoformat(), today.isoformat())
         except Exception:
@@ -600,6 +601,19 @@ class CoachBot:
             self.store.set_activity_state(pending["id"], "skipped")
         await self.remind(ctx.bot)
         await self.ask_next(ctx.bot)
+
+    async def ask_follow_up(self, bot) -> None:
+        """A question the head coach planned himself (later today or tomorrow). Not at night, not in the middle of
+        something else."""
+        if self.quiet_now() or self.staff.intake_active() or self.reviewing() or self.store.pending_checkin():
+            return
+        question = self.staff.follow_up_due(datetime.now(self.tz))
+        if not question:
+            return
+        self.store.delete("follow_up")
+        self.store.add_chat("assistant", question)  # so the head coach knows what the answer is about
+        await self.send(bot, question)
+        self.open_question("follow_up")
 
     # ---------------------------------------------------------------- reminders & open questions
     def quiet_now(self) -> bool:
@@ -1548,8 +1562,8 @@ class CoachBot:
             await self.send(bot, self.t("The staff is already in a meeting, hang on…"))
             return
         async with self.meeting_lock:
-            await self.send(bot, self.t("🧑‍🤝‍🧑 Mid-week check: the team looks at how your week is going. Your plan stays "
-                                        "as it is; a new plan follows at the weekend meeting. (Want a new plan now "
+            await self.send(bot, self.t("🧑‍🤝‍🧑 Mid-week check: the head coach looks at how your week is going. Your plan "
+                                        "stays as it is; a new plan follows at the weekend meeting. (Want a new plan now "
                                         "anyway? Use /meeting new.)"))
             try:
                 result = await self.staff.hold_check(self.today(), plan_id, progress=lambda t: self.send(bot, t))

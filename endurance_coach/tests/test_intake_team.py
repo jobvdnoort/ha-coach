@@ -4,7 +4,6 @@ import asyncio
 import copy
 from datetime import date, timedelta
 
-import pytest
 
 from coach import config, prompts
 from coach.athletes import Hub

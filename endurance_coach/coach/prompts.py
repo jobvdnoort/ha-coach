@@ -394,8 +394,8 @@ CHECK_NOTE = """This is a MID-WEEK CHECK, not the weekly planning meeting. The c
 Look at how this week is going so far (sessions done vs. planned, how they felt, recovery, anything the athlete shared)
 and say only whether the remaining sessions of this week still fit. Keep your report short (max 120 words)."""
 
-CHECK_TASK = """You are the head coach. The athlete asked for a mid-week check. Below are the data pack and the short
-reports from your staff. The current plan (from {start} up to and including {end}) stays as it is, unless something
+CHECK_TASK = """You are the head coach. The athlete asked for a mid-week check. You do it yourself, with the data pack
+below (and short reports from coaches you brought in, if any). The current plan (from {start} up to and including {end}) stays as it is, unless something
 really needs to change (fatigue, illness, a niggle, missed sessions, a busy week, something the athlete told you).
 Do NOT make a new plan and do not plan beyond {end}.
 
@@ -403,13 +403,25 @@ Remaining sessions of the current plan:
 {remaining}
 
 report: plain text for a Telegram message in the athlete's language (no markdown tables, no # headers, emoji are fine):
-how the week is going so far, what stands out, one line per coach with their key point, and your conclusion:
+how the week is going so far, what stands out, the key point of any coach you brought in, and your conclusion:
 "the plan stays" or what you'd change. Max 200 words.
 change_summary: only if something should change: one or two sentences for the athlete, in their language, saying
 what you'd change and why. Empty when the plan stays (that is the normal outcome).
 change_request: the same change as a precise instruction for the head coach in English (dates, sessions, numbers),
 or empty. Only touch what needs to change; everything else stays.
-memory_notes: short notes (max 60 words) the staff should remember, or empty."""
+memory_notes: short notes (max 60 words) the staff should remember, or empty.
+
+{follow_up_rules}"""
+
+FOLLOW_UP_RULES = """follow_up: when you're missing information you need (e.g. how a niggle feels after today's run, whether
+a busy day worked out, how they slept after a hard session), you may ask it yourself later: one short, friendly question
+in the athlete's language in follow_up.question, and follow_up.when = "later_today" (a few hours from now) or
+"tomorrow" (tomorrow morning). Only when the answer really matters for the plan or their health, and not when you just
+asked the same thing. Otherwise leave both empty."""
+
+FOLLOW_UP = {"type": "object", "properties": {
+    "question": {"type": "string"}, "when": {"type": "string", "enum": ["", "later_today", "tomorrow"]}},
+    "required": ["question", "when"], "additionalProperties": False}
 
 CHECK_SCHEMA = {
     "type": "object",
@@ -418,8 +430,9 @@ CHECK_SCHEMA = {
         "change_summary": {"type": "string"},
         "change_request": {"type": "string"},
         "memory_notes": {"type": "string"},
+        "follow_up": FOLLOW_UP,
     },
-    "required": ["report", "change_summary", "change_request", "memory_notes"],
+    "required": ["report", "change_summary", "change_request", "memory_notes", "follow_up"],
     "additionalProperties": False,
 }
 
@@ -615,6 +628,8 @@ and sends their advice right after your reply, so then keep your reply short and
 concrete question; not for small talk or something you can answer well yourself. Coaches you may ask: {consult_roles}.
 Leave consult.role empty otherwise.
 
+{follow_up_rules}
+
 {gaps}
 Current data:
 {pack}
@@ -640,9 +655,10 @@ CHAT_SCHEMA = {
         "consult": {"type": "object", "properties": {
             "role": {"type": "string", "enum": [""] + list(roles.ROLES)}, "reason": {"type": "string"}},
             "required": ["role", "reason"], "additionalProperties": False},
+        "follow_up": FOLLOW_UP,
     },
     "required": ["reply", "change_request", "restore_calendar", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
-                 "log", "consult"],
+                 "log", "consult", "follow_up"],
     "additionalProperties": False,
 }
 

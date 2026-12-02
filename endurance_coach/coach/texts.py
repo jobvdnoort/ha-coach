@@ -98,9 +98,10 @@ NL = {
     "↩️ Put back {n} session(s) in your intervals.icu calendar, as they were before.":
         "↩️ {n} training(en) teruggezet in je intervals.icu-kalender, zoals ze eerst stonden.",
     "⚠️ Some failed (use /restore again to retry):": "⚠️ Sommige lukten niet (gebruik /herstel nog eens):",
-    "🧑‍🤝‍🧑 Mid-week check: the team looks at how your week is going. Your plan stays as it is; a new plan follows at the weekend meeting. (Want a new plan now anyway? Use /meeting new.)":
-        "🧑‍🤝‍🧑 Tussentijdse check: het team kijkt hoe je week gaat. Je plan blijft zoals het is; een nieuw plan volgt bij "
-        "de weekendmeeting. (Toch nu een nieuw plan? Gebruik /meeting nieuw.)",
+    "🧑‍🤝‍🧑 Mid-week check: the head coach looks at how your week is going. Your plan stays as it is; a new plan follows at the weekend meeting. (Want a new plan now anyway? Use /meeting new.)":
+        "🧑‍🤝‍🧑 Tussentijdse check: de hoofdcoach kijkt hoe je week gaat. Je plan blijft zoals het is; een nieuw plan "
+        "volgt bij de weekendmeeting. (Toch nu een nieuw plan? Gebruik /meeting nieuw.)",
+    "🧠 The head coach is looking at how your week is going…": "🧠 De hoofdcoach bekijkt hoe je week gaat…",
     "🗣️ The team is looking at how your week is going…": "🗣️ Het team bekijkt hoe je week gaat…",
     "✅ Change it": "✅ Aanpassen",
     "👍 Keep it as it is": "👍 Laat maar zo",
