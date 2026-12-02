@@ -55,10 +55,16 @@ configuration:
         name: Tijdzone
         description: auto = de tijdzone van Home Assistant.
   team:
-    name: Team
+    name: Vaste staf
     description: >-
-      De coaches in je team. De hoofdcoach is er altijd. analyst = sportwetenschapper,
+      De coaches in elke weekmeeting. De hoofdcoach is er altijd. analyst = sportwetenschapper,
       strength = kracht & mobiliteit, mental = mentale coach. Minder coaches = goedkopere meetings.
+      (triathlon wordt niet meer gebruikt: dat doet de hoofdcoach nu.)
+  on_demand:
+    name: Coaches op afroep
+    description: >-
+      De hoofdcoach mag coaches die niet in de vaste staf zitten inschakelen als daar een reden voor is,
+      bijvoorbeeld de herstelcoach bij een pijntje of de voedingscoach voor een wedstrijd. Alleen dan kost het iets.
   meeting_days:
     name: Meetingdagen
     description: >-

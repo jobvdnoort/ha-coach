@@ -2,7 +2,7 @@
 
 🇳🇱 **Nederlands?** Lees de [Nederlandse versie op GitHub](https://github.com/jobvdnoort/ha-coach/blob/main/endurance_coach/README.nl.md).
 
-**Your own AI coaching staff for swimming, cycling and running.** A head coach and a team of specialists follow your training in intervals.icu, ask after every session how it went, meet once a week and plan your next week with you. Right in Home Assistant, and in Telegram if you like.
+**Your own AI coaching staff for swimming, cycling, running and strength.** A head coach and a team of specialists follow your training in intervals.icu, ask after every session how it went, meet once a week and plan your next week with you. Right in Home Assistant, and in Telegram if you like.
 
 <img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/chat.png" alt="Your coach in Home Assistant" width="360">
 
@@ -12,7 +12,7 @@
 - **A weekly staff meeting.** After your long session the team reviews your week: load, form, recovery, nutrition and each sport. You get a short review and a plan for the next week.
 - **You decide.** The coach goes through the plan with you session by session. Agree, ask for a change ("10 minutes shorter", "can this be on Thursday?") or skip it. Only what you approve goes into your intervals.icu calendar, as structured workouts for your watch.
 - **A conversation, not a form.** Morning check-ins, an evening check when a session is missing, one reminder when you didn't answer. What you share (sleep, stress, a niggle) reaches the whole team.
-- **Starts with a proper intake.** Health first (with the standard PAR-Q questions), then goals and motivation, experience, lifestyle and what's practical. What's still missing, the coach asks later.
+- **Starts with a short intake by the head coach.** Health first (with the standard PAR-Q questions), then your goal and sports, your time, your data, points of attention (sleep, injuries, nutrition) and how much guidance you want. Then the head coach proposes your team. What's still missing, the coach asks later.
 - **Your goals, not just races.** Losing weight, getting fitter, a faster 5 km: the coach makes the goal SMART, records where you start and shows your progress.
 - **A logbook that lasts for years.** Injuries, illness, holidays and what works for your fuelling: every coach remembers, and plans around it.
 - **Built around your life.** Fixed sessions (the Friday social run), flexible sessions that move with your week, optional sessions with advice based on HRV and sleep, and your races as A, B or C goals.
@@ -29,21 +29,24 @@ The coach goes through next week's plan with you, session by session. Tap **✅ 
 
 ## Your team
 
-The head coach is always there. You choose the rest:
+The **head coach** is always there and doesn't depend on a sport: guards your goals, the season plan and the balance between your sports and your life, and brings in specialists. After the intake the head coach proposes your team; you decide.
+
+- **Fixed staff**: these coaches join every weekly meeting.
+- **On call**: the other coaches. The head coach brings them in only when there's a reason: a cramping calf → recovery coach, a dip → mental coach, a race coming up → nutrition coach. You get their advice right away, and it only costs something when it's needed.
 
 | | |
 |---|---|
 | 📊 Sports scientist | load, trends, thresholds |
-| 😴 Recovery coach | HRV, sleep, resting heart rate, how you feel |
+| 😴 Recovery coach | HRV, sleep, resting heart rate, how you feel, niggles and injuries |
 | 🍌 Nutrition coach | food and drink before, during and after sessions |
-| 🏊 🚴 🏃 Swim, bike and run coaches | each sport in detail |
-| 🏅 Triathlon coach | the whole picture towards your race |
-| 🏋️ Strength & mobility coach | short strength and mobility routines |
 | 🧠 Mental coach | motivation, stress, race nerves |
+| 🏊 🚴 🏃 🏋️ Swim, bike, run and strength coaches | each sport in detail |
 
-Choose your coaches, days, times and notifications yourself under **⚙️ Settings** in the app:
+Sports are modules: swim, bike, run and strength now, more later. A form & video analyst (for a photo or video of your squat, swim stroke or bike position) is coming.
 
-<img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/team-notifications.png" alt="Settings: your team and notifications" width="360">
+Choose your fixed staff, days, times and notifications yourself under **⚙️ Settings** in the app:
+
+<img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/team-notifications.png" alt="Settings: fixed staff and coaches on call" width="360">
 
 ## What you need
 

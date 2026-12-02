@@ -11,22 +11,23 @@ HELP_EN = """🏅 Your coaching staff
 
 After every training I'll ask how it went. Just reply in your own words: how it felt, what you ate and drank, any niggles.
 
-First time: the head coach starts with an intake (health, goals and motivation, experience, lifestyle, practical matters), the staff reviews your last two months and 12-month history, and you get a baseline assessment + first plan.
+First time: the head coach starts with a short intake (health, goal and sports, time, data, points of attention, how much guidance you want) and proposes a team of coaches. Once intervals.icu is connected, the staff reviews your last two months and 12-month history, and you get a baseline assessment + first plan.
 
 Busy weeks: sessions can be fixed (/fixed), flexible within a group of days (e.g. Mon or Tue) or optional. If you skip a flexible session, I move it to the next day of its window in the morning. For optional sessions you get a go/skip advice that morning.
 
 Weekend: after your long session the team meets and sends a review. Then we go through next week's sessions one by one: say OK and it goes into your calendar, or tell me what you'd like different. Nothing goes on or comes off your calendar without your approval; /restore puts back what was replaced. You can change a plan at any time: just ask, or use /change.
 
-A few mornings a week I'll ask how you're doing. What you tell me reaches the whole team. Which coaches are on your team, you choose under ⚙️ Settings in the Coach panel in Home Assistant.
+A few mornings a week I'll ask how you're doing. What you tell me reaches the whole team. The fixed staff joins every weekly meeting; the other coaches are on call: the head coach brings them in when there's a reason (a niggle, a dip, a race coming up). You choose the fixed staff under ⚙️ Settings in the Coach panel in Home Assistant, or ask for a proposal with /team.
 
 Commands
 /intake – (re)do the intake conversation
+/team – let the head coach propose your fixed staff
 /fixed – your fixed weekly sessions, e.g. "/fixed Friday social run with colleagues, 35 min at 6:15/km"
 /profile – show your profile, or "/profile <text>" to add goals, races, availability, injuries…
 /log – your logbook (injuries, illness, absences, lessons), or "/log <what>" to add something
 /goals – your goals and progress, or "/goals <goal>", e.g. "/goals lose 5 kg before summer" or "/goals get fitter"
 /races – your races, e.g. "/races Bruggenloop 15 km on 13 December, goal 1:15, main goal"
-/meeting – staff meeting now. Mid-week it's a check of how your week is going (the plan stays); "/meeting new" makes a new plan anyway
+/meeting – staff meeting now. Mid-week the head coach checks how your week is going (the plan stays); "/meeting new" makes a new plan anyway
 /plan – show the current plan
 /change – change the current plan, e.g. "/change easy runs a bit faster"
 /restore – put back sessions the coach removed from your calendar
@@ -41,22 +42,23 @@ HELP_NL = """🏅 Je coachingstaf
 
 Na elke training vraag ik hoe het ging. Antwoord gewoon in je eigen woorden: hoe het voelde, wat je at en dronk, eventuele pijntjes.
 
-De eerste keer begint de hoofdcoach met een intake (gezondheid, doelen en motivatie, ervaring, leefstijl, praktische zaken). Daarna bekijkt de staf je laatste twee maanden en je afgelopen 12 maanden, en krijg je een nulmeting + eerste plan.
+De eerste keer begint de hoofdcoach met een korte intake (gezondheid, doel en sporten, tijd, data, aandachtspunten, hoeveel begeleiding je wilt) en stelt hij een team van coaches voor. Zodra intervals.icu gekoppeld is, bekijkt de staf je laatste twee maanden en je afgelopen 12 maanden, en krijg je een nulmeting + eerste plan.
 
 Drukke weken: trainingen kunnen vast zijn (/fixed), flexibel binnen een groep dagen (bijv. ma of di) of optioneel. Sla je een flexibele training over, dan schuif ik hem 's ochtends door naar de volgende dag. Voor optionele trainingen krijg je die ochtend een go/skip-advies.
 
 Weekend: na je lange training vergadert het team en krijg je een terugblik. Daarna lopen we de trainingen van volgende week één voor één door: zeg OK en hij staat in je kalender, of zeg wat je anders wilt. Zonder jouw akkoord komt er niets in of uit je kalender; /herstel zet terug wat vervangen is. Je kunt een plan altijd aanpassen: vraag het gewoon, of gebruik /change.
 
-Een paar ochtenden per week vraag ik hoe het met je gaat. Wat je vertelt, hoort het hele team. Welke coaches in je team zitten, kies je bij ⚙️ Instellingen in het Coach-paneel in Home Assistant.
+Een paar ochtenden per week vraag ik hoe het met je gaat. Wat je vertelt, hoort het hele team. De vaste staf zit bij elke weekmeeting; de andere coaches zijn op afroep: de hoofdcoach schakelt ze in als er een reden is (een pijntje, een dip, een wedstrijd in zicht). De vaste staf kies je bij ⚙️ Instellingen in het Coach-paneel in Home Assistant, of vraag een voorstel met /team.
 
 Commando's
 /intake – de intake (opnieuw) doen
+/team – laat de hoofdcoach je vaste staf voorstellen
 /fixed – je vaste wekelijkse trainingen, bijv. "/fixed vrijdag rustige run met collega's, 35 min op 6:15/km"
 /profile – je profiel bekijken, of "/profile <tekst>" om doelen, wedstrijden, beschikbaarheid, blessures toe te voegen
 /log – je logboek (blessures, ziekte, afwezigheid, lessen), of "/log <wat>" om iets toe te voegen
 /goals – je doelen en voortgang, of "/goals <doel>", bijv. "/goals 5 kilo afvallen voor de zomer" of "/goals fitter worden"
 /races – je wedstrijden, bijv. "/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel"
-/meeting – de stafvergadering nu. Midden in de week is het een check van hoe je week gaat (je plan blijft); "/meeting nieuw" maakt toch een nieuw plan
+/meeting – de stafvergadering nu. Midden in de week checkt de hoofdcoach hoe je week gaat (je plan blijft); "/meeting nieuw" maakt toch een nieuw plan
 /plan – het huidige plan tonen
 /change – het huidige plan aanpassen, bijv. "/change rustige runs iets sneller"
 /restore (of /herstel) – trainingen terugzetten die de coach uit je kalender haalde
@@ -98,9 +100,10 @@ NL = {
     "↩️ Put back {n} session(s) in your intervals.icu calendar, as they were before.":
         "↩️ {n} training(en) teruggezet in je intervals.icu-kalender, zoals ze eerst stonden.",
     "⚠️ Some failed (use /restore again to retry):": "⚠️ Sommige lukten niet (gebruik /herstel nog eens):",
-    "🧑‍🤝‍🧑 Mid-week check: the team looks at how your week is going. Your plan stays as it is; a new plan follows at the weekend meeting. (Want a new plan now anyway? Use /meeting new.)":
-        "🧑‍🤝‍🧑 Tussentijdse check: het team kijkt hoe je week gaat. Je plan blijft zoals het is; een nieuw plan volgt bij "
-        "de weekendmeeting. (Toch nu een nieuw plan? Gebruik /meeting nieuw.)",
+    "🧑‍🤝‍🧑 Mid-week check: the head coach looks at how your week is going. Your plan stays as it is; a new plan follows at the weekend meeting. (Want a new plan now anyway? Use /meeting new.)":
+        "🧑‍🤝‍🧑 Tussentijdse check: de hoofdcoach kijkt hoe je week gaat. Je plan blijft zoals het is; een nieuw plan "
+        "volgt bij de weekendmeeting. (Toch nu een nieuw plan? Gebruik /meeting nieuw.)",
+    "🧠 The head coach is looking at how your week is going…": "🧠 De hoofdcoach bekijkt hoe je week gaat…",
     "🗣️ The team is looking at how your week is going…": "🗣️ Het team bekijkt hoe je week gaat…",
     "✅ Change it": "✅ Aanpassen",
     "👍 Keep it as it is": "👍 Laat maar zo",
@@ -130,8 +133,6 @@ NL = {
     "Optional today": "Optioneel vandaag",
     # meeting & plan flow
     "📊 The data analyst is going through your numbers…": "📊 De data-analist duikt in je cijfers…",
-    "🗣️ Recovery, nutrition, swim, bike, run and triathlon coaches are giving their input…":
-        "🗣️ De herstel-, voedings-, zwem-, fiets-, loop- en triatloncoach geven hun input…",
     "🧠 The head coach is putting the plan together…": "🧠 De hoofdcoach zet het plan in elkaar…",
     "🧠 The head coach is making a new version of the plan…": "🧠 De hoofdcoach maakt een nieuwe versie van het plan…",
     "The staff is already in a meeting, hang on…": "De staf zit al in een vergadering, even geduld…",
@@ -259,6 +260,47 @@ NL = {
     "Goal reached: {title}. Well done!": "Doel behaald: {title}. Goed gedaan!",
     "Saved for your goal \"{title}\": {m}": "Opgeslagen bij je doel \"{title}\": {m}",
     "Fitness": "Fitheid", "Fatigue": "Vermoeidheid", "Form": "Vorm", "sleep": "slaap",
+    # coaches on call
+    "Sports scientist": "Sportwetenschapper", "Recovery coach": "Herstelcoach", "Nutrition coach": "Voedingscoach",
+    "Swim coach": "Zwemcoach", "Bike coach": "Fietscoach", "Run coach": "Hardloopcoach",
+    "Strength & mobility coach": "Kracht- en mobiliteitscoach", "Mental coach": "Mentale coach",
+    "I'm asking the {title} about this…": "Ik leg het even voor aan de {title}…",
+    "Advice from the {title}:": "Advies van de {title}:",
+    "⚠️ The {title} couldn't be reached right now; I'll keep an eye on it myself.":
+        "⚠️ De {title} is nu even niet bereikbaar; ik houd het zelf in de gaten.",
+    "Joining as a guest: {title}": "Schuift aan als gast: {title}",
+    "Coaches on call this week": "Coaches op afroep deze week",
+    # intake & team
+    "🤝 Hi, I'm your head coach. Let's start with a short intake, like a first meeting with a new coach. Afterwards I'll propose a team of coaches for you.":
+        "🤝 Hoi, ik ben je hoofdcoach. We beginnen met een korte intake, zoals een eerste gesprek met een nieuwe coach. Daarna stel ik een team van coaches voor je voor.",
+    "✓ intervals.icu is connected. I'm looking at your training history now, so I'll take it into account.":
+        "✓ intervals.icu is gekoppeld. Ik kijk nu naar je trainingsgeschiedenis en neem die mee.",
+    "📈 For this I need your training data. Connect intervals.icu first: in Home Assistant open the Coach panel → ⚙️ Settings → intervals.icu (API key and athlete ID, with a test button). Then I'll get going right away.":
+        "📈 Hiervoor heb ik je trainingsdata nodig. Koppel eerst intervals.icu: open in Home Assistant het Coach-paneel → ⚙️ Instellingen → intervals.icu (API-sleutel en atleet-ID, met een testknop). Dan ga ik meteen aan de slag.",
+    "📈 As soon as you connect intervals.icu (Coach panel in Home Assistant → ⚙️ Settings → intervals.icu), the staff looks at your last two months and you get a first assessment and plan.":
+        "📈 Zodra je intervals.icu koppelt (Coach-paneel in Home Assistant → ⚙️ Instellingen → intervals.icu), kijkt de staf naar je laatste twee maanden en krijg je een eerste beoordeling en plan.",
+    "light: a weekly plan, a morning question on Mondays, no reminders":
+        "licht: een weekplan, een ochtendvraag op maandag, geen herinneringen",
+    "normal: check-ins after training, a morning question on Monday and Thursday, a reminder after 3 hours":
+        "normaal: check-ins na de training, een ochtendvraag op maandag en donderdag, een herinnering na 3 uur",
+    "close: check-ins after training, a morning question on Monday, Wednesday and Friday, a reminder after 2 hours":
+        "intensief: check-ins na de training, een ochtendvraag op maandag, woensdag en vrijdag, een herinnering na 2 uur",
+    "👥 My proposal for your fixed staff (they join every weekly meeting):":
+        "👥 Mijn voorstel voor je vaste staf (zij zitten bij elke weekmeeting):",
+    "On call, when there's a reason: {names}.": "Op afroep, als er een reden is: {names}.",
+    "Guidance": "Begeleiding",
+    "✅ Start like this": "✅ Zo starten", "✏️ Adjust": "✏️ Aanpassen",
+    "This proposal is no longer open. /team makes a new one.": "Dit voorstel staat niet meer open. /team maakt een nieuw voorstel.",
+    "👍 Done, that's your team. You can change it any time under ⚙️ Settings in the Coach panel.":
+        "👍 Geregeld, dit is je team. Je kunt het altijd aanpassen onder ⚙️ Instellingen in het Coach-paneel.",
+    "No problem. Add or remove coaches in the Coach panel in Home Assistant under ⚙️ Settings → Fixed staff, and save. Or tell me what you'd like different and I'll make a new proposal with /team.":
+        "Geen probleem. Voeg coaches toe of haal ze weg in het Coach-paneel in Home Assistant onder ⚙️ Instellingen → Vaste staf, en sla op. Of vertel me wat je anders wilt en ik maak een nieuw voorstel met /team.",
+    "I couldn't make a proposal; tell me a bit more about your goals first.":
+        "Ik kon geen voorstel maken; vertel me eerst wat meer over je doelen.",
+    "Your fixed staff: let the head coach propose one": "Je vaste staf: laat de hoofdcoach een voorstel doen",
+    "(photo or video)": "(foto of video)",
+    "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form & video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?":
+        "Dank je! Foto's en video's bekijken (je squat, zwemslag of fietshouding) komt binnenkort: onze vorm- en videoanalist maakt zich er klaar voor. Kun je voor nu in woorden beschrijven waar ik naar moet kijken?",
 }
 
 

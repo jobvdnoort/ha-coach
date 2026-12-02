@@ -12,7 +12,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from . import config, prompts
+from . import config, roles
 from .models import LEVELS, PROVIDERS
 
 log = logging.getLogger(__name__)
@@ -86,7 +86,7 @@ def make_app(hub) -> web.Application:
         key, coach = await athlete(request)
         body = await request.json()
         text = str(body.get("text") or "").strip()[:4000]
-        if coach.missing():
+        if not coach.can_talk():
             return web.json_response({"error": "setup", "missing": coach.missing()}, status=409)
         if text:
             coach.busy += 1  # show "typing" right away; panel_text takes over
@@ -96,7 +96,7 @@ def make_app(hub) -> web.Application:
     async def button(request: web.Request) -> web.Response:
         key, coach = await athlete(request)
         body = await request.json()
-        if coach.missing():
+        if not coach.can_talk():
             return web.json_response({"error": "setup", "missing": coach.missing()}, status=409)
         try:
             log_id, data = int(body["id"]), str(body["data"])
@@ -120,9 +120,10 @@ def make_app(hub) -> web.Application:
             telegram = coach.telegram_error or "connecting"
         else:
             telegram = "off"
+        shown = config.athlete_part(hub.full_options(key))
+        shown["team"] = roles.clean_team(shown["team"]) or list(config.ROLES)  # as the coach uses it (empty = everyone)
         return web.json_response({
-            "settings": public_settings(config.athlete_part(hub.full_options(key)) | (
-                {"ai": settings["ai"]} if not owner else {})),
+            "settings": public_settings(shown | ({"ai": settings["ai"]} if not owner else {})),
             "owner": owner,
             "shared_ai": bool(hub.options["access"]["share_ai_key"] and shared.get("api_key")),
             "shared_provider": PROVIDERS.get(shared.get("provider"), {}).get("label", shared.get("provider")),
@@ -132,7 +133,7 @@ def make_app(hub) -> web.Application:
             "lang": "nl" if coach.t.nl else "en",
             "choices": {
                 "languages": config.LANGUAGES, "timezones": ["auto", *config.TIMEZONES],
-                "roles": [{"id": r, "title": prompts.ROLES[r][0], "emoji": prompts.ROLES[r][1]} for r in config.ROLES],
+                "roles": [{"id": r, "title": roles.ROLES[r].title, "emoji": roles.ROLES[r].emoji} for r in config.ROLES],
                 "providers": [{"id": p, "label": v["label"]} for p, v in PROVIDERS.items()], "levels": LEVELS,
                 "targets": config.TARGET_CHOICES, "plan_review": config.PLAN_REVIEW, "days": config.DAY_NAMES,
             },

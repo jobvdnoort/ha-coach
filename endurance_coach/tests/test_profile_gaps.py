@@ -87,11 +87,12 @@ def test_chat_may_ask_one_gap(staff):
 
 def test_intake_covers_all_blocks(staff):
     task = prompts.INTAKE_TASK.format(language="Nederlands", fixed="", profile="", overview="{}",
-                                      headings=prompts.PROFILE_HEADINGS, smart=prompts.SMART_RULES)
-    for words in ["PAR-Q", "beta blockers", "medical conditions", "why it matters", "what worked", "enjoy or dislike",
-                  "desk job or physical work", "sleep", "stress", "allergies", "sensitive topic", "minutes per session",
-                  "gym, pool, open water", "how often and how they want contact", "cleared them", "SMART",
-                  "0.5-1% of body weight"]:
+                                      headings=prompts.PROFILE_HEADINGS, smart=prompts.SMART_RULES, sports="swim",
+                                      roles="- run")
+    # 1.3: a shorter core in the intake; the rest is asked later (profile gaps)
+    for words in ["PAR-Q", "beta blockers", "why it matters", "hours per week", "minutes per session", "sleep",
+                  "niggles", "allergies", "sensitive topic", "light", "close", "intervals.icu", "cleared them",
+                  "SMART", "0.5-1% of body weight", "team_proposal", "asks the rest later"]:
         assert words in task, words
     for heading in ["Health & medical", "Goals & motivation", "Preferences", "Lifestyle & recovery",
                     "Location & equipment", "Coaching style & communication"]:

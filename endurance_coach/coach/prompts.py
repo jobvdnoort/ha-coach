@@ -1,9 +1,24 @@
-"""Roles, instructions and output schemas for the coaching staff."""
+"""Instructions and output schemas for the coaching staff. The roles and sports themselves are in roles.py."""
+
+from . import roles
+
+
+HEAD_COACH = """hears everyone, talks with the athlete, resolves conflicts and owns the final weekly plan. Doesn't
+depend on a sport: guards the goals, the season plan and the training phase (base, build, peak, taper, recovery; how many
+weeks to the main race), the balance between the athlete's sports and between training and life, and brings in
+specialists when needed. When a goal combines sports (a triathlon, duathlon, swimrun, Hyrox…), also: race-specific
+work in the last weeks before it, bricks and transitions where they help, and which sport gets priority this week."""
+
+ON_CALL = """On call (not in the weekly meeting; the head coach brings them in when there's a concrete reason):
+{roles}
+Other topics without a specialist are covered briefly by the head coach."""
+
+NO_ON_CALL = "Topics without a specialist on the team are covered briefly by the head coach."
 
 STAFF_CONTEXT = """You are part of a personal coaching staff for one amateur endurance athlete. The staff the athlete chose:
 {staff_list}
-- Head coach: hears everyone, talks with the athlete, resolves conflicts and owns the final weekly plan.
-Topics without a specialist on the team are covered briefly by the head coach.
+- Head coach: {head_coach}
+{on_call}
 
 Ground rules:
 - Base every statement on the data you are given or on what the athlete said. When data is missing, say so; never invent numbers.
@@ -36,6 +51,9 @@ Notes the staff kept from earlier meetings:
 
 What the athlete recently told the coach (life, mood, sleep, stress, niggles). Every coach takes this into account:
 {team_notes}
+
+Advice from coaches the head coach brought in recently (every coach takes this into account):
+{consult_notes}
 
 The athlete's logbook (kept for years; #numbers are entry ids). Active items count now: adapt the load to an active
 injury or illness (no sessions that provoke the pain, less intensity, see a doctor or physio when it doesn't improve),
@@ -79,42 +97,6 @@ HR_RULES = {
             "them to watch or slow down on heart rate, in plans, conditions or messages. Use pace, feel and RPE instead. "
             "You may still use heart rate, resting HR and HRV silently in your own analysis (e.g. as a fatigue or illness "
             "signal) and adjust the plan; only mention heart rate if it points to a real health concern."),
-}
-
-ROLES = {
-    "analyst": ("Sports scientist", "📊", """Review the data pack as the team's sports scientist. Report: weekly volume and load trend per
-sport, CTL/ATL/TSB and ramp rate, intensity distribution if you can infer it, planned-vs-done compliance, standout sessions,
-and anything unusual in the numbers. End with 3 numbered facts the other coaches must take into account. Max 250 words.""",
-                "training load, trends, intensity distribution, compliance, physiology"),
-    "recovery": ("Recovery coach", "😴", """Review HRV, resting HR, sleep, subjective wellness, the athlete's check-ins and what they
-told the coach recently. Judge readiness for next week (green / amber / red) with reasons, flag injury signals, and give
-concrete recommendations (rest days, easy weeks, sleep). Max 200 words.""",
-                 "HRV, sleep, fatigue, wellbeing, injury risk"),
-    "nutrition": ("Nutrition coach", "🍌", """Review what the athlete ate and drank around sessions (from check-ins) against duration and
-intensity. Estimate carbs per hour and fluid per hour where possible, link fuelling to how sessions went (fading late, GI
-issues), and give specific fuelling targets for next week's key sessions, especially the long ones. Max 200 words.""",
-                  "daily fuelling, fuelling during sessions, race nutrition"),
-    "swim": ("Swim coach", "🏊", """Review the swim sessions: frequency, volume, pace per 100m, consistency.
-Propose 1-3 swim sessions for next week with purpose and rough structure. Max 180 words.""",
-             "swim technique, key swim sessions, progression"),
-    "bike": ("Bike coach", "🚴", """Review the bike sessions: volume, power/HR, intensity, long ride quality.
-Propose the bike key sessions for next week with purpose and rough structure. Max 180 words.""",
-             "bike training, power, key rides, progression"),
-    "run": ("Run coach", "🏃", """Review the run sessions: volume, pace, long run, signs of overload (impact sport, watch the ramp).
-Propose the run key sessions for next week with purpose and rough structure. Max 180 words.""",
-            "running technique, key runs, paces, progression"),
-    "triathlon": ("Triathlon coach", "🏅", """Look at the whole picture against the athlete's race goals and the time until the race.
-Which training phase are we in? Is the balance between the sports right? Are bricks or race-specific work needed?
-Give your priorities for next week. Max 200 words.""",
-                  "balance between sports, bricks, transitions, race-specific preparation"),
-    "strength": ("Strength & mobility coach", "🏋️", """Look at the training load, niggles and the athlete's sports. Propose 1-2 short
-strength/mobility sessions that support the endurance training without hurting the key sessions (placement in the week
-matters). Max 150 words.""",
-                 "strength, mobility, injury prevention"),
-    "mental": ("Mental coach", "🧠", """Look at how the athlete feels (check-ins, what they told the coach: motivation, stress, nerves,
-life outside sport) and at the upcoming races. Give 2-3 concrete tips for this week: mindset, race nerves, balance with work
-and life, keeping it fun. Max 150 words.""",
-               "motivation, stress, race nerves, balance with life"),
 }
 
 WORKOUT_SYNTAX = """Write each workout description in intervals.icu workout text, so it becomes a structured workout on the watch:
@@ -165,7 +147,7 @@ Cooldown
 
 An easy run is a single line: "- 6km 6:00-6:30/km Pace"."""
 
-DEFAULT_TARGETS = {"swim": "pace zone", "bike": "power range", "run": "pace range"}
+DEFAULT_TARGETS = roles.default_targets()
 
 TARGET_RULES = {
     "swim": {
@@ -195,9 +177,10 @@ TARGET_RULES = {
 
 def target_rules(targets: dict) -> str:
     parts = []
-    for sport, label in (("swim", "Swim"), ("bike", "Bike"), ("run", "Run")):
-        rules = TARGET_RULES[sport]
-        parts.append(f"{label}: {rules.get(targets.get(sport), rules[DEFAULT_TARGETS[sport]])}")
+    for sport in roles.SPORTS.values():
+        rules = TARGET_RULES.get(sport.id)
+        if rules:
+            parts.append(f"{sport.label}: {rules.get(targets.get(sport.id), rules[DEFAULT_TARGETS[sport.id]])}")
     return "\n\n".join(parts)
 
 SLOT_RULES = """Weekly structure (busy lives):
@@ -229,7 +212,7 @@ RACE = {
     "properties": {
         "date": {"type": "string", "description": "YYYY-MM-DD"},
         "name": {"type": "string"},
-        "sport": {"type": "string", "enum": ["Run", "Ride", "Swim", "Triathlon", "Other"]},
+        "sport": {"type": "string", "enum": roles.race_types()},
         "distance_km": {"type": ["number", "null"]},
         "priority": {"type": "string", "enum": ["A", "B", "C"]},
         "goal": {"type": "string", "description": "target time or goal, or empty"},
@@ -352,7 +335,7 @@ FIXED_SESSION = {
     "type": "object",
     "properties": {
         "weekday": {"type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
-        "sport": {"type": "string", "enum": ["Swim", "Ride", "VirtualRide", "Run", "WeightTraining", "Workout"]},
+        "sport": {"type": "string", "enum": roles.workout_types()},
         "name": {"type": "string"},
         "duration_minutes": {"type": "integer"},
         "description": {"type": "string"},
@@ -370,7 +353,7 @@ Rules for the plan:
 - Do not duplicate anything that is already on the calendar in the plan window (see already_on_calendar_in_plan_window).
 - Resolve disagreements between coaches and say briefly how you resolved them.
 - Leave rest days out of the workouts list (mention them in the review).
-- sport must be one of: Swim, Ride, VirtualRide, Run, WeightTraining, Workout. A brick is two workouts on the same date.
+- sport must be one of: {sports}. A brick is two workouts on the same date.
 - Include fuelling advice from the nutrition coach in the purpose of long or hard sessions.
 
 {slots}
@@ -386,12 +369,33 @@ Max 350 words.
 
 memory_notes: short notes (max 80 words) the staff should remember next week, e.g. agreements with the athlete, niggles to watch, fuelling experiments."""
 
+GUEST_NOTE = """You join this weekly meeting as a guest (you're not on the fixed staff) because: {reason}.
+Focus on that; keep it short."""
+
+CONSULT_TASK = """You are the {title}. You're not in this week's meetings, but the head coach brings you in for one
+concrete question: {reason}
+
+Your field: {task}
+
+Give the athlete short, practical advice on just this (max 120 words), in {language}, plain text for a messaging app
+(no headings, no tables). The head coach passes it on as "advice from the {title}". Base it on the data and on what the
+athlete said; never invent numbers. For pain or illness: what to do now, what to avoid, and when to see a physio or
+doctor; you don't diagnose. If a change to the plan makes sense, say it as a suggestion; the head coach decides.
+
+Recent conversation:
+{chat}
+
+Current data:
+{pack}"""
+
+HEAD_COACH_TASK = HEAD_COACH_TASK.replace("{sports}", ", ".join(roles.workout_types()))
+
 CHECK_NOTE = """This is a MID-WEEK CHECK, not the weekly planning meeting. The current plan stays; nobody makes a new plan.
 Look at how this week is going so far (sessions done vs. planned, how they felt, recovery, anything the athlete shared)
 and say only whether the remaining sessions of this week still fit. Keep your report short (max 120 words)."""
 
-CHECK_TASK = """You are the head coach. The athlete asked for a mid-week check. Below are the data pack and the short
-reports from your staff. The current plan (from {start} up to and including {end}) stays as it is, unless something
+CHECK_TASK = """You are the head coach. The athlete asked for a mid-week check. You do it yourself, with the data pack
+below (and short reports from coaches you brought in, if any). The current plan (from {start} up to and including {end}) stays as it is, unless something
 really needs to change (fatigue, illness, a niggle, missed sessions, a busy week, something the athlete told you).
 Do NOT make a new plan and do not plan beyond {end}.
 
@@ -399,13 +403,25 @@ Remaining sessions of the current plan:
 {remaining}
 
 report: plain text for a Telegram message in the athlete's language (no markdown tables, no # headers, emoji are fine):
-how the week is going so far, what stands out, one line per coach with their key point, and your conclusion:
+how the week is going so far, what stands out, the key point of any coach you brought in, and your conclusion:
 "the plan stays" or what you'd change. Max 200 words.
 change_summary: only if something should change: one or two sentences for the athlete, in their language, saying
 what you'd change and why. Empty when the plan stays (that is the normal outcome).
 change_request: the same change as a precise instruction for the head coach in English (dates, sessions, numbers),
 or empty. Only touch what needs to change; everything else stays.
-memory_notes: short notes (max 60 words) the staff should remember, or empty."""
+memory_notes: short notes (max 60 words) the staff should remember, or empty.
+
+{follow_up_rules}"""
+
+FOLLOW_UP_RULES = """follow_up: when you're missing information you need (e.g. how a niggle feels after today's run, whether
+a busy day worked out, how they slept after a hard session), you may ask it yourself later: one short, friendly question
+in the athlete's language in follow_up.question, and follow_up.when = "later_today" (a few hours from now) or
+"tomorrow" (tomorrow morning). Only when the answer really matters for the plan or their health, and not when you just
+asked the same thing. Otherwise leave both empty."""
+
+FOLLOW_UP = {"type": "object", "properties": {
+    "question": {"type": "string"}, "when": {"type": "string", "enum": ["", "later_today", "tomorrow"]}},
+    "required": ["question", "when"], "additionalProperties": False}
 
 CHECK_SCHEMA = {
     "type": "object",
@@ -414,8 +430,9 @@ CHECK_SCHEMA = {
         "change_summary": {"type": "string"},
         "change_request": {"type": "string"},
         "memory_notes": {"type": "string"},
+        "follow_up": FOLLOW_UP,
     },
-    "required": ["report", "change_summary", "change_request", "memory_notes"],
+    "required": ["report", "change_summary", "change_request", "memory_notes", "follow_up"],
     "additionalProperties": False,
 }
 
@@ -445,7 +462,7 @@ PLAN_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "date": {"type": "string", "description": "YYYY-MM-DD"},
-                    "sport": {"type": "string", "enum": ["Swim", "Ride", "VirtualRide", "Run", "WeightTraining", "Workout"]},
+                    "sport": {"type": "string", "enum": roles.workout_types()},
                     "name": {"type": "string"},
                     "duration_minutes": {"type": "integer"},
                     "purpose": {"type": "string"},
@@ -603,6 +620,16 @@ new_goal: when the athlete states a new goal (e.g. "I want to lose 5 kg before s
 describe it in one sentence in English so the system can add it with a start measurement; otherwise empty. Races
 also count. Don't repeat goals that are already in the list.
 
+consult: when a coach would really help with what the athlete just said, put their id in consult.role and the
+concrete question in consult.reason (English), e.g. cramp or pain in the calf -> recovery, a mental dip or stress ->
+mental, fuelling for an upcoming race -> nutrition, a question about swim technique -> swim. Coaches on the fixed staff
+you answer for yourself ("our recovery coach would say..."); only coaches on call can be asked. The system asks that coach
+and sends their advice right after your reply, so then keep your reply short and say you're asking them. Only for a
+concrete question; not for small talk or something you can answer well yourself. Coaches you may ask: {consult_roles}.
+Leave consult.role empty otherwise.
+
+{follow_up_rules}
+
 {gaps}
 Current data:
 {pack}
@@ -625,17 +652,24 @@ CHAT_SCHEMA = {
         "new_goal": {"type": "string"},
         "asked_about": {"type": "string", "enum": [""] + list(PROFILE_TOPICS)},
         "log": {"type": "array", "items": LOG_ITEM},
+        "consult": {"type": "object", "properties": {
+            "role": {"type": "string", "enum": [""] + list(roles.ROLES)}, "reason": {"type": "string"}},
+            "required": ["role", "reason"], "additionalProperties": False},
+        "follow_up": FOLLOW_UP,
     },
     "required": ["reply", "change_request", "restore_calendar", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
-                 "log"],
+                 "log", "consult", "follow_up"],
     "additionalProperties": False,
 }
 
 INTAKE_TASK = """You are the head coach, holding the intake conversation with a new athlete, like a good human
-coach in a first meeting. You have already looked at their training history (below), so refer to it and ask smart
-questions (e.g. "I see you ride ~6 h a week but swim only once, is that time or preference?").
+coach in a first meeting. When you have their training history (below), refer to it and ask smart questions (e.g.
+"I see you ride ~6 h a week but swim only once, is that time or preference?"). You're the head coach: you don't depend
+on a sport, you guard the goals and the plan, and you bring in specialists.
 
-Cover these blocks, roughly in this order, over several messages:
+Keep it short: the core below in about 4-6 exchanges, roughly in this order. Everything else (sport history and
+PBs, what they enjoy, work and stress, location and equipment, how they like contact) only briefly when it comes up;
+the staff asks the rest later, one thing at a time.
 1. Health & medical (most important, to prevent injuries and health risks). Start the health part with the PAR-Q:
    explain in one sentence that these are 7 standard questions every coach asks before training starts, and ask
    them as a short numbered yes/no list:
@@ -646,34 +680,40 @@ Cover these blocks, roughly in this order, over several messages:
    5) Do you have a bone or joint problem that could be made worse by more or different exercise?
    6) Does a doctor currently prescribe medication for your blood pressure or a heart condition?
    7) Do you know of any other reason why you should not do physical activity?
-   Then: current pains and niggles, earlier injuries or operations that still matter, medical conditions (heart or
-   vascular, asthma, diabetes, high blood pressure, joint problems) and medication that affects heart rate, blood
-   pressure, energy or recovery (e.g. beta blockers). If any PAR-Q answer is yes, or there is a heart condition or
-   such medication: ask whether a doctor has cleared them for training; if not, advise kindly to see one before
+   If any answer is yes, or there is a heart condition or medication that affects heart rate or blood pressure (e.g.
+   beta blockers): ask whether a doctor has cleared them for training; if not, advise kindly to see one before
    training hard, and say the staff will keep the intensity low until then. Don't diagnose.
-2. Goals & motivation: what they want to achieve (a race with date, distance and target time, or losing weight,
-   getting fitter, a faster 5 km, moving without pain, a habit), by when, why it matters to them, and what worked or
-   didn't work for them before.
-3. Training experience & preferences: sport history, years active or inactive, results and PBs, the best period they
-   ever had and why, how much they train now (check against the data), how the last months went, and which kinds of
-   training they enjoy or dislike (enjoyment keeps people consistent).
-4. Lifestyle & recovery: desk job or physical work, average sleep (hours, quality), current stress (work, private).
-   Nutrition: eating habits, how they fuel training, allergies, intolerances, diet wishes, GI issues. If they mention
-   a weight goal or seem worried about food or weight, gently ask whether food and weight are a sensitive topic for
-   them; make clear they don't have to answer. Never push on this.
-5. Practical: days per week and minutes per session they can realistically train; which sessions are fixed on a day
-   (group runs, club swims), which can float within a group of days (e.g. "one session Monday or Tuesday"), long-
-   session days, optional sessions if recovery allows; where they train and what they have (gym, pool, open water,
-   home trainer, outdoors); how often and how they want contact and feedback, and how direct.
+2. Goal & sport(s): what they want to achieve (a race with date, distance and target time, or losing weight,
+   getting fitter, a faster 5 km, moving without pain, a habit), by when and why it matters, and which sports they
+   do or want to do (swimming, cycling, running, strength training).
+3. Time: realistic hours per week, which days, minutes per session, and sessions that are always on the same day
+   (group runs, club swims).
+4. Data: what they use to record training (intervals.icu, a sports watch, bike computer, power meter, heart-rate
+   strap, sleep/HRV tracking).
+5. Points of attention: sleep, current niggles and earlier injuries that still matter, nutrition (habits, fuelling,
+   allergies, GI issues). If they mention a weight goal or seem worried about food or weight, gently ask whether
+   food and weight are a sensitive topic; make clear they don't have to answer. Never push on this.
+6. Coaching: how much guidance they want, in one simple question with three options: light (a weekly plan and
+   little else), normal (check-ins after training, a morning question twice a week, a reminder when they forget) or
+   close (more check-ins and follow-ups, a bigger team). And how direct they like their coach.
 
 Rules:
 - Ask 2-3 related questions per message, short and conversational, in {language}. Plain text, no markdown, except the
   PAR-Q as a short numbered list. The athlete may answer the PAR-Q with just the numbers that are "yes", or "all no".
 - Build on their answers; skip what they already told you or what the data clearly shows. If they don't want to
   answer something, accept it and move on.
-- When you have enough to coach well (usually after 6-9 exchanges, or earlier if the athlete wants to move on),
-  set done=true, write the profile, and make the reply a short thank-you that says the staff will now review the
-  last two months and send a first assessment and plan. Anything still missing can be asked later.
+- When you have the core (usually after 4-6 exchanges, or earlier if the athlete wants to move on), set done=true,
+  write the profile, and make the reply a short thank-you that says you'll now propose a team of coaches. Anything
+  still missing is asked later.
+- sports (only when done): the sports the athlete does or wants to do, from: {sports}.
+- guidance (only when done): light, normal or close, as the athlete chose; normal if they didn't say.
+- team_proposal (only when done): the coaches for the fixed staff, who join every weekly meeting, each with a short
+  reason in {language} that refers to what the athlete said (e.g. "your calf keeps acting up"). Choose from:
+{roles}
+  Propose the coach of each sport they train, the recovery coach when there are injuries, niggles, poor sleep or a
+  big load, the sports scientist when they have good data and a performance goal, the nutrition coach for long races
+  or fuelling issues, the mental coach for stress or motivation. Light guidance: 2-3 coaches; normal: 3-5; close:
+  4-6. The others stay on call: the head coach brings them in when there's a reason, so the athlete doesn't miss out.
 - profile (only when done, else empty): structured with these headings: {headings}.
   Under Health & medical always write the PAR-Q result (e.g. "PAR-Q: all no" or which were yes) and whether a doctor
   cleared them, when relevant.
@@ -723,8 +763,47 @@ INTAKE_SCHEMA = {
         "fixed_sessions": {"type": "array", "items": FIXED_SESSION},
         "races": {"type": "array", "items": RACE},
         "goals": {"type": "array", "items": GOAL},
+        "sports": {"type": "array", "items": {"type": "string", "enum": list(roles.SPORTS)}},
+        "guidance": {"type": "string", "enum": ["light", "normal", "close"]},
+        "team_proposal": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"role": {"type": "string", "enum": list(roles.FIXED_ROLES)}, "reason": {"type": "string"}},
+            "required": ["role", "reason"], "additionalProperties": False}},
     },
-    "required": ["reply", "done", "profile", "fixed_sessions", "races", "goals"],
+    "required": ["reply", "done", "profile", "fixed_sessions", "races", "goals", "sports", "guidance", "team_proposal"],
+    "additionalProperties": False,
+}
+
+TEAM_TASK = """You are the head coach. Propose the fixed staff for this athlete: the coaches who join every weekly
+meeting. The others stay on call; you bring them in when there's a reason, so the athlete doesn't miss out.
+Current fixed staff: {current}
+
+Choose from:
+{roles}
+Propose the coach of each sport they train, the recovery coach when there are injuries, niggles, poor sleep or a big
+load, the sports scientist when they have good data and a performance goal, the nutrition coach for long races or
+fuelling issues, the mental coach for stress or motivation. Light guidance: 2-3 coaches; normal: 3-5; close: 4-6.
+Each with a short reason in {language} that refers to what you know about the athlete.
+sports: the sports they do, from: {sports}. guidance: light, normal or close, from what the profile says about how
+much contact they want (normal if unclear).
+
+Profile:
+{profile}
+
+Logbook:
+{log}"""
+
+TEAM_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "sports": {"type": "array", "items": {"type": "string", "enum": list(roles.SPORTS)}},
+        "guidance": {"type": "string", "enum": ["light", "normal", "close"]},
+        "team_proposal": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"role": {"type": "string", "enum": list(roles.FIXED_ROLES)}, "reason": {"type": "string"}},
+            "required": ["role", "reason"], "additionalProperties": False}},
+    },
+    "required": ["sports", "guidance", "team_proposal"],
     "additionalProperties": False,
 }
 
@@ -792,7 +871,7 @@ Conversation about this session so far:
 REVIEW_WORKOUT = {
     "type": "object",
     "properties": {
-        "date": {"type": "string"}, "sport": {"type": "string", "enum": ["Swim", "Ride", "VirtualRide", "Run", "WeightTraining", "Workout"]},
+        "date": {"type": "string"}, "sport": {"type": "string", "enum": roles.workout_types()},
         "name": {"type": "string"}, "duration_minutes": {"type": "integer"}, "purpose": {"type": "string"},
         "description": {"type": "string"}, "flexible_until": {"type": "string"}, "optional": {"type": "boolean"},
         "optional_condition": {"type": "string"},

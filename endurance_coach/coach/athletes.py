@@ -194,6 +194,7 @@ class Hub:
     async def _start(self, key: str) -> None:
         name = OWNER if key == OWNER else (self.meta.get(key) or {}).get("username") or key
         coach = CoachBot(self.cfg(key), self.store(key), self.home, name)
+        coach.on_settings = lambda data: self.save_settings(key, data)
         self.coaches[key] = coach
         try:
             await coach.start()

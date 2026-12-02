@@ -14,13 +14,13 @@ from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Upd
 from telegram.error import BadRequest, InvalidToken
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
-from . import prompts
+from . import roles
 from .config import DAY_NAMES, Config, missing_settings
 from .datapack import FEEL_LABELS, SPORT_GROUP, metrics_snapshot, pace_str, summarize_wellness, weekly_totals
 from .intervals import Intervals
 from .llm import LLMError, make_llm
 from .schedule import Scheduler
-from .staff import Staff, week_key
+from .staff import GUIDANCE, NOT_CONNECTED, Staff, week_key
 from .storage import Store
 from .texts import Texts
 
@@ -46,6 +46,7 @@ MENU_COMMANDS = [("goals", "Your goals and progress: races, weight, getting fitt
                  ("meeting", "Staff meeting now (mid-week: a check, the plan stays)"),
                  ("checkin", "Check in on your latest training again"),
                  ("skip", "Skip the current check-in"),
+                 ("team", "Your fixed staff: let the head coach propose one"),
                  ("intake", "Do the intake conversation again"),
                  ("help", "All commands explained")]
 CHECKIN_TIMEOUT_H = 24
@@ -109,6 +110,10 @@ class PanelQuery:
                                                            reply_markup=markup)
 
 
+# Commands that work before intervals.icu is connected.
+NO_DATA_COMMANDS = {"start", "help", "intake", "profile", "team"}
+
+
 class CoachBot:
     def __init__(self, cfg: Config, store: Store, home=None, name: str = ""):
         self.cfg = cfg
@@ -120,7 +125,7 @@ class CoachBot:
         self.staff = Staff(make_llm(cfg.ai_provider, cfg.ai_api_key, cfg.model), self.iv, store, cfg.language,
                            cfg.write_notes_to_intervals,
                            {"swim": cfg.swim_target, "bike": cfg.bike_target, "run": cfg.run_target},
-                           cfg.heart_rate_guidance, cfg.team)
+                           cfg.heart_rate_guidance, cfg.team, cfg.on_demand)
         self.meeting_lock = asyncio.Lock()
         self.chat_id = cfg.telegram_chat_id
         self.t = Texts(cfg.language)
@@ -132,8 +137,8 @@ class CoachBot:
                          ("fixed", self.cmd_fixed), ("change", self.cmd_change), ("races", self.cmd_races),
                          ("goals", self.cmd_goals), ("doelen", self.cmd_goals),
                          ("log", self.cmd_log), ("logboek", self.cmd_log),
-                         ("restore", self.cmd_restore), ("herstel", self.cmd_restore)]:
-            self.commands[name] = fn
+                         ("restore", self.cmd_restore), ("herstel", self.cmd_restore), ("team", self.cmd_team)]:
+            self.commands[name] = fn if name in NO_DATA_COMMANDS else self.needs_data(fn)
         self.typing_until = 0.0
         self.busy = 0  # panel messages being handled
         self.bot = NoTelegram()
@@ -145,13 +150,31 @@ class CoachBot:
         self.last_active = 0.0  # the athlete wrote or tapped something (panel or Telegram)
         self.last_viewed = 0.0  # the panel was open and visible
         self.last_notified = 0.0
+        self.on_settings = None  # set by the hub: saves settings like the panel does (and restarts this coach)
 
     def today(self) -> date:
         return datetime.now(self.tz).date()
 
+    def needs_data(self, fn):
+        """A command that needs intervals.icu: explains how to connect it when that isn't done yet."""
+        async def run(update, ctx):
+            if not self.connected():
+                await self.need_intervals(ctx.bot)
+                return
+            await fn(update, ctx)
+        run.__name__ = fn.__name__
+        return run
+
     def missing(self) -> list[str]:
         """Settings the athlete still has to fill in (intervals, ai)."""
         return missing_settings(self.cfg)
+
+    def can_talk(self) -> bool:
+        """With an AI key the head coach can already talk (the intake); intervals.icu is needed for the rest."""
+        return "ai" not in self.missing()
+
+    def connected(self) -> bool:
+        return "intervals" not in self.missing()
 
     async def send(self, bot, text: str, markup=None) -> None:
         """Sends a coach message to Telegram (if used) and adds it to the conversation shown in the panel."""
@@ -264,7 +287,7 @@ class CoachBot:
             self.busy -= 1
 
     def panel_state(self) -> dict:
-        return {"typing": self.busy > 0 or time.time() < self.typing_until, "ready": not self.missing()}
+        return {"typing": self.busy > 0 or time.time() < self.typing_until, "ready": self.can_talk()}
 
     # ---------------------------------------------------------------- setup
     def build(self) -> Application | None:
@@ -283,6 +306,8 @@ class CoachBot:
             app.add_handler(CommandHandler(name, fn, filters=me))
         app.add_handler(CallbackQueryHandler(self.on_button))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & me, self.on_text))
+        media = filters.PHOTO | filters.VIDEO | filters.VIDEO_NOTE | filters.Document.IMAGE | filters.Document.VIDEO
+        app.add_handler(MessageHandler(media & me, self.on_media))
         app.add_handler(MessageHandler(filters.COMMAND & me, self.unknown_command))
         app.add_error_handler(self.on_error)
         return app
@@ -315,8 +340,15 @@ class CoachBot:
         """Starts this athlete's coach: Telegram (if set up) and the jobs, once the settings are complete."""
         if self.cfg.telegram_bot_token:
             self.spawn(self._start_telegram())
-        if self.missing():
+        if not self.can_talk():
             log.info("%s: waiting for settings (%s) before coaching", self.name, ", ".join(self.missing()))
+            return
+        if not self.connected():
+            # The head coach can already hold the intake; the rest waits for intervals.icu.
+            log.info("%s: intervals.icu not connected yet; only the intake for now", self.name)
+            if not self.store.get("greeted") and not self.store.get("profile"):
+                self.store.set("greeted", True)
+                self.spawn(self.begin_intake(self.bot))
             return
         self.scheduler = self.schedule()
         if self.store.get("profile"):
@@ -327,6 +359,10 @@ class CoachBot:
             await self.send(self.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
             if not self.store.get("profile"):
                 self.spawn(self.begin_intake(self.bot))
+        elif self.staff.intake_active() and self.store.get("intake_overview") == NOT_CONNECTED:
+            self.spawn(self.connected_during_intake())
+        elif self.store.get("first_meeting_pending") and not self.store.get("team_proposal"):
+            self.spawn(self.first_meeting())
 
     async def _start_telegram(self) -> None:
         delay = 30
@@ -390,6 +426,11 @@ class CoachBot:
     async def morning_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         """Moves unfinished flexible sessions forward and gives go/skip advice for optional sessions."""
         today = self.today()
+        pending = self.store.get("first_meeting_pending")
+        if pending and not self.staff.intake_active() and str(pending) < today.isoformat():
+            # The team proposal wasn't answered: the staff starts anyway, with the team as it is.
+            self.store.delete("team_proposal")
+            self.spawn(self.first_meeting())
         messages = []
         try:
             messages += await self.staff.roll_flexible(today)
@@ -409,13 +450,126 @@ class CoachBot:
             log.warning("Could not set the Telegram command menu")
 
     async def begin_intake(self, bot) -> None:
-        await self.send(bot, self.t("🤝 Let's start with an intake, like a first meeting with a new coach. "
-                                    "We've had a look at your last 12 months in intervals.icu…"))
+        if self.connected():
+            await self.send(bot, self.t("🤝 Let's start with an intake, like a first meeting with a new coach. "
+                                        "We've had a look at your last 12 months in intervals.icu…"))
+        else:
+            await self.send(bot, self.t("🤝 Hi, I'm your head coach. Let's start with a short intake, like a first "
+                                        "meeting with a new coach. Afterwards I'll propose a team of coaches for you."))
         try:
-            await self.send(bot, await self.staff.start_intake(self.today()))
+            await self.send(bot, await self.staff.start_intake(self.today(), self.connected()))
         except Exception as e:
             log.exception("Starting intake failed")
             await self.send(bot, f"⚠️ Could not start the intake: {e}\nTry again with /intake.")
+
+    async def connected_during_intake(self) -> None:
+        """intervals.icu was connected while the intake was going on: the head coach reads the history now."""
+        try:
+            await self.staff.load_intake_overview(self.today())
+        except Exception:
+            log.exception("Reading the training history failed")
+            return
+        await self.send(self.bot, self.t("✓ intervals.icu is connected. I'm looking at your training history now, "
+                                         "so I'll take it into account."))
+
+    async def first_meeting(self) -> None:
+        """The staff's first look at the last two months, with a baseline assessment and a first plan."""
+        if not self.connected():
+            return
+        self.store.delete("first_meeting_pending")
+        await self.run_meeting(self.bot, "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. "
+                                         "Your first assessment and plan follow in a few minutes.", initial=True)
+        await self.ask_next(self.bot)
+
+    async def after_intake(self, bot) -> None:
+        if self.staff.upcoming_races(self.today()) or self.staff.active_goals():
+            await self.send_goals(bot)
+        for g in self.staff.active_goals():
+            if not g.get("smart_ok", True) and g.get("proposal"):
+                await self.present_goal(bot, g, new=False)
+        if not self.store.latest_plan():
+            self.store.set("first_meeting_pending", self.today().isoformat())
+        proposal = self.store.get("team_proposal")
+        if proposal:
+            await self.present_team(bot, proposal)
+        elif self.store.get("first_meeting_pending"):
+            await self.start_first_meeting(bot)
+
+    async def start_first_meeting(self, bot) -> None:
+        if self.connected():
+            await self.first_meeting()
+        else:
+            await self.send(bot, self.t("📈 As soon as you connect intervals.icu (Coach panel in Home Assistant → ⚙️ "
+                                        "Settings → intervals.icu), the staff looks at your last two months and you get "
+                                        "a first assessment and plan."))
+
+    def guidance_text(self, guidance: str) -> str:
+        return {"light": self.t("light: a weekly plan, a morning question on Mondays, no reminders"),
+                "normal": self.t("normal: check-ins after training, a morning question on Monday and Thursday, a "
+                                 "reminder after 3 hours"),
+                "close": self.t("close: check-ins after training, a morning question on Monday, Wednesday and Friday, "
+                                "a reminder after 2 hours")}.get(guidance, guidance)
+
+    async def present_team(self, bot, proposal: dict) -> None:
+        lines = [self.t("👥 My proposal for your fixed staff (they join every weekly meeting):")]
+        for r in proposal["team"]:
+            role = roles.ROLES[r]
+            reason = proposal["reasons"].get(r, "")
+            lines.append(f"{role.emoji} {self.t(role.title)}" + (f": {reason}" if reason else ""))
+        on_call = [r for r in roles.ROLES if r not in proposal["team"]]
+        if on_call:
+            lines.append("")
+            lines.append(self.t("On call, when there's a reason: {names}.",
+                                names=", ".join(f"{roles.ROLES[r].emoji} {self.t(roles.ROLES[r].title)}" for r in on_call)))
+        lines.append("")
+        lines.append(self.t("Guidance") + ": " + self.guidance_text(proposal["guidance"]))
+        await self.send(bot, "\n".join(lines), InlineKeyboardMarkup([[
+            InlineKeyboardButton(self.t("✅ Start like this"), callback_data="tm:ok"),
+            InlineKeyboardButton(self.t("✏️ Adjust"), callback_data="tm:edit")]]))
+
+    async def accept_team(self, bot) -> None:
+        proposal = self.store.get("team_proposal")
+        if not proposal:
+            await self.send(bot, self.t("This proposal is no longer open. /team makes a new one."))
+            return
+        self.store.delete("team_proposal")
+        g = GUIDANCE.get(proposal["guidance"], GUIDANCE["normal"])
+        data = {"team": proposal["team"], "wellbeing_days": g["wellbeing_days"], "planning": dict(g["planning"])}
+        await self.send(bot, self.t("👍 Done, that's your team. You can change it any time under ⚙️ Settings in the "
+                                    "Coach panel."))
+        if self.on_settings:
+            # Saving restarts this coach with the new settings; the new one holds the first meeting when it's due.
+            asyncio.get_running_loop().create_task(self.on_settings(data))
+            if not self.connected() and self.store.get("first_meeting_pending"):
+                await self.start_first_meeting(bot)
+            return
+        self.staff.team = roles.clean_team(proposal["team"])
+        if self.store.get("first_meeting_pending"):
+            await self.start_first_meeting(bot)
+
+    async def edit_team(self, bot) -> None:
+        self.store.delete("team_proposal")
+        await self.send(bot, self.t("No problem. Add or remove coaches in the Coach panel in Home Assistant under ⚙️ "
+                                    "Settings → Fixed staff, and save. Or tell me what you'd like different and I'll "
+                                    "make a new proposal with /team."))
+
+    async def cmd_team(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        bot = ctx.bot
+        await self.typing(bot)
+        try:
+            proposal = await self.staff.propose_team(self.today())
+        except LLMError as e:
+            await self.send(bot, f"⚠️ {e}")
+            return
+        if proposal:
+            await self.present_team(bot, proposal)
+        else:
+            await self.send(bot, self.t("I couldn't make a proposal; tell me a bit more about your goals first."))
+
+    async def need_intervals(self, bot) -> None:
+        await self.send(bot, self.t("📈 For this I need your training data. Connect intervals.icu first: in Home "
+                                    "Assistant open the Coach panel → ⚙️ Settings → intervals.icu (API key and "
+                                    "athlete ID, with a test button). Then I'll get going right away."))
 
     async def setup_reply(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         if update.effective_chat:
@@ -429,6 +583,7 @@ class CoachBot:
     # ---------------------------------------------------------------- polling & check-ins
     async def poll_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         today = self.today()
+        await self.ask_follow_up(ctx.bot)
         try:
             acts = await self.iv.activities((today - timedelta(days=2)).isoformat(), today.isoformat())
         except Exception:
@@ -448,6 +603,19 @@ class CoachBot:
             self.store.set_activity_state(pending["id"], "skipped")
         await self.remind(ctx.bot)
         await self.ask_next(ctx.bot)
+
+    async def ask_follow_up(self, bot) -> None:
+        """A question the head coach planned himself (later today or tomorrow). Not at night, not in the middle of
+        something else."""
+        if self.quiet_now() or self.staff.intake_active() or self.reviewing() or self.store.pending_checkin():
+            return
+        question = self.staff.follow_up_due(datetime.now(self.tz))
+        if not question:
+            return
+        self.store.delete("follow_up")
+        self.store.add_chat("assistant", question)  # so the head coach knows what the answer is about
+        await self.send(bot, question)
+        self.open_question("follow_up")
 
     # ---------------------------------------------------------------- reminders & open questions
     def quiet_now(self) -> bool:
@@ -910,14 +1078,23 @@ class CoachBot:
                 await self.set_markup(q, None)
             await self.send(bot, msg)
 
+        elif kind == "tm":
+            await q.answer()
+            await self.set_markup(q, None)
+            if arg == "ok":
+                await self.accept_team(bot)
+            else:
+                await self.edit_team(bot)
+
         elif kind == "n":
             plan = self.store.plan(int(arg))
             await q.answer()
             minutes = json.loads(plan["minutes_json"] or "{}") if plan else {}
             for role, text in minutes.items():
-                if role not in prompts.ROLES:
+                names = roles.title_emoji(role)
+                if not names:
                     continue
-                title, emoji = prompts.ROLES[role][:2]
+                title, emoji = names
                 await self.send(bot, f"{emoji} {title}\n\n{text}")
 
         elif kind == "l":
@@ -971,14 +1148,11 @@ class CoachBot:
             if self.staff.intake_active():
                 await self.send(bot, await self.staff.intake_turn(text))
                 if not self.staff.intake_active():
-                    if self.staff.upcoming_races(self.today()) or self.staff.active_goals():
-                        await self.send_goals(bot)
-                    for g in self.staff.active_goals():
-                        if not g.get("smart_ok", True) and g.get("proposal"):
-                            await self.present_goal(bot, g, new=False)
-                    await self.run_meeting(bot, "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. "
-                                                "Your first assessment and plan follow in a few minutes.", initial=True)
-                    await self.ask_next(bot)
+                    await self.after_intake(bot)
+                return
+
+            if not self.connected():
+                await self.need_intervals(bot)
                 return
 
             if self.store.get("review") and not self.store.get("awaiting_feedback"):
@@ -1003,6 +1177,7 @@ class CoachBot:
             if pending:
                 reply, done = await self.staff.handle_checkin(pending["id"], text, pending["state"] == "followup")
                 await self.send(bot, reply + ("\n\n" + self.t("📝 Saved to your training log.") if done else ""))
+                await self.run_consults(bot)
                 if done:
                     await self.after_checkin(bot, pending)
                 return
@@ -1014,6 +1189,7 @@ class CoachBot:
                                                      m=p["measurement"]))
             if result.get("log_saved"):
                 await self.send(bot, self.staff.log_confirmation(result["log_saved"]))
+            await self.run_consults(bot)
             if (result.get("new_goal") or "").strip():
                 await self.add_goals_from_text(bot, result["new_goal"], announce_only=True)
             if result.get("restore_calendar"):
@@ -1031,6 +1207,16 @@ class CoachBot:
         except Exception as e:
             log.exception("Handling message failed")
             await self.send(bot, self.t("⚠️ Something went wrong: {e}", e=e))
+
+    async def on_media(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        """A photo or video: for the form & video analyst, which isn't ready yet. Nothing is downloaded or kept."""
+        self.last_active = time.time()
+        caption = ((update.message.caption or "").strip() if update.message else "")
+        self.store.log_message("user", "📎 " + (caption or self.t("(photo or video)")))
+        role = roles.MEDIA_ROLES["form"]
+        await self.send(ctx.bot, f"{role.emoji} " + self.t(
+            "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form "
+            "& video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?"))
 
     async def revise_and_send(self, bot, plan_id: int, feedback: str) -> None:
         await self.send(bot, self.t("🧠 The head coach is making a new version of the plan…"))
@@ -1289,6 +1475,25 @@ class CoachBot:
             else:
                 await self.send(bot, self.t("I couldn't find anything for the logbook in that."))
         await self.send_log(bot)
+        await self.run_consults(bot)
+
+    async def run_consults(self, bot) -> None:
+        """Coaches the head coach brought in give their advice, right after the message that gave the reason."""
+        for q in self.staff.take_consults(self.today()):
+            r = roles.ROLES[q["role"]]
+            title = self.t(r.title)
+            title = title[0].lower() + title[1:]
+            await self.send(bot, f"{r.emoji} " + self.t("I'm asking the {title} about this…", title=title))
+            await self.typing(bot)
+            try:
+                advice = await self.staff.consult(q["role"], q["reason"], self.today(), q["key"])
+            except Exception:
+                log.exception("Asking the %s failed", q["role"])
+                await self.send(bot, self.t("⚠️ The {title} couldn't be reached right now; I'll keep an eye on it myself.",
+                                            title=title))
+                continue
+            if advice:
+                await self.send(bot, f"{r.emoji} " + self.t("Advice from the {title}:", title=title) + "\n\n" + advice)
 
     async def cmd_races(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         arg = update.message.text.partition(" ")[2].strip()
@@ -1369,8 +1574,8 @@ class CoachBot:
             await self.send(bot, self.t("The staff is already in a meeting, hang on…"))
             return
         async with self.meeting_lock:
-            await self.send(bot, self.t("🧑‍🤝‍🧑 Mid-week check: the team looks at how your week is going. Your plan stays "
-                                        "as it is; a new plan follows at the weekend meeting. (Want a new plan now "
+            await self.send(bot, self.t("🧑‍🤝‍🧑 Mid-week check: the head coach looks at how your week is going. Your plan "
+                                        "stays as it is; a new plan follows at the weekend meeting. (Want a new plan now "
                                         "anyway? Use /meeting new.)"))
             try:
                 result = await self.staff.hold_check(self.today(), plan_id, progress=lambda t: self.send(bot, t))
@@ -1418,6 +1623,10 @@ class CoachBot:
                 lines.append(f"  {sport}: {v['sessions']}× · {v['hours']} h · {v['km']} km")
         else:
             lines.append("\n" + self.t("No training logged yet this week."))
+        asked = self.staff.consults_this_week(today)
+        if asked:
+            lines.append("\n" + self.t("Coaches on call this week") + ": " + ", ".join(
+                f"{roles.ROLES[r].emoji} {self.t(roles.ROLES[r].title)} {n}×" for r, n in asked.items() if r in roles.ROLES))
         await self.send(ctx.bot, "\n".join(lines))
 
     async def cmd_profile(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:

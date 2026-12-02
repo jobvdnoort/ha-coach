@@ -4,7 +4,7 @@
     python tools/screenshots/demo_server.py nl 8102
 
 Each Home Assistant "user" (sent as X-Remote-User-Name by shoot.js) is one scene:
-  job   the owner: check-ins and chat           anne  a new user: the first-time setup
+  job   the owner: check-ins and chat           anne  a new user: the intake and the team proposal
   plan  going through next week's plan          kid   someone without a coach
 The coach messages are made by the app's own code where possible (check-in, plan review, buttons);
 what the AI would write is an example text below. Nothing is sent anywhere.
@@ -55,6 +55,15 @@ TEXT = {
                       "- 105m 5:55-6:15/km Pace")],
         "question": "Can the easy run be 10 minutes shorter? Busy day.",
         "moved": "Of course: 35 minutes, still enough to flush the legs after the long ride.",
+        "intake": [("coach", "Nice to meet you, Anne! First the most important bit: what would you like to achieve, "
+                             "and which sports do you do?"),
+                   ("user", "My first half marathon in April, under 2 hours. I run 3 times a week and go to the gym once."),
+                   ("coach", "A great goal. How many hours a week do you have, and is anything bothering you at the "
+                             "moment (sleep, niggles, food)?"),
+                   ("user", "About 5 hours. My right knee sometimes acts up after long runs. Keep it light, please."),
+                   ("coach", "Thanks, Anne! That's enough to get started. Here's who I'd put on your team.")],
+        "reasons": {"run": "your half marathon in April", "strength": "your gym session, and stronger legs for the knee",
+                    "recovery": "your knee after long runs"},
     },
     "nl": {
         "language": "Nederlands",
@@ -80,6 +89,15 @@ TEXT = {
                       "- 105m 5:55-6:15/km Pace")],
         "question": "Kan de rustige duurloop 10 minuten korter? Drukke dag.",
         "moved": "Natuurlijk: 35 minuten, nog steeds genoeg om de benen los te maken na de lange rit.",
+        "intake": [("coach", "Leuk je te leren kennen, Anne! Eerst het belangrijkste: wat wil je bereiken, en welke "
+                             "sporten doe je?"),
+                   ("user", "Mijn eerste halve marathon in april, onder de 2 uur. Ik loop 3 keer per week en ga 1 keer "
+                            "naar de sportschool."),
+                   ("coach", "Mooi doel. Hoeveel uur per week heb je, en speelt er nu iets (slaap, pijntjes, voeding)?"),
+                   ("user", "Zo'n 5 uur. Mijn rechterknie speelt soms op na lange duurlopen. Graag lichte begeleiding."),
+                   ("coach", "Dank je, Anne! Hiermee kunnen we beginnen. Dit is wie ik in je team zou zetten.")],
+        "reasons": {"run": "je halve marathon in april", "strength": "je sportschooltraining, en sterkere benen voor je knie",
+                    "recovery": "je knie na lange duurlopen"},
     },
 }
 
@@ -127,6 +145,23 @@ async def owner_scene(coach: CoachBot, t: dict) -> None:
     await coach.send(coach.bot, t["reply"] + "\n\n" + coach.t("📝 Saved to your training log.")); stamp(s, at(19, 31))
 
 
+async def anne_scene(coach: CoachBot, t: dict) -> None:
+    """A new user: the head coach's intake (intervals.icu not connected yet) and the team proposal."""
+    s = coach.store
+    await coach.send(coach.bot, coach.t("🤝 Hi, I'm your head coach. Let's start with a short intake, like a first "
+                                        "meeting with a new coach. Afterwards I'll propose a team of coaches for you."))
+    stamp(s, at(20, 1))
+    for who, text in t["intake"]:
+        if who == "coach":
+            await coach.send(coach.bot, text)
+        else:
+            s.log_message("user", text)
+        stamp(s, at(20, 3))
+    s.set("team_proposal", {"team": ["recovery", "run", "strength"], "reasons": t["reasons"], "guidance": "light",
+                            "sports": ["run", "strength"], "date": TODAY.isoformat()})
+    await coach.present_team(coach.bot, s.get("team_proposal")); stamp(s, at(20, 4))
+
+
 async def plan_scene(coach: CoachBot, t: dict) -> None:
     s = coach.store
     days = ["2026-12-07", "2026-12-08", "2026-12-10", "2026-12-12", "2026-12-13"]
@@ -161,6 +196,10 @@ async def build(lang: str, data_dir: str) -> Hub:
     opts["notify"]["service"] = "mobile_app_pixel_8"
     opts["access"].update(owner="job", users=["anne", "plan"])
     hub = Hub(opts, data_dir, DemoHome())
+    anne = hub.store("bbbb2222")  # a new user: intake done in the chat, intervals.icu not connected yet
+    anne.set("greeted", True)
+    anne.set("settings", config.clean_settings({"coach": {"language": t["language"]}}, {})[0])
+    hub.remember("bbbb2222", "bbbb2222", "anne", "Anne")
     for key, name in (("plan", "plan"),):
         store = hub.store(key)
         store.set("greeted", True)
@@ -176,6 +215,7 @@ async def build(lang: str, data_dir: str) -> Hub:
     plan = await hub.coach("plan")
     plan.today = plan.staff.today = lambda: date(2026, 12, 6)
     await plan_scene(plan, t)
+    await anne_scene(await hub.coach("bbbb2222"), t)
     for c in hub.coaches.values():
         c.bot = NoTelegram()
     return hub

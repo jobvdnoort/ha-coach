@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0
+- **The intake by the head coach**: new users first talk only to the head coach, in a shorter intake (health with the PAR-Q, goal and sports, time, data, points of attention, how much guidance you want). The rest is asked later, one thing at a time
+- **A proposal for your team**: after the intake the head coach proposes your fixed staff, with a reason per coach, and the guidance you chose (light, normal or close: morning questions, reminders). **✅ Start like this** saves it in your settings, **✏️ Adjust** lets you change it under ⚙️ Settings. `/team` gives a new proposal any time
+- **Start before intervals.icu is connected**: with an AI key the head coach can already hold the intake. Commands that need your training data explain how to connect intervals.icu (in ⚙️ Settings, never in the chat). Once it's connected the head coach reads your history and the staff makes your first assessment and plan
+- **Mid-week check by the head coach**: `/meeting` mid-week no longer asks the whole staff; the head coach looks at your week and only brings in a coach on call when there's a reason. Cheaper, same buttons, the plan stays
+- **Follow-up questions**: when the head coach misses something it needs (how your calf feels after today's run), it may ask later that day or the next morning. Never at night, at most one open question
+- **Photos and videos** in Telegram are recognised: a form & video analyst is coming; for now the coach asks you to describe it in words. Nothing is downloaded or kept
+- If you were already coached, nothing changes: no new intake, your team stays, your data stays
+
+## 1.2.0
+- **Fixed staff and coaches on call**: the coaches on your team (now called the fixed staff) join every weekly meeting, as before. The others are on call: the head coach brings them in only when there's a reason, e.g. the recovery coach for a cramping calf or a new injury in your logbook, the mental coach for a dip, the nutrition coach when a race is less than three weeks away (as a guest in the weekly meeting). Their advice comes right after the head coach's reply ("Advice from the recovery coach: …") and the whole staff sees it. At most one consult per coach per day, so costs stay low. Turn it off under ⚙️ Settings → On call
+- **Settings**: the fixed staff is a list with ✕ to remove a coach and **+ Add**; below it the coaches on call
+- **The head coach doesn't depend on a sport**: guards your goals, the season plan and the training phase, and does what the triathlon coach did (balance between sports, bricks, race-specific work) when your goal combines sports. The triathlon coach is no longer a separate coach; if you had it, the rest of your team stays exactly as it was. Old meeting minutes still show it
+- Sports are modules (swim, bike, run, strength), so new sports can be added later without changing the rest
+- **Security rating 8** (was 7): the app has its own AppArmor profile. For now it only logs what it would block, so nothing can break; it will be enforced in a later version
+- Nothing changes in your data or settings: conversation, profile, goals, logbook and plans stay where they are
+
 ## 1.1.1
 - The Info and Documentation tabs are in English, with a step-by-step installation and screenshots of the app. Dutch versions are on GitHub (README.nl.md, DOCS.nl.md)
 - Settings → Notifications no longer shows a stray "null" under the list of phones
