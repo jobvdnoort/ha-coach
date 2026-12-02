@@ -173,3 +173,21 @@ def test_logbook_texts_are_translated():
     found |= {"new", "updated", "resolved", "In your logbook: {items}", "This is not open anymore.",
               "{title} is resolved. It stays in your logbook's history."}
     assert sorted(x for x in found if x not in texts.NL) == []
+
+
+def test_old_news_from_earlier_in_the_conversation_is_not_logged_again(c):
+    """A chat about something else must not re-confirm an entry that was talked about earlier."""
+    c.staff.apply_log([item(kind="nutrition", status="lesson", title="Geen paprika",
+                            details="Paprika (rauw of gekookt) valt slecht; chilisaus en paprikapoeder gaan wel")],
+                      TODAY, "chat")
+    again = [item(action="update", entry=1, title="Geen paprika", details="Paprika (rauw of gekookt) valt slecht"),
+             item(action="new", kind="nutrition", status="lesson", title="Geen paprika", details=""),
+             item(action="update", entry=1, title="Geen paprika", details="")]
+    assert c.staff.apply_log(again, TODAY + timedelta(days=1), "chat") == []
+    assert c.store.log_entries()[0]["updates"] == []
+    real_news = [item(action="update", entry=1, title="Geen paprika", details="Ook paprikapoeder geeft nu klachten")]
+    assert c.staff.apply_log(real_news, TODAY + timedelta(days=2), "chat") == [{"action": "update", "title": "Geen paprika"}]
+
+
+def test_log_rules_only_look_at_the_newest_message():
+    assert "NEWEST message" in prompts.LOG_RULES

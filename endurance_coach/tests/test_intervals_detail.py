@@ -39,7 +39,9 @@ class Intervals:
         return {}
 
     async def events(self, oldest, newest):
-        return []
+        return [{"category": "WORKOUT", "type": "Run", "start_date_local": "2026-12-02T00:00:00",
+                 "name": "3x2 km op wedstrijdtempo", "description": "- 3x 2km 4:50-5:00/km Pace"},
+                {"category": "WORKOUT", "type": "Ride", "start_date_local": "2026-12-02T00:00:00", "name": "Fietsen"}]
 
 
 def run(coro):
@@ -64,7 +66,10 @@ def test_data_pack_has_the_blocks_of_recent_sessions(tmp_path):
     iv = Intervals()
     pack = run(build_pack(iv, c.store, TODAY))
     assert iv.detail_calls == [("i1", True)]
-    assert pack["activities_last_14_days"][0]["intervals"][1]["pace_or_speed"] == "4:57/km"
+    run_ = pack["activities_last_14_days"][0]
+    assert run_["intervals"][1]["pace_or_speed"] == "4:57/km"
+    # the planned targets of that day and sport are next to it, so "how did my training go?" can be answered in chat
+    assert run_["planned"] == [{"name": "3x2 km op wedstrijdtempo", "description": "- 3x 2km 4:50-5:00/km Pace"}]
 
 
 def test_check_in_sees_the_blocks_and_the_planned_targets(tmp_path, monkeypatch):

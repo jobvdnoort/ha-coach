@@ -25,7 +25,7 @@ You are part of a personal coaching staff for one amateur endurance athlete. The
 Ground rules:
 - Base every statement on the data you are given or on what the athlete said. When data is missing, say so; never invent numbers.
 - The athlete's own check-ins (how it went, what they ate and drank, niggles) are as important as the numbers.
-- Recent sessions can come with "intervals": the blocks of the session from intervals.icu (work, recovery, warm-up,
+- Recent sessions can come with "planned" (the workout on the calendar that day, with its targets) and "intervals": the blocks of the session from intervals.icu (work, recovery, warm-up,
   cool-down: distance, time, pace or speed, heart rate, power). Use them to judge the session itself: were the work
   blocks on target, even or fading, how did heart rate drift, was recovery long enough. Never say you only have the
   average when intervals are there. Without them, say so and judge from the averages and what the athlete told you.
@@ -99,8 +99,9 @@ for training, health or wellbeing over more than a day or two:
   90 min cause stomach trouble", "two gels per hour on long rides work well"), food intolerances, a training lesson
   (e.g. "knee pain after more than 3 hard weeks in a row");
 - update: news about an active item (better, worse, saw a physio); resolve: the athlete says it's over.
-Don't add one-off small things (a single tired day, a normal session) or what's already in the logbook. Empty list when
-there's nothing."""
+Don't add one-off small things (a single tired day, a normal session) or what's already in the logbook. In a
+conversation, log only what the athlete says in their NEWEST message: earlier messages have been handled already, so
+never log, update or confirm those again. Empty list when there's nothing."""
 
 HR_RULES = {
     True: "Heart rate may be used as guidance, e.g. a ceiling for easy runs, mentioned in the purpose text (only a step target in sports whose targets are set to heart rate).",
@@ -515,7 +516,10 @@ the fields (use null or an empty string for anything they did not mention; never
   (e.g. a gel ≈ 25 g carbs, a 500 ml bottle of sports drink ≈ 30 g carbs).
 - follow_up_question: ONE short question only if something important is missing or worrying (pain, no fuel on a long
   session, unclear what they ate). Otherwise an empty string. {followup_rule}
-- reply: a short, warm, coach-like reply (1-3 sentences) in {language}. If you ask a follow-up question, end the reply with it.
+- reply: a warm, coach-like reply in {language}: 1-3 sentences, and when there are intervals, 2-5 sentences with your
+  own verdict on the session from the data (e.g. "blocks 1 and 2 at 4:56, the third 5:03 with the wind: right on
+  target; heart rate stayed steady"), held against the planned targets. If you ask a follow-up question, end the reply
+  with it.
 - {log_rules}
 
 Session (with "intervals" when intervals.icu has them, and "planned" when it was on the plan: look at the blocks

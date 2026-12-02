@@ -86,6 +86,7 @@ def summarize_activity(a: dict, checkin: dict | None = None) -> dict:
         "rpe": a.get("icu_rpe") or a.get("perceived_exertion"),
         "notes": (a.get("description") or "")[:600] or None,
         "intervals": summarize_intervals(a) or None,
+        "planned": a.get("_planned") or None,
         "athlete_checkin": checkin,
     }
     return {k: v for k, v in out.items() if v not in (None, "", 0) or k == "athlete_checkin" and v}
@@ -250,6 +251,7 @@ async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date 
 
     recent = [a for a in acts if (a.get("start_date_local") or "") >= oldest_detail]
     await add_interval_detail(iv, recent, (today - timedelta(days=INTERVAL_DAYS)).isoformat())
+    add_planned(recent, events_past, (today - timedelta(days=INTERVAL_DAYS)).isoformat())
     if trend_days > 42:
         # First meeting: weekly totals over the longer window plus the 12-month picture.
         return {
@@ -291,6 +293,22 @@ async def add_interval_detail(iv: Intervals, acts: list[dict], since: str) -> No
         if isinstance(detail, dict) and detail.get("icu_intervals"):
             a["icu_intervals"] = detail["icu_intervals"]
     await asyncio.gather(*(one(a) for a in todo))
+
+
+def add_planned(acts: list[dict], events: list[dict], since: str) -> None:
+    """Puts the planned workout of that day and sport (with its targets) next to each recent session (in place), so
+    a coach can tell whether the session went as planned."""
+    for a in acts:
+        day = (a.get("start_date_local") or "")[:10]
+        if day < since:
+            continue
+        group = SPORT_GROUP.get(a.get("type") or "", a.get("type"))
+        planned = [{"name": e.get("name"), "description": (e.get("description") or "")[:800] or None}
+                   for e in events if e.get("category") == "WORKOUT"
+                   and (e.get("start_date_local") or "")[:10] == day
+                   and SPORT_GROUP.get(e.get("type") or "", e.get("type")) == group]
+        if planned:
+            a["_planned"] = [{k: v for k, v in w.items() if v} for w in planned]
 
 
 def pack_json(pack: dict) -> str:

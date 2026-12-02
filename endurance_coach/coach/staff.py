@@ -156,6 +156,8 @@ class Staff:
                 entry = self.store.log_entry(entry_id) if entry_id else None
                 if not entry or entry["status"] == "resolved":
                     continue
+                if action == "update" and not self._is_news(entry, details):
+                    continue  # nothing new (e.g. something from earlier in the conversation, logged again)
                 self.store.update_log(entry["id"], today.isoformat(), details, resolve=action == "resolve")
                 saved.append({"action": action, "title": entry["title"]})
             elif action == "new" and title:
@@ -174,6 +176,16 @@ class Staff:
                     self.queue_consult(self.CONSULT_ON_LOG[kind], f"New in the logbook ({kind}): {title}. {details}",
                                        f"log:{new_id}")
         return saved
+
+    @staticmethod
+    def _is_news(entry: dict, details: str) -> bool:
+        """An update only counts when it says something the entry doesn't say yet."""
+        norm = lambda t: " ".join((t or "").lower().split()).strip(" .!")  # noqa: E731
+        new = norm(details)
+        if not new:
+            return False
+        known = [norm(entry.get("details"))] + [norm(u.get("text")) for u in entry.get("updates") or []]
+        return not any(k and (new == k or new in k) for k in known)
 
     async def seed_log(self, today: date) -> int:
         """Once: starts the logbook from what the coach already knows (profile, shared notes, check-ins)."""
