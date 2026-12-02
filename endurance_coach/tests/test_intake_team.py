@@ -23,6 +23,7 @@ class IntakeLLM:
 
     async def json(self, system, messages, schema, **kw):
         self.systems.append(system)
+        self.messages = messages
         if schema is prompts.INTAKE_SCHEMA:
             self.turns += 1
             if self.turns == 1:
@@ -179,7 +180,14 @@ def test_adjust_instead(tmp_path):
         msg = [m for m in c.store.messages_since(0) if m.get("buttons")][-1]
         await c.panel_button(msg["id"], "tm:edit")
     run(edit())
-    assert not c.store.get("team_proposal") and "Vaste staf" in texts(c)[-1]
+    assert c.store.get("team_proposal") and texts(c)[-1].startswith("Wat wil je anders?")
+    assert c.store.get("awaiting_team_edit")
+
+    run(c.panel_text("Liever geen mental coach, wel een fietscoach"))
+    task = c.staff.llm.messages[0]["content"]
+    assert "Liever geen mental coach, wel een fietscoach" in task and "fixed staff run, mental, guidance close" in task
+    assert not c.store.get("awaiting_team_edit")
+    assert buttons(c)[-2:] == ["tm:ok", "tm:edit"]  # a new proposal to accept
     assert c.meetings == []  # /team for someone who already coaches: no first meeting
 
 

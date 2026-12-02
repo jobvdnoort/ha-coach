@@ -1180,12 +1180,17 @@ class Staff:
         self.store.set("team_proposal", proposal)
         return proposal
 
-    async def propose_team(self, today: date) -> dict | None:
-        """/team: the head coach proposes a fixed staff from the profile (for athletes who had their intake earlier)."""
+    async def propose_team(self, today: date, feedback: str = "", previous: dict | None = None) -> dict | None:
+        """/team: the head coach proposes a fixed staff from the profile (for athletes who had their intake earlier).
+        With feedback, the athlete asked to change an earlier proposal."""
         task = prompts.TEAM_TASK.format(
             language=self.language, profile=self.store.get("profile") or "(empty)", log=self.log_text(today),
             current=", ".join(self.team), sports=", ".join(roles.SPORTS),
             roles="\n".join(f"  - {r}: {roles.ROLES[r].title} ({roles.ROLES[r].focus})" for r in roles.FIXED_ROLES))
+        if feedback:
+            task += prompts.TEAM_FEEDBACK.format(
+                previous=", ".join((previous or {}).get("team") or []) or "(none)",
+                guidance=(previous or {}).get("guidance") or "normal", feedback=feedback)
         result = await self.llm.json(self.system(), [{"role": "user", "content": task}], prompts.TEAM_SCHEMA,
                                      effort="medium", max_tokens=3000)
         return self.store_team_proposal(result)

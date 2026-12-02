@@ -290,11 +290,13 @@ NL = {
     "On call, when there's a reason: {names}.": "Op afroep, als er een reden is: {names}.",
     "Guidance": "Begeleiding",
     "✅ Start like this": "✅ Zo starten", "✏️ Adjust": "✏️ Aanpassen",
+    "What would you like different? For example a coach added or removed, or more or less guidance. Tell me and I'll "
+    "make a new proposal.":
+        "Wat wil je anders? Bijvoorbeeld een coach erbij of eraf, of meer of minder begeleiding. Vertel het me en ik maak "
+        "een nieuw voorstel.",
     "This proposal is no longer open. /team makes a new one.": "Dit voorstel staat niet meer open. /team maakt een nieuw voorstel.",
     "👍 Done, that's your team. You can change it any time under ⚙️ Settings in the Coach panel.":
         "👍 Geregeld, dit is je team. Je kunt het altijd aanpassen onder ⚙️ Instellingen in het Coach-paneel.",
-    "No problem. Add or remove coaches in the Coach panel in Home Assistant under ⚙️ Settings → Fixed staff, and save. Or tell me what you'd like different and I'll make a new proposal with /team.":
-        "Geen probleem. Voeg coaches toe of haal ze weg in het Coach-paneel in Home Assistant onder ⚙️ Instellingen → Vaste staf, en sla op. Of vertel me wat je anders wilt en ik maak een nieuw voorstel met /team.",
     "I couldn't make a proposal; tell me a bit more about your goals first.":
         "Ik kon geen voorstel maken; vertel me eerst wat meer over je doelen.",
     "Your fixed staff: let the head coach propose one": "Je vaste staf: laat de hoofdcoach een voorstel doen",

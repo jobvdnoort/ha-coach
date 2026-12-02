@@ -793,6 +793,12 @@ Profile:
 Logbook:
 {log}"""
 
+TEAM_FEEDBACK = """
+
+Your earlier proposal: fixed staff {previous}, guidance {guidance}. The athlete wants something different:
+{feedback}
+Make a new proposal that follows their wish; keep the rest of the earlier proposal unless it no longer fits."""
+
 TEAM_SCHEMA = {
     "type": "object",
     "properties": {

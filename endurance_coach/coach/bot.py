@@ -548,10 +548,20 @@ class CoachBot:
             await self.start_first_meeting(bot)
 
     async def edit_team(self, bot) -> None:
-        self.store.delete("team_proposal")
-        await self.send(bot, self.t("No problem. Add or remove coaches in the Coach panel in Home Assistant under ⚙️ "
-                                    "Settings → Fixed staff, and save. Or tell me what you'd like different and I'll "
-                                    "make a new proposal with /team."))
+        if not self.store.get("team_proposal"):
+            await self.send(bot, self.t("This proposal is no longer open. /team makes a new one."))
+            return
+        self.store.set("awaiting_team_edit", True)
+        await self.send(bot, self.t("What would you like different? For example a coach added or removed, or more or "
+                                    "less guidance. Tell me and I'll make a new proposal."))
+
+    async def revise_team(self, bot, feedback: str) -> None:
+        proposal = await self.staff.propose_team(self.today(), feedback=feedback,
+                                                 previous=self.store.get("team_proposal"))
+        if proposal:
+            await self.present_team(bot, proposal)
+        else:
+            await self.send(bot, self.t("I couldn't make a proposal; tell me a bit more about your goals first."))
 
     async def cmd_team(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         bot = ctx.bot
@@ -1149,6 +1159,11 @@ class CoachBot:
                 await self.send(bot, await self.staff.intake_turn(text))
                 if not self.staff.intake_active():
                     await self.after_intake(bot)
+                return
+
+            if self.store.get("awaiting_team_edit"):
+                self.store.delete("awaiting_team_edit")
+                await self.revise_team(bot, text)
                 return
 
             if not self.connected():

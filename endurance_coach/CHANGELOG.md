@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+- **✏️ Adjust on the team proposal asks what you'd like different** and the head coach makes a new proposal from your answer, instead of sending you to ⚙️ Settings
+- **Fewer "empty answer" errors**: when the AI provider (Mistral in particular) answers with nothing, a server error or a timeout, the coach tries once more before showing an error
+
 ## 1.3.1
 - **Mistral works again**: the recommended and most capable levels asked Mistral for `mistral-large`, a model ID Mistral doesn't accept. They now use `mistral-large-latest`
 

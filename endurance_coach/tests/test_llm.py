@@ -75,3 +75,17 @@ def test_errors(status, text):
 def test_make_llm():
     assert isinstance(make_llm("anthropic", "k", "claude-opus-5-5"), LLM)
     assert isinstance(make_llm("mistral", "k", "mistral-large"), OpenAICompatibleLLM)
+
+
+def test_empty_answer_is_retried_once(monkeypatch):
+    async def no_wait(seconds):
+        pass
+    monkeypatch.setattr("coach.llm.asyncio.sleep", no_wait)
+    replies = [answer(""), answer("hoi")]
+    assert asyncio.run(fake("mistral", lambda r: replies.pop(0)).text("sys", [{"role": "user", "content": "x"}])) == "hoi"
+
+    calls = []
+    llm = fake("mistral", lambda r: calls.append(1) or answer(None))
+    with pytest.raises(LLMError, match="empty answer"):
+        asyncio.run(llm.text("sys", [{"role": "user", "content": "x"}]))
+    assert len(calls) == 2
