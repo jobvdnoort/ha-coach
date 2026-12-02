@@ -188,7 +188,7 @@ za of zo: lange duurloop
 weekend: rustige loop, alleen als de belasting het toelaat (optioneel)
 ```
 
-- **Vast** verandert nooit. Instellen met `/fixed`, bijv. `/fixed vrijdag rondje met collega's, 35 min op 6:15/km`. Ze komen in elk plan (gemarkeerd 📌) en het team plant eromheen. `/fixed` toont ze, `/fixed remove 1` verwijdert er een. Een vaste training die al in je kalender staat, blijft daar één keer staan: een aangepast plan zet hem er niet nog eens in.
+- **Vast** verandert nooit. Instellen met `/fixed`, bijv. `/fixed vrijdag rondje met collega's, 35 min op 6:15/km`. Ze komen in elk plan (gemarkeerd 📌) en het team plant eromheen. `/fixed` toont ze, `/fixed remove 1` verwijdert er een. Aanpassen? Zeg het gewoon ("de lunchrun op vrijdag is 6:00–6:30/km") of gebruik `/fixed` opnieuw: het wordt opgeslagen en de trainingen die al in je kalender staan worden vanaf vandaag bijgewerkt. Een vaste training die al in je kalender staat, blijft daar één keer staan: een aangepast plan zet hem er niet nog eens in, en hij wordt nooit aangeboden om weg te halen.
 - **Flexibel** staat in het plan als bijv. *ma 30 nov – di 1 dec 🔀* en komt op de eerste dag in je kalender. Niet gedaan? Dan schuift de coach hem op de **ochtendtijd** door naar de volgende dag en laat het je weten.
 - **Optioneel** staat er als *❔ optioneel* met een voorwaarde. Die ochtend kijkt de herstelcoach naar je vorm, HRV, slaap en recente trainingen en stuurt ✅ doen of ⏸️ overslaan.
 
@@ -321,6 +321,7 @@ Elk ander bericht gaat naar de hoofdcoach. Zolang er een check-in openstaat, tel
 - **De Telegram-bot antwoordt niet**: is de app gestart? Wat zegt ⚙️ Instellingen → Telegram? Klopt het Chat-ID? Gebruikt een andere app of computer hetzelfde bot-token? Dat kan maar op één plek tegelijk.
 - **Geen check-in na een training**: activiteiten die alleen via Strava in intervals.icu komen, zijn niet via de API beschikbaar. Koppel je horloge direct aan intervals.icu. Bij de eerste start slaat de bot bestaande activiteiten over en checkt hij alleen in bij nieuwe.
 - **"… returned an empty answer"**: de AI-aanbieder (vooral Mistral) stuurt soms niets terug. De coach heeft het zelf al opnieuw geprobeerd; stuur je bericht nog een keer.
-- **Een training staat dubbel in je kalender**: verwijder er één in intervals.icu; de coach merkt dat op. Sinds 1.3.2 zet een aangepast plan een vaste training er niet nog eens in.
+- **Een training staat dubbel in je kalender**: sinds 1.3.2 haalt de coach een dubbele vaste training zelf weg (alleen als hij ze er zelf in zette). Iets anders: verwijder er één in intervals.icu; de coach merkt dat op.
+- **Instellingen kwijt**: instellingen bij ⚙️ Instellingen blijven alleen bewaard na **Opslaan**. Het paneel toont "Nog niet opgeslagen" en waarschuwt als je weggaat zonder op te slaan.
 - **Workouts zien er raar uit op je horloge**: controleer na het eerste plan één training in intervals.icu.
 - **Coach niet in het zijmenu**: zet **In zijbalk tonen** aan op de tab Info.

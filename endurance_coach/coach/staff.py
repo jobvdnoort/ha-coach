@@ -245,9 +245,43 @@ class Staff:
 
     async def add_fixed(self, text: str) -> dict:
         f = await self.llm.json(self.system(), [{"role": "user", "content": prompts.FIXED_TASK.format(
-            language=self.language, text=text)}], prompts.FIXED_SESSION, effort="low", max_tokens=3000)
+            language=self.language, text=text, fixed=self.fixed_text())}], prompts.FIXED_SESSION, effort="low",
+            max_tokens=3000)
         self._store_fixed([f])
         return f
+
+    async def change_fixed(self, text: str, today: date) -> tuple[dict, int, list[str]]:
+        """Adds or changes a fixed session and updates it in the calendar from today on, in place: the same events
+        get the new content, so nothing is added twice or lost. Returns (session, updated, errors)."""
+        before = self.fixed_sessions()
+        f = await self.add_fixed(text)
+        old = next((o for o in before if (o["weekday"], o["sport"]) == (f["weekday"], f["sport"])), None)
+        if not old:
+            return f, 0, []
+        rows = self.store.db.execute(
+            "SELECT * FROM workouts WHERE fixed=1 AND event_id IS NOT NULL AND date>=? ORDER BY date, id",
+            (today.isoformat(),)).fetchall()
+        rows = [w for w in rows if self.DAYS[date.fromisoformat(w["date"]).weekday()] == old["weekday"]
+                and (w["name"] or "").lower() == old["name"].lower()]
+        done_today = {SPORT_GROUP.get(a.get("type", ""), a.get("type"))
+                      for a in await self.iv.activities(today.isoformat(), today.isoformat())} if rows else set()
+        updated, errors, seen = 0, [], set()
+        for w in rows:
+            if w["date"] == today.isoformat() and SPORT_GROUP.get(w["sport"], w["sport"]) in done_today:
+                continue  # already done today: keep it as it was
+            if w["event_id"] not in seen:
+                try:
+                    await self.iv.update_workout_event(w["event_id"], f["sport"], f["name"], f["description"],
+                                                       f["duration_minutes"])
+                except Exception as e:
+                    log.exception("Updating fixed session %s failed", w["id"])
+                    errors.append(f"{w['date']} {w['name']}: {e}")
+                    continue
+                seen.add(w["event_id"])
+                updated += 1
+            self.store.update_workout(w["id"], sport=f["sport"], name=f["name"], description=f["description"],
+                                      duration_min=f["duration_minutes"])
+        return f, updated, errors
 
     def _store_fixed(self, new: list[dict]) -> None:
         items = self.fixed_sessions()
@@ -277,9 +311,10 @@ class Staff:
                 iso = d.isoformat()
                 # The fixed session replaces anything the coach put in its place, also when it's already on the calendar.
                 out = [w for w in out if not (w["date"] == iso and w["sport"] == f["sport"])]
-                if any(e.get("date") == iso and (e.get("name") or "").lower() == f["name"].lower() for e in on_calendar):
-                    continue  # already on the calendar
-                out.append({"date": iso, "sport": f["sport"], "name": f["name"], "duration_minutes": f["duration_minutes"],
+                # Already on the calendar: it's part of the plan, linked to that event, and isn't written again.
+                event = next((e for e in on_calendar if e.get("date") == iso
+                              and (e.get("name") or "").lower() == f["name"].lower()), None)
+                out.append({"event_id": str(event["id"]) if event and event.get("id") is not None else None,"date": iso, "sport": f["sport"], "name": f["name"], "duration_minutes": f["duration_minutes"],
                             "purpose": self.t("Fixed session") + (f": {f['notes']}" if f.get("notes") else ""),
                             "description": f["description"], "flexible_until": "", "optional": False,
                             "optional_condition": "", "fixed": True})
@@ -793,8 +828,10 @@ class Staff:
     def syntax(self) -> str:
         return prompts.WORKOUT_SYNTAX.format(target_rules=prompts.target_rules(self.targets))
 
-    async def revise_plan(self, plan_id: int, feedback: str, today: date) -> int:
-        """Makes a new version of a plan (draft or already written). Days before today are left alone."""
+    async def revise_plan(self, plan_id: int, feedback: str, today: date) -> tuple[int | None, str]:
+        """Makes a new version of a plan (draft or already written). Days before today are left alone.
+        Returns (new plan id, report); the id is None when the new version has nothing to go through: then the
+        plan stays as it is, so a "new" plan can never empty the calendar."""
         old = self.store.plan(plan_id)
         start = max(date.fromisoformat(old["start_date"]), today)
         end = date.fromisoformat(old["end_date"])
@@ -822,10 +859,13 @@ class Staff:
         result = await self.llm.json(self.system(), [{"role": "user", "content": content}], prompts.PLAN_SCHEMA, effort="high")
         workouts = self._clean_workouts(result["workouts"], start, end)
         workouts = self._with_fixed(workouts, start, end, on_calendar)
+        if not any(not w.get("fixed") for w in workouts) and any(not w["fixed"] for w in old_ws):
+            log.warning("The revised plan has no sessions besides the fixed ones; keeping the current plan")
+            return None, result["report"]
         new_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
                                         pj, json.loads(old["minutes_json"] or "{}"), workouts)
         self._remember(result["memory_notes"], today)
-        return new_id
+        return new_id, result["report"]
 
     async def sync_calendar(self, first: date, last: date) -> None:
         """Forgets workouts whose calendar event was removed by hand in intervals.icu, so the coach doesn't ask
@@ -854,6 +894,44 @@ class Staff:
 
     def replaces_calendar(self, plan_id: int, today: date) -> bool:
         return bool(self.leftovers(plan_id, today))
+
+    async def dedupe_fixed(self, today: date) -> int:
+        """Up to 1.3.1 a fixed session could end up in the calendar twice on the same day. Keeps one; only events the
+        bot itself wrote for a fixed session are touched, never anything the athlete put there."""
+        rows = self.store.db.execute(
+            "SELECT * FROM workouts WHERE fixed=1 AND event_id IS NOT NULL AND date>=? ORDER BY date, id",
+            (today.isoformat(),)).fetchall()
+        events: dict = {}
+        for w in rows:
+            events.setdefault((w["date"], (w["name"] or "").lower()), set()).add(w["event_id"])
+        keep: dict = {}  # doubled event -> the one that stays
+        for ids in events.values():
+            first, *rest = sorted(ids, key=lambda i: (len(i), i))
+            keep.update({e: first for e in rest})
+        extra = list(keep)
+        if not extra:
+            return 0
+        try:
+            present = {str(e.get("id")) for e in await self.iv.events(today.isoformat(), rows[-1]["date"])}
+        except Exception:
+            log.warning("Could not read the calendar to remove doubled fixed sessions", exc_info=True)
+            return 0
+        removed = []
+        for e in extra:
+            if e not in present:
+                continue
+            try:
+                await self.iv.delete_event(e)
+                removed.append(e)
+            except Exception:
+                log.warning("Removing doubled fixed session %s failed", e, exc_info=True)
+        for e in extra:
+            if e in removed or e not in present:  # every plan row now points at the session that stays
+                self.store.db.execute("UPDATE workouts SET event_id=? WHERE event_id=?", (keep[e], e))
+        self.store.db.commit()
+        if removed:
+            log.info("Removed %s doubled fixed session(s) from the calendar", len(removed))
+        return len(removed)
 
     def _still_fixed(self, w) -> bool:
         """A fixed session of an earlier plan that is still one of the athlete's fixed sessions: it stays."""
@@ -1228,8 +1306,8 @@ class Staff:
         plan = self.store.latest_plan()
         plan_txt = "(no plan yet)"
         if plan:
-            ws = [f"{w['date']} {w['sport']} {w['name']} {w['duration_min']}min: {' | '.join(w['description'].split(chr(10)))}"
-                  for w in self.store.workouts(plan["id"])]
+            ws = [f"{w['date']} {w['sport']} {w['name']} {w['duration_min']}min{' (fixed)' if w['fixed'] else ''}: "
+                  f"{' | '.join(w['description'].split(chr(10)))}" for w in self.store.workouts(plan["id"])]
             plan_txt = f"{plan['start_date']}..{plan['end_date']} ({plan['status']}), focus: {plan['week_focus']}\n" + "\n".join(ws)
         gaps = ""
         try:
@@ -1251,6 +1329,7 @@ class Staff:
         consult_roles = ", ".join(f"{r} ({roles.ROLES[r].title})" for r in self.on_call()) or \
             "none (all coaches are on the fixed staff, or the athlete turned this off; answer for the team yourself)"
         system = self.system() + "\n\n" + prompts.CHAT_TASK.format(pack=pack_json(pack), plan=plan_txt, gaps=gaps,
+                                                                    fixed=self.fixed_text(),
                                                                     log_rules=prompts.LOG_RULES,
                                                                     consult_roles=consult_roles,
                                                                     follow_up_rules=prompts.FOLLOW_UP_RULES)

@@ -65,6 +65,14 @@ class Intervals:
         r.raise_for_status()
         return r.json()
 
+    async def update_workout_event(self, event_id: str, sport: str, name: str, description: str,
+                                   duration_min: int) -> dict:
+        """Changes a workout in place (same event, same day): nothing is added or removed."""
+        r = await self.http.put(f"/athlete/{self.athlete}/events/{event_id}", json={
+            "type": sport, "name": name, "description": description, "moving_time": int(duration_min) * 60})
+        r.raise_for_status()
+        return r.json()
+
     async def delete_event(self, event_id: str) -> None:
         r = await self.http.delete(f"/athlete/{self.athlete}/events/{event_id}")
         r.raise_for_status()

@@ -301,6 +301,12 @@ NL = {
         "Ik kon geen voorstel maken; vertel me eerst wat meer over je doelen.",
     "Your fixed staff: let the head coach propose one": "Je vaste staf: laat de hoofdcoach een voorstel doen",
     "(photo or video)": "(foto of video)",
+    "📌 Fixed every {day}: {name} · {min} min": "📌 Vast elke {day}: {name} · {min} min",
+    "Updated in your calendar: {n}×.": "Bijgewerkt in je kalender: {n}×.",
+    "Your plan stays as it is; nothing changes in your calendar.":
+        "Je plan blijft zoals het is; er verandert niets in je kalender.",
+    "Your plan is in your calendar; there's nothing new to approve.":
+        "Je plan staat in je kalender; er is niets nieuws om goed te keuren.",
     "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form & video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?":
         "Dank je! Foto's en video's bekijken (je squat, zwemslag of fietshouding) komt binnenkort: onze vorm- en videoanalist maakt zich er klaar voor. Kun je voor nu in woorden beschrijven waar ik naar moet kijken?",
 }
@@ -317,6 +323,14 @@ class Texts:
     @property
     def help(self) -> str:
         return self(HELP_EN)
+
+    def weekday(self, key: str) -> str:
+        """'fri' -> 'Friday' / 'vrijdag'."""
+        keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+        en = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        nl = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
+        i = keys.index(key) if key in keys else 0
+        return (nl if self.nl else en)[i]
 
     def day(self, iso: str) -> str:
         d = date.fromisoformat(iso[:10])

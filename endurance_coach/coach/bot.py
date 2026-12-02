@@ -357,6 +357,7 @@ class CoachBot:
         if self.store.get("profile"):
             self.spawn(self.staff._refresh_gaps_quietly())
             self.spawn(self.seed_log_quietly())
+            self.spawn(self.staff.dedupe_fixed(self.today()))
         if not self.store.get("greeted"):
             self.store.set("greeted", True)
             await self.send(self.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
@@ -816,6 +817,7 @@ class CoachBot:
         await self.send(bot, plan["report"], InlineKeyboardMarkup(
             [[InlineKeyboardButton(self.t("🗒️ Staff notes"), callback_data=f"n:{plan_id}")]]))
         # Fixed sessions don't need discussing: they go straight into the calendar.
+        await self.staff.dedupe_fixed(self.today())
         fixed = [w for w in self.store.workouts(plan_id) if w["fixed"] and w["approved"] and not w["event_id"]]
         if fixed:
             for w in fixed:
@@ -824,6 +826,12 @@ class CoachBot:
                 except Exception:
                     log.exception("Writing fixed workout failed")
         n = len([w for w in self.store.workouts(plan_id) if not w["fixed"]])
+        if not n:
+            # Only fixed sessions: nothing to go through, and nothing of an earlier plan is offered for removal.
+            self.store.set_plan_status(plan_id, "written")
+            await self.send(bot, self.t("Your plan is in your calendar; there's nothing new to approve."),
+                            self.plan_markup(plan_id))
+            return
         self.store.set("review", {"plan_id": plan_id, "workout_id": None, "history": [], "ts": time.time()})
         await self.send(bot, self.t("Let's go through the {n} sessions of the new plan one by one.", n=n))
         await self.present_next(bot)
@@ -891,7 +899,9 @@ class CoachBot:
         self.store.set_plan_status(r["plan_id"], "written" if n else "discarded")
         await self.send(bot, self.t("✅ Done: {n} sessions are in your calendar. Have a good training week!", n=n),
                         self.plan_markup(r["plan_id"]))
-        await self.offer_leftovers(bot, r["plan_id"])
+        if any(w["event_id"] and not w["fixed"] for w in ws):
+            # Only when new sessions went in: a plan that was skipped entirely replaces nothing.
+            await self.offer_leftovers(bot, r["plan_id"])
 
     async def offer_leftovers(self, bot, plan_id: int) -> None:
         """Sessions of an earlier plan that the new one didn't replace stay, unless the athlete says remove them."""
@@ -917,6 +927,7 @@ class CoachBot:
                 self.store.set_plan_status(r["plan_id"], "discarded")
         self.store.delete("awaiting_feedback")
         restored, errors = await self.staff.restore_removed(self.today())
+        await self.staff.dedupe_fixed(self.today())
         if not restored and not errors:
             await self.send(bot, self.t("I haven't removed anything from your calendar that I can put back."))
             return
@@ -1224,6 +1235,8 @@ class CoachBot:
             if result.get("restore_calendar"):
                 await self.restore_calendar(bot)
                 return
+            if (result.get("fixed_change") or "").strip():
+                await self.apply_fixed_change(bot, result["fixed_change"].strip())
             change = result["change_request"].strip()
             if change:
                 plan = self.store.latest_plan()
@@ -1247,9 +1260,22 @@ class CoachBot:
             "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form "
             "& video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?"))
 
+    async def apply_fixed_change(self, bot, text: str) -> None:
+        f, updated, errors = await self.staff.change_fixed(text, self.today())
+        msg = self.t("📌 Fixed every {day}: {name} · {min} min", day=self.t.weekday(f["weekday"]), name=f["name"],
+                     min=f["duration_minutes"]) + "\n" + f["description"].strip()
+        if updated:
+            msg += "\n\n" + self.t("Updated in your calendar: {n}×.", n=updated)
+        if errors:
+            msg += "\n\n" + self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors)
+        await self.send(bot, msg)
+
     async def revise_and_send(self, bot, plan_id: int, feedback: str) -> None:
         await self.send(bot, self.t("🧠 The head coach is making a new version of the plan…"))
-        new_id = await self.staff.revise_plan(plan_id, feedback, self.today())
+        new_id, report = await self.staff.revise_plan(plan_id, feedback, self.today())
+        if new_id is None:
+            await self.send(bot, report + "\n\n" + self.t("Your plan stays as it is; nothing changes in your calendar."))
+            return
         await self.deliver_plan(bot, new_id)
 
     async def cmd_restore(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
@@ -1556,13 +1582,9 @@ class CoachBot:
         if arg:
             await self.typing(bot)
             try:
-                f = await self.staff.add_fixed(arg)
+                await self.apply_fixed_change(bot, arg)
             except LLMError as e:
                 await self.send(bot, f"⚠️ {e}")
-                return
-            await self.send(bot, f"📌 Fixed every {f['weekday'].capitalize()}: {f['name']} · {f['duration_minutes']} min\n"
-                                 f"{f['description'].strip()}\n\nIt's added to every plan exactly like this; the staff counts "
-                                 "its load and plans around it.")
             return
         items = self.staff.fixed_sessions()
         if not items:

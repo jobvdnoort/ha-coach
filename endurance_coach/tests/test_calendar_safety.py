@@ -250,3 +250,79 @@ def test_revised_plan_never_doubles_or_drops_a_fixed_session(coach):  # noqa: F8
     names = coach.iv.names()
     assert names.count("2026-12-04 Lunchrun") == 1 and names.count("2026-12-11 Lunchrun") == 1
     assert "2026-12-03 Zwift 30" in names and "2026-12-03 Zwift" not in names and "2026-12-06 Easy 40" in names
+
+
+class EditableIntervals(FakeIntervals):
+    async def update_workout_event(self, eid, sport, name, description, minutes):
+        day = self.cal[eid][0]
+        self.cal[eid] = (day, sport, name)
+        self.desc = getattr(self, "desc", {})
+        self.desc[eid] = description
+        return {"id": eid}
+
+
+def test_changing_a_fixed_session_updates_the_calendar_in_place(coach):  # noqa: F811
+    coach.iv = coach.staff.iv = EditableIntervals()
+    coach.today = coach.staff.today = lambda: TODAY
+    coach.store.set("fixed_sessions", [{"weekday": "fri", "sport": "Run", "name": "Lunchrun", "duration_minutes": 35,
+                                        "description": "- 35m Z2 HR", "notes": ""}])
+    pid = coach.store.create_plan("2026-12-02", "2026-12-13", "r", "f", "{}", {}, [
+        wk("2026-12-04", "Run", "Lunchrun", fixed=True), wk("2026-12-11", "Run", "Lunchrun", fixed=True)])
+    for w in coach.store.workouts(pid):
+        asyncio.run(coach.staff.write_workout(w))
+    # A later version links the same events (two rows, one event each).
+    coach.store.create_plan("2026-12-03", "2026-12-13", "r", "f", "{}", {}, [
+        {**wk("2026-12-04", "Run", "Lunchrun"), "fixed": True, "event_id": "1"}])
+
+    async def parse(system, messages, schema, **kw):
+        return {"weekday": "fri", "sport": "Run", "name": "Lunchrun", "duration_minutes": 35,
+                "description": "- 35m 6:00-6:30/km Pace", "notes": ""}
+    coach.staff.llm.json = parse
+    f, updated, errors = asyncio.run(coach.staff.change_fixed("lunchrun 6:00-6:30/km", TODAY))
+    assert updated == 2 and not errors
+    assert sorted(coach.iv.cal) == ["1", "2"]  # same events, nothing added or removed
+    assert set(coach.iv.desc.values()) == {"- 35m 6:00-6:30/km Pace"}
+    assert coach.store.get("fixed_sessions")[0]["description"] == "- 35m 6:00-6:30/km Pace"
+
+
+def test_a_revision_without_sessions_keeps_the_plan(coach):  # noqa: F811
+    """1.3.1: 'I miss the Friday runs' gave a new plan with 0 sessions and offered to remove the whole old plan."""
+    _, new = setup(coach)
+    asyncio.run(coach.deliver_plan(coach.bot, new))
+    asyncio.run(coach.approve_current(coach.bot, rest=True))
+    before = coach.iv.names()
+
+    async def plan(system, messages, schema, **kw):
+        return {"report": "De lunchruns staan er al.", "week_focus": "", "workouts": [], "memory_notes": []}
+    coach.staff.llm.json = plan
+
+    async def no_pack(*a, **kw):
+        return {"already_on_calendar_in_plan_window": []}
+    import coach.staff as staff_mod
+    orig = staff_mod.build_pack
+    staff_mod.build_pack = no_pack
+    try:
+        asyncio.run(coach.revise_and_send(coach.bot, new, "Ik mis de lunchloopjes op vrijdag"))
+    finally:
+        staff_mod.build_pack = orig
+    assert coach.iv.names() == before
+    assert coach.store.latest_plan()["id"] == new
+    assert "blijft" in coach.bot.sent[-1][0] or "stays" in coach.bot.sent[-1][0]
+
+
+def test_doubled_fixed_sessions_are_cleaned_up_once(coach):  # noqa: F811
+    coach.iv = coach.staff.iv = FakeIntervals()
+    coach.today = coach.staff.today = lambda: TODAY
+    coach.iv.cal["99"] = ("2026-12-04", "Run", "Lunchrun")  # the athlete's own: never touched... unless the bot wrote it
+    a = coach.store.create_plan("2026-12-02", "2026-12-13", "r", "f", "{}", {}, [wk("2026-12-04", "Run", "Lunchrun", fixed=True)])
+    b = coach.store.create_plan("2026-12-03", "2026-12-13", "r", "f", "{}", {}, [wk("2026-12-04", "Run", "Lunchrun", fixed=True)])
+    for pid in (a, b):
+        for w in coach.store.workouts(pid):
+            asyncio.run(coach.staff.write_workout(w))
+    assert coach.iv.names().count("2026-12-04 Lunchrun") == 3
+    assert asyncio.run(coach.staff.dedupe_fixed(TODAY)) == 1
+    assert coach.iv.names().count("2026-12-04 Lunchrun") == 2  # one of the bot's, plus the athlete's own
+    assert "99" in coach.iv.cal
+    ids = {w["event_id"] for pid in (a, b) for w in coach.store.workouts(pid)}
+    assert len(ids) == 1 and ids <= set(coach.iv.cal)  # both plans point at the one that stays
+    assert asyncio.run(coach.staff.dedupe_fixed(TODAY)) == 0

@@ -186,7 +186,7 @@ Sat or Sun: long run
 Weekend: easy run, only if the load allows it (optional)
 ```
 
-- **Fixed** never changes. Set it with `/fixed`, e.g. `/fixed Friday social run with colleagues, 35 min at 6:15/km`. It's in every plan (marked 📌) and the staff plans around it. `/fixed` lists them, `/fixed remove 1` removes one. A fixed session that's already in your calendar stays there once: changing the plan doesn't add it again.
+- **Fixed** never changes. Set it with `/fixed`, e.g. `/fixed Friday social run with colleagues, 35 min at 6:15/km`. It's in every plan (marked 📌) and the staff plans around it. `/fixed` lists them, `/fixed remove 1` removes one. To change one, just say it ("the Friday lunch run is 6:00–6:30/km") or use `/fixed` again: it's saved and the sessions already in your calendar are updated from today on. A fixed session that's already in your calendar stays there once: changing the plan doesn't add it again, and it's never offered for removal.
 - **Flexible** shows in the plan as e.g. *Mon 30 Nov – Tue 01 Dec 🔀* and goes on your calendar on the first day. Not done? At the **morning time** the coach moves it to the next day and tells you.
 - **Optional** is marked *❔ optional* with a condition. That morning the recovery coach looks at your form, HRV, sleep and recent sessions and sends ✅ go or ⏸️ skip.
 
@@ -319,6 +319,7 @@ Any other message goes to the head coach. While a check-in is open, your next me
 - **The Telegram bot doesn't answer**: is the app started? What does ⚙️ Settings → Telegram say? Is the Chat ID right? Does another app or computer use the same bot token? That only works in one place at a time.
 - **No check-in after a training**: activities that reach intervals.icu only through Strava aren't available via its API. Connect your watch to intervals.icu directly. On first start the bot skips existing activities and only checks in on new ones.
 - **"… returned an empty answer"**: the AI provider (Mistral in particular) sometimes sends back nothing. The coach already tried again by itself; send your message once more.
-- **A session twice in your calendar**: remove one by hand in intervals.icu; the coach notices. Since 1.3.2 a fixed session is no longer added twice when the plan changes.
+- **A session twice in your calendar**: since 1.3.2 the coach removes a doubled fixed session by itself (only ones it put there). Anything else: remove one by hand in intervals.icu; the coach notices.
+- **Settings gone**: settings in ⚙️ Settings are only kept after **Save**. The panel shows "Not saved yet" and warns when you leave without saving.
 - **Workouts look odd on your watch**: after the first plan, check one workout in intervals.icu.
 - **Coach not in the sidebar**: turn on **Show in sidebar** on the Info tab.

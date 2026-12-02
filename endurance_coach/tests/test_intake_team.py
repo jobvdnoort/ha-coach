@@ -308,6 +308,7 @@ def test_fixed_session_already_on_the_calendar_isnt_planned_again(tmp_path):
                  "description": "- 45m Z2", "flexible_until": "", "optional": False, "optional_condition": ""}]
     on_calendar = [{"id": 1, "date": "2026-12-04", "name": "Lunchrun met werk"}]
     out = c.staff._with_fixed(coach_ws, date(2026, 12, 3), date(2026, 12, 13), on_calendar)
-    fridays = [w for w in out if w["sport"] == "Run"]
-    assert [w["date"] for w in fridays] == ["2026-12-11"]  # 4 Dec is on the calendar already; 11 Dec isn't
+    fridays = [(w["date"], w["event_id"], w["fixed"]) for w in out if w["sport"] == "Run"]
+    # Both in the plan, once each; 4 Dec is linked to the event already in the calendar, 11 Dec is still to write.
+    assert fridays == [("2026-12-04", "1", True), ("2026-12-11", None, True)]
     assert [w["name"] for w in out if w["sport"] == "Ride"] == ["Zwift"]
