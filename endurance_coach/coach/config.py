@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from . import roles
 from .models import CLAUDE_MODEL_LEVEL, LEVELS, PROVIDERS, model_for
 
 log = logging.getLogger(__name__)
@@ -33,7 +34,8 @@ DEFAULTS: dict = {
     "ai": {"provider": "anthropic", "api_key": "", "level": "recommended", "model": ""},
     "telegram": {"bot_token": "", "chat_id": 0},
     "coach": {"language": "English", "timezone": "auto"},
-    "team": ["analyst", "recovery", "nutrition", "swim", "bike", "run", "triathlon"],
+    "team": ["analyst", "recovery", "nutrition", "swim", "bike", "run"],
+    "on_demand": True,
     "meeting_days": ["sat", "sun"],
     "wellbeing_days": ["mon", "thu"],
     "planning": {
@@ -54,12 +56,12 @@ DEFAULTS: dict = {
 
 # Settings that belong to one athlete. Everyone else sets these in the Coach panel; the owner's are the add-on
 # options (the panel writes them back there). The rest (ai, access) is shared and only on the Configuration tab.
-ATHLETE_GROUPS = ("intervals", "telegram", "coach", "team", "meeting_days", "wellbeing_days", "planning", "targets",
+ATHLETE_GROUPS = ("intervals", "telegram", "coach", "team", "on_demand", "meeting_days", "wellbeing_days", "planning", "targets",
                   "ignore_types", "notify")
-ROLES = ["analyst", "recovery", "nutrition", "swim", "bike", "run", "triathlon", "strength", "mental"]
-TARGET_CHOICES = {"swim": ["pace zone", "pace range", "heart rate zone", "heart rate range"],
-                  "bike": ["power zone", "power range", "heart rate zone", "heart rate range"],
-                  "run": ["pace zone", "pace range", "heart rate zone", "heart rate range"]}
+ROLES = list(roles.FIXED_ROLES)  # who can be on the fixed staff
+# The team list in config.yaml also still accepts roles of earlier versions, so stored settings stay valid.
+TEAM_SCHEMA_ROLES = ROLES + list(roles.LEGACY_ROLES)
+TARGET_CHOICES = roles.target_choices()
 PLAN_REVIEW = ["session by session", "all at once"]
 
 LANGUAGES = ["English", "Nederlands", "Deutsch", "Français", "Español", "Italiano"]
@@ -111,6 +113,7 @@ class Config:
     run_target: str = "pace range"
     heart_rate_guidance: bool = True
     team: list[str] = field(default_factory=lambda: list(DEFAULTS["team"]))
+    on_demand: bool = True  # the head coach may bring in coaches who aren't on the fixed staff
     wellbeing_days: list[str] = field(default_factory=lambda: ["mon", "thu"])
     wellbeing_time: str = "08:00"
     plan_review: str = "one_by_one"  # one_by_one | all_at_once
@@ -317,7 +320,8 @@ def from_options(options: dict) -> Config:
         bike_target=tg_["bike"],
         run_target=tg_["run"],
         heart_rate_guidance=bool(tg_["heart_rate_guidance"]),
-        team=list(o["team"] or []),
+        team=roles.clean_team(o["team"]),
+        on_demand=bool(o["on_demand"]),
         wellbeing_days=list(o["wellbeing_days"] or []),
         wellbeing_time=pl["wellbeing_time"],
         plan_review="all_at_once" if pl["plan_review"] == "all at once" else "one_by_one",
@@ -434,7 +438,9 @@ def clean_settings(new: dict, old: dict) -> tuple[dict, list[str]]:
         errors.append("coach.timezone")
 
     if isinstance(new.get("team"), list):
-        out["team"] = [r for r in ROLES if r in new["team"]]
+        out["team"] = roles.clean_team(new["team"])
+    if "on_demand" in new:
+        out["on_demand"] = bool(new["on_demand"])
     for key in ("meeting_days", "wellbeing_days"):
         if isinstance(new.get(key), list):
             out[key] = [d for d in DAY_NAMES if d in new[key]]

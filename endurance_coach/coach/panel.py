@@ -12,7 +12,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from . import config, prompts
+from . import config, roles
 from .models import LEVELS, PROVIDERS
 
 log = logging.getLogger(__name__)
@@ -132,7 +132,7 @@ def make_app(hub) -> web.Application:
             "lang": "nl" if coach.t.nl else "en",
             "choices": {
                 "languages": config.LANGUAGES, "timezones": ["auto", *config.TIMEZONES],
-                "roles": [{"id": r, "title": prompts.ROLES[r][0], "emoji": prompts.ROLES[r][1]} for r in config.ROLES],
+                "roles": [{"id": r, "title": roles.ROLES[r].title, "emoji": roles.ROLES[r].emoji} for r in config.ROLES],
                 "providers": [{"id": p, "label": v["label"]} for p, v in PROVIDERS.items()], "levels": LEVELS,
                 "targets": config.TARGET_CHOICES, "plan_review": config.PLAN_REVIEW, "days": config.DAY_NAMES,
             },

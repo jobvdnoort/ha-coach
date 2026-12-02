@@ -5,18 +5,14 @@ import logging
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
+from . import roles
 from .intervals import Intervals
 from .storage import Store
 
 log = logging.getLogger(__name__)
 
 FEEL_LABELS = {1: "Strong", 2: "Good", 3: "Normal", 4: "Poor", 5: "Weak"}
-SPORT_GROUP = {
-    "Ride": "bike", "VirtualRide": "bike", "GravelRide": "bike", "MountainBikeRide": "bike", "EBikeRide": "bike",
-    "Run": "run", "VirtualRun": "run", "TrailRun": "run",
-    "Swim": "swim", "OpenWaterSwim": "swim",
-    "WeightTraining": "strength", "Workout": "strength", "Yoga": "mobility",
-}
+SPORT_GROUP = roles.activity_groups()  # intervals.icu activity type -> sport
 
 
 def _r(x, n=1):

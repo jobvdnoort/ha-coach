@@ -130,8 +130,6 @@ NL = {
     "Optional today": "Optioneel vandaag",
     # meeting & plan flow
     "📊 The data analyst is going through your numbers…": "📊 De data-analist duikt in je cijfers…",
-    "🗣️ Recovery, nutrition, swim, bike, run and triathlon coaches are giving their input…":
-        "🗣️ De herstel-, voedings-, zwem-, fiets-, loop- en triatloncoach geven hun input…",
     "🧠 The head coach is putting the plan together…": "🧠 De hoofdcoach zet het plan in elkaar…",
     "🧠 The head coach is making a new version of the plan…": "🧠 De hoofdcoach maakt een nieuwe versie van het plan…",
     "The staff is already in a meeting, hang on…": "De staf zit al in een vergadering, even geduld…",

@@ -54,10 +54,16 @@ configuration:
         name: Timezone
         description: auto = the timezone of Home Assistant.
   team:
-    name: Team
+    name: Fixed staff
     description: >-
-      The coaches on your team. The head coach is always there. analyst = sports scientist,
+      The coaches in every weekly meeting. The head coach is always there. analyst = sports scientist,
       strength = strength & mobility, mental = mental coach. Fewer coaches = cheaper meetings.
+      (triathlon is no longer used: the head coach does that now.)
+  on_demand:
+    name: Coaches on call
+    description: >-
+      The head coach may bring in coaches who aren't on the fixed staff when there's a reason,
+      e.g. the recovery coach for a niggle or the nutrition coach before a race. Only then does it cost something.
   meeting_days:
     name: Meeting days
     description: >-

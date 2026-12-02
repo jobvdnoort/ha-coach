@@ -42,7 +42,7 @@ options:
     - swim
     - bike
     - run
-    - triathlon
+  on_demand: true
   meeting_days:
     - sat
     - sun
@@ -88,7 +88,8 @@ schema:
     language: list(English|Nederlands|Deutsch|Français|Español|Italiano)
     timezone: list(auto|Europe/Amsterdam|Europe/Brussels|Europe/Luxembourg|Europe/London|Europe/Dublin|Europe/Lisbon|Europe/Paris|Europe/Berlin|Europe/Zurich|Europe/Vienna|Europe/Madrid|Europe/Rome|Europe/Copenhagen|Europe/Oslo|Europe/Stockholm|Europe/Helsinki|Europe/Warsaw|Europe/Prague|Europe/Athens|Europe/Istanbul|Atlantic/Canary|America/New_York|America/Chicago|America/Denver|America/Los_Angeles|America/Toronto|America/Sao_Paulo|Africa/Johannesburg|Asia/Dubai|Asia/Singapore|Asia/Tokyo|Australia/Sydney|Pacific/Auckland|UTC)
   team:
-    - list(analyst|recovery|nutrition|swim|bike|run|triathlon|strength|mental)
+    - list(analyst|recovery|nutrition|swim|bike|run|strength|mental|triathlon)
+  on_demand: bool?
   meeting_days:
     - list(mon|tue|wed|thu|fri|sat|sun)
   wellbeing_days:

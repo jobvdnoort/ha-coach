@@ -14,7 +14,7 @@ from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Upd
 from telegram.error import BadRequest, InvalidToken
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
-from . import prompts
+from . import roles
 from .config import DAY_NAMES, Config, missing_settings
 from .datapack import FEEL_LABELS, SPORT_GROUP, metrics_snapshot, pace_str, summarize_wellness, weekly_totals
 from .intervals import Intervals
@@ -120,7 +120,7 @@ class CoachBot:
         self.staff = Staff(make_llm(cfg.ai_provider, cfg.ai_api_key, cfg.model), self.iv, store, cfg.language,
                            cfg.write_notes_to_intervals,
                            {"swim": cfg.swim_target, "bike": cfg.bike_target, "run": cfg.run_target},
-                           cfg.heart_rate_guidance, cfg.team)
+                           cfg.heart_rate_guidance, cfg.team, cfg.on_demand)
         self.meeting_lock = asyncio.Lock()
         self.chat_id = cfg.telegram_chat_id
         self.t = Texts(cfg.language)
@@ -915,9 +915,10 @@ class CoachBot:
             await q.answer()
             minutes = json.loads(plan["minutes_json"] or "{}") if plan else {}
             for role, text in minutes.items():
-                if role not in prompts.ROLES:
+                names = roles.title_emoji(role)
+                if not names:
                     continue
-                title, emoji = prompts.ROLES[role][:2]
+                title, emoji = names
                 await self.send(bot, f"{emoji} {title}\n\n{text}")
 
         elif kind == "l":

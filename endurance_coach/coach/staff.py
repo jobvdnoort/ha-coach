@@ -6,7 +6,7 @@ import json
 import logging
 from datetime import date, timedelta
 
-from . import prompts
+from . import prompts, roles
 from .datapack import GOAL_METRICS, SPORT_GROUP, build_pack, metrics_snapshot, history_overview, pack_json, summarize_activity, summarize_wellness
 from .intervals import Intervals
 from .llm import LLM
@@ -35,12 +35,15 @@ def week_key(d: date) -> str:
 
 class Staff:
     def __init__(self, llm: LLM, iv: Intervals, store: Store, language: str, write_notes: bool = True,
-                 targets: dict | None = None, heart_rate_guidance: bool = True, team: list[str] | None = None):
+                 targets: dict | None = None, heart_rate_guidance: bool = True, team: list[str] | None = None,
+                 on_demand: bool = True):
         self.llm, self.iv, self.store, self.language = llm, iv, store, language
         self.write_notes = write_notes
         self.targets = {**prompts.DEFAULT_TARGETS, **(targets or {})}
         self.heart_rate_guidance = heart_rate_guidance
-        self.team = [r for r in (team or list(prompts.ROLES)) if r in prompts.ROLES]
+        # An empty team meant everyone up to 1.1; that stays so.
+        self.team = roles.clean_team(team) or list(roles.FIXED_ROLES)
+        self.on_demand = on_demand
         self.t = Texts(language)
         self.today = date.today  # the bot replaces this with its timezone-aware version
 
@@ -52,13 +55,26 @@ class Staff:
             language=self.language,
             profile=self.store.get("profile") or NO_PROFILE,
             memory=memory_txt,
-            staff_list="\n".join(f"- {prompts.ROLES[r][0]}: {prompts.ROLES[r][3]}" for r in self.team),
+            staff_list="\n".join(f"- {roles.ROLES[r].title}: {roles.ROLES[r].focus}" for r in self.team),
+            head_coach=prompts.HEAD_COACH,
+            on_call=self.on_call_text(),
             team_notes=self.team_notes_text(),
             log=self.log_text(self.today()),
             races=self.races_text(self.today()),
             goals=self.goals_text(self.today()),
             hr_rule=prompts.HR_RULES[bool(self.heart_rate_guidance)],
         )
+
+    def on_call(self) -> list[str]:
+        """Roles the head coach may bring in when there's a reason (not on the fixed staff)."""
+        return [r for r in roles.ROLES if r not in self.team] if self.on_demand else []
+
+    def on_call_text(self) -> str:
+        on_call = self.on_call()
+        if not on_call:
+            return prompts.NO_ON_CALL
+        return prompts.ON_CALL.format(roles="\n".join(
+            f"- {roles.ROLES[r].title}: {roles.ROLES[r].focus}" for r in on_call))
 
     # --- team notes: what the athlete shares with the coach -------------------------
     def add_team_note(self, note: str, today: date) -> None:
@@ -503,7 +519,7 @@ class Staff:
     # --- weekly meeting --------------------------------------------------------
     async def _coach_report(self, role: str, pack_block: dict, analyst: str | None, initial: bool = False,
                             check: bool = False) -> str:
-        title, _, task, _ = prompts.ROLES[role]
+        title, task = roles.ROLES[role].title, roles.ROLES[role].task
         content = [pack_block]
         if analyst:
             content.append({"type": "text", "text": f"Sports scientist report:\n{analyst}"})
@@ -535,7 +551,7 @@ class Staff:
 
         if progress:
             await progress(self.t("🧠 The head coach is putting the plan together…"))
-        staff_txt = "\n\n".join(f"### {prompts.ROLES[r][0]}\n{t}" for r, t in minutes.items())
+        staff_txt = "\n\n".join(f"### {roles.ROLES[r].title}\n{t}" for r, t in minutes.items())
         task = prompts.HEAD_COACH_TASK.format(
             start=start.isoformat(), start_day=start.strftime("%A"), end=end.isoformat(), end_day=end.strftime("%A"),
             syntax=self.syntax(), slots=self.slots(),
@@ -571,7 +587,7 @@ class Staff:
         remaining = "\n".join(f"- {w['date']} {w['sport']} {w['name']} {w['duration_min']} min"
                                for w in self.store.workouts(plan_id)
                                if w["event_id"] and w["date"] >= today.isoformat()) or "(none)"
-        staff_txt = "\n\n".join(f"### {prompts.ROLES[r][0]}\n{t}" for r, t in minutes.items())
+        staff_txt = "\n\n".join(f"### {roles.ROLES[r].title}\n{t}" for r, t in minutes.items())
         task = prompts.CHECK_TASK.format(start=plan["start_date"], end=plan["end_date"], remaining=remaining)
         result = await self.llm.json(
             self.system(),

@@ -1,9 +1,24 @@
-"""Roles, instructions and output schemas for the coaching staff."""
+"""Instructions and output schemas for the coaching staff. The roles and sports themselves are in roles.py."""
+
+from . import roles
+
+
+HEAD_COACH = """hears everyone, talks with the athlete, resolves conflicts and owns the final weekly plan. Doesn't
+depend on a sport: guards the goals, the season plan and the training phase (base, build, peak, taper, recovery; how many
+weeks to the main race), the balance between the athlete's sports and between training and life, and brings in
+specialists when needed. When a goal combines sports (a triathlon, duathlon, swimrun, Hyrox…), also: race-specific
+work in the last weeks before it, bricks and transitions where they help, and which sport gets priority this week."""
+
+ON_CALL = """On call (not in the weekly meeting; the head coach brings them in when there's a concrete reason):
+{roles}
+Other topics without a specialist are covered briefly by the head coach."""
+
+NO_ON_CALL = "Topics without a specialist on the team are covered briefly by the head coach."
 
 STAFF_CONTEXT = """You are part of a personal coaching staff for one amateur endurance athlete. The staff the athlete chose:
 {staff_list}
-- Head coach: hears everyone, talks with the athlete, resolves conflicts and owns the final weekly plan.
-Topics without a specialist on the team are covered briefly by the head coach.
+- Head coach: {head_coach}
+{on_call}
 
 Ground rules:
 - Base every statement on the data you are given or on what the athlete said. When data is missing, say so; never invent numbers.
@@ -81,42 +96,6 @@ HR_RULES = {
             "signal) and adjust the plan; only mention heart rate if it points to a real health concern."),
 }
 
-ROLES = {
-    "analyst": ("Sports scientist", "📊", """Review the data pack as the team's sports scientist. Report: weekly volume and load trend per
-sport, CTL/ATL/TSB and ramp rate, intensity distribution if you can infer it, planned-vs-done compliance, standout sessions,
-and anything unusual in the numbers. End with 3 numbered facts the other coaches must take into account. Max 250 words.""",
-                "training load, trends, intensity distribution, compliance, physiology"),
-    "recovery": ("Recovery coach", "😴", """Review HRV, resting HR, sleep, subjective wellness, the athlete's check-ins and what they
-told the coach recently. Judge readiness for next week (green / amber / red) with reasons, flag injury signals, and give
-concrete recommendations (rest days, easy weeks, sleep). Max 200 words.""",
-                 "HRV, sleep, fatigue, wellbeing, injury risk"),
-    "nutrition": ("Nutrition coach", "🍌", """Review what the athlete ate and drank around sessions (from check-ins) against duration and
-intensity. Estimate carbs per hour and fluid per hour where possible, link fuelling to how sessions went (fading late, GI
-issues), and give specific fuelling targets for next week's key sessions, especially the long ones. Max 200 words.""",
-                  "daily fuelling, fuelling during sessions, race nutrition"),
-    "swim": ("Swim coach", "🏊", """Review the swim sessions: frequency, volume, pace per 100m, consistency.
-Propose 1-3 swim sessions for next week with purpose and rough structure. Max 180 words.""",
-             "swim technique, key swim sessions, progression"),
-    "bike": ("Bike coach", "🚴", """Review the bike sessions: volume, power/HR, intensity, long ride quality.
-Propose the bike key sessions for next week with purpose and rough structure. Max 180 words.""",
-             "bike training, power, key rides, progression"),
-    "run": ("Run coach", "🏃", """Review the run sessions: volume, pace, long run, signs of overload (impact sport, watch the ramp).
-Propose the run key sessions for next week with purpose and rough structure. Max 180 words.""",
-            "running technique, key runs, paces, progression"),
-    "triathlon": ("Triathlon coach", "🏅", """Look at the whole picture against the athlete's race goals and the time until the race.
-Which training phase are we in? Is the balance between the sports right? Are bricks or race-specific work needed?
-Give your priorities for next week. Max 200 words.""",
-                  "balance between sports, bricks, transitions, race-specific preparation"),
-    "strength": ("Strength & mobility coach", "🏋️", """Look at the training load, niggles and the athlete's sports. Propose 1-2 short
-strength/mobility sessions that support the endurance training without hurting the key sessions (placement in the week
-matters). Max 150 words.""",
-                 "strength, mobility, injury prevention"),
-    "mental": ("Mental coach", "🧠", """Look at how the athlete feels (check-ins, what they told the coach: motivation, stress, nerves,
-life outside sport) and at the upcoming races. Give 2-3 concrete tips for this week: mindset, race nerves, balance with work
-and life, keeping it fun. Max 150 words.""",
-               "motivation, stress, race nerves, balance with life"),
-}
-
 WORKOUT_SYNTAX = """Write each workout description in intervals.icu workout text, so it becomes a structured workout on the watch:
 - Optional section headers on their own line, in the athlete's language (e.g. "Warming-up", "Kern", "Cooling-down").
   Put a repeat count at the end of the header line: "Kern 4x" / "Main Set 4x".
@@ -165,7 +144,7 @@ Cooldown
 
 An easy run is a single line: "- 6km 6:00-6:30/km Pace"."""
 
-DEFAULT_TARGETS = {"swim": "pace zone", "bike": "power range", "run": "pace range"}
+DEFAULT_TARGETS = roles.default_targets()
 
 TARGET_RULES = {
     "swim": {
@@ -195,9 +174,10 @@ TARGET_RULES = {
 
 def target_rules(targets: dict) -> str:
     parts = []
-    for sport, label in (("swim", "Swim"), ("bike", "Bike"), ("run", "Run")):
-        rules = TARGET_RULES[sport]
-        parts.append(f"{label}: {rules.get(targets.get(sport), rules[DEFAULT_TARGETS[sport]])}")
+    for sport in roles.SPORTS.values():
+        rules = TARGET_RULES.get(sport.id)
+        if rules:
+            parts.append(f"{sport.label}: {rules.get(targets.get(sport.id), rules[DEFAULT_TARGETS[sport.id]])}")
     return "\n\n".join(parts)
 
 SLOT_RULES = """Weekly structure (busy lives):
@@ -229,7 +209,7 @@ RACE = {
     "properties": {
         "date": {"type": "string", "description": "YYYY-MM-DD"},
         "name": {"type": "string"},
-        "sport": {"type": "string", "enum": ["Run", "Ride", "Swim", "Triathlon", "Other"]},
+        "sport": {"type": "string", "enum": roles.race_types()},
         "distance_km": {"type": ["number", "null"]},
         "priority": {"type": "string", "enum": ["A", "B", "C"]},
         "goal": {"type": "string", "description": "target time or goal, or empty"},
@@ -352,7 +332,7 @@ FIXED_SESSION = {
     "type": "object",
     "properties": {
         "weekday": {"type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
-        "sport": {"type": "string", "enum": ["Swim", "Ride", "VirtualRide", "Run", "WeightTraining", "Workout"]},
+        "sport": {"type": "string", "enum": roles.workout_types()},
         "name": {"type": "string"},
         "duration_minutes": {"type": "integer"},
         "description": {"type": "string"},
@@ -370,7 +350,7 @@ Rules for the plan:
 - Do not duplicate anything that is already on the calendar in the plan window (see already_on_calendar_in_plan_window).
 - Resolve disagreements between coaches and say briefly how you resolved them.
 - Leave rest days out of the workouts list (mention them in the review).
-- sport must be one of: Swim, Ride, VirtualRide, Run, WeightTraining, Workout. A brick is two workouts on the same date.
+- sport must be one of: {sports}. A brick is two workouts on the same date.
 - Include fuelling advice from the nutrition coach in the purpose of long or hard sessions.
 
 {slots}
@@ -385,6 +365,8 @@ The review ("report") is plain text for a Telegram message (no markdown tables, 
 Max 350 words.
 
 memory_notes: short notes (max 80 words) the staff should remember next week, e.g. agreements with the athlete, niggles to watch, fuelling experiments."""
+
+HEAD_COACH_TASK = HEAD_COACH_TASK.replace("{sports}", ", ".join(roles.workout_types()))
 
 CHECK_NOTE = """This is a MID-WEEK CHECK, not the weekly planning meeting. The current plan stays; nobody makes a new plan.
 Look at how this week is going so far (sessions done vs. planned, how they felt, recovery, anything the athlete shared)
@@ -445,7 +427,7 @@ PLAN_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "date": {"type": "string", "description": "YYYY-MM-DD"},
-                    "sport": {"type": "string", "enum": ["Swim", "Ride", "VirtualRide", "Run", "WeightTraining", "Workout"]},
+                    "sport": {"type": "string", "enum": roles.workout_types()},
                     "name": {"type": "string"},
                     "duration_minutes": {"type": "integer"},
                     "purpose": {"type": "string"},
@@ -792,7 +774,7 @@ Conversation about this session so far:
 REVIEW_WORKOUT = {
     "type": "object",
     "properties": {
-        "date": {"type": "string"}, "sport": {"type": "string", "enum": ["Swim", "Ride", "VirtualRide", "Run", "WeightTraining", "Workout"]},
+        "date": {"type": "string"}, "sport": {"type": "string", "enum": roles.workout_types()},
         "name": {"type": "string"}, "duration_minutes": {"type": "integer"}, "purpose": {"type": "string"},
         "description": {"type": "string"}, "flexible_until": {"type": "string"}, "optional": {"type": "boolean"},
         "optional_condition": {"type": "string"},
