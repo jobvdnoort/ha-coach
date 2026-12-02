@@ -1,5 +1,5 @@
 name: Endurance Coach
-version: "1.3.3"
+version: "1.3.4"
 slug: endurance_coach
 description: AI coaching staff for swim, bike, run and strength, powered by your intervals.icu data
 arch:

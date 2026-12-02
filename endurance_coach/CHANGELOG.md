@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4
+- **No more "how did it go?" after you've already told**: a question the head coach planned for later in the day is now checked against what you said since. When your check-in after the session already answered it, it isn't asked; when something is still open (e.g. how you feel a while later), the coach asks only that, building on what you told
+- **The head coach knows your check-ins**: what you say after a session is now part of the conversation, so later chat replies don't ignore it
+- A new session is checked in on first; a planned question waits until after that check-in
+
 ## 1.3.3
 - **"The coach is typing…" during a staff meeting**: the panel now shows that the staff is still working while the meeting runs, instead of looking like nothing happens
 - **Mistral: no more "empty answer"**: Mistral's large model thinks before it answers, and that thinking counts towards the answer's limit. Short tasks (checking your profile, tidying it) ran out of room and came back empty, over and over. Mistral now gets room to think, and an answer that was cut off is asked again with twice the room

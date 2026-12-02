@@ -603,7 +603,6 @@ class CoachBot:
     # ---------------------------------------------------------------- polling & check-ins
     async def poll_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         today = self.today()
-        await self.ask_follow_up(ctx.bot)
         try:
             acts = await self.iv.activities((today - timedelta(days=2)).isoformat(), today.isoformat())
         except Exception:
@@ -623,6 +622,8 @@ class CoachBot:
             self.store.set_activity_state(pending["id"], "skipped")
         await self.remind(ctx.bot)
         await self.ask_next(ctx.bot)
+        # After the check-ins: a new session is asked about first, and the planned question can take it into account.
+        await self.ask_follow_up(ctx.bot)
 
     async def ask_follow_up(self, bot) -> None:
         """A question the head coach planned himself (later today or tomorrow). Not at night, not in the middle of
@@ -632,7 +633,11 @@ class CoachBot:
         question = self.staff.follow_up_due(datetime.now(self.tz))
         if not question:
             return
+        asked = float(self.store.get("follow_up")["asked"])
         self.store.delete("follow_up")
+        question = await self.staff.recheck_follow_up(question, asked)
+        if not question:
+            return
         self.store.add_chat("assistant", question)  # so the head coach knows what the answer is about
         await self.send(bot, question)
         self.open_question("follow_up")
@@ -725,8 +730,10 @@ class CoachBot:
         except Exception:
             log.exception("Could not load activity %s", row["id"])
             return
-        await self.send(bot, self.checkin_text(a),
+        text = self.checkin_text(a)
+        await self.send(bot, text,
                         InlineKeyboardMarkup([[InlineKeyboardButton(self.t("Skip"), callback_data=f"s:{row['id']}")]]))
+        self.store.add_chat("assistant", text)  # so the head coach knows the check-in that follows
         self.store.set_activity_state(row["id"], "asked", asked_at=time.time())
 
     def checkin_text(self, a: dict) -> str:

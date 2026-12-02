@@ -231,6 +231,9 @@ class Store:
         self.db.execute("DELETE FROM chat WHERE id NOT IN (SELECT id FROM chat ORDER BY id DESC LIMIT 200)")
         self.db.commit()
 
+    def athlete_spoke_since(self, ts: float) -> bool:
+        return self.db.execute("SELECT 1 FROM chat WHERE role='user' AND ts > ? LIMIT 1", (ts,)).fetchone() is not None
+
     def recent_chat(self, n: int = 16) -> list[dict]:
         rows = self.db.execute("SELECT role, content FROM chat ORDER BY id DESC LIMIT ?", (n,)).fetchall()
         return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]

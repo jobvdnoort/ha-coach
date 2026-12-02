@@ -1,5 +1,6 @@
 """1.3: the mid-week check by the head coach, and follow-up questions he plans himself."""
 
+import json
 from datetime import datetime, timedelta
 
 from coach import prompts
@@ -74,3 +75,47 @@ def test_follow_up_is_sent_once_and_not_during_a_check_in(tmp_path, monkeypatch)
     run(c.ask_follow_up(c.bot))
     assert texts(c) == ["Hoe is de kuit?"] and c.store.get("open_question")["kind"] == "follow_up"
     assert c.store.recent_chat(1)[-1]["content"] == "Hoe is de kuit?"
+
+
+class RecheckLLM:
+    def __init__(self, answer):
+        self.answer, self.seen = answer, []
+
+    async def json(self, system, messages, schema, **kw):
+        assert schema is prompts.FOLLOW_UP_RECHECK_SCHEMA
+        self.seen.append(messages)
+        return {"question": self.answer}
+
+
+def _plan_training_question(c, monkeypatch):
+    c.store.set("follow_up", {"question": "Hoe ging de training vandaag?", "when": "later_today",
+                              "asked": 1000.0, "date": "2026-12-02"})
+    monkeypatch.setattr(c, "quiet_now", lambda: False)
+    monkeypatch.setattr(c.staff, "follow_up_due", lambda now: "Hoe ging de training vandaag?")
+
+
+def test_follow_up_answered_in_a_check_in_is_not_asked(tmp_path, monkeypatch):
+    c = make_coach(tmp_path, intervals_key="iv")
+    _plan_training_question(c, monkeypatch)
+    c.store.add_chat("user", "Ging goed, laatste 800 m wind tegen. Geen pijntjes.")  # the check-in, after planning
+    c.staff.llm = RecheckLLM("")
+    run(c.ask_follow_up(c.bot))
+    assert texts(c) == [] and c.store.get("follow_up") is None and c.store.get("open_question") is None
+    assert "wind tegen" in json.dumps(c.staff.llm.seen[0], ensure_ascii=False)
+
+
+def test_follow_up_turned_into_what_is_still_open(tmp_path, monkeypatch):
+    c = make_coach(tmp_path, intervals_key="iv")
+    _plan_training_question(c, monkeypatch)
+    c.store.add_chat("user", "Ging goed, geen pijntjes.")
+    c.staff.llm = RecheckLLM("Voel je je nog steeds goed na de 3x2 km?")
+    run(c.ask_follow_up(c.bot))
+    assert texts(c) == ["Voel je je nog steeds goed na de 3x2 km?"]
+
+
+def test_follow_up_without_news_is_asked_as_planned(tmp_path, monkeypatch):
+    c = make_coach(tmp_path, intervals_key="iv")
+    _plan_training_question(c, monkeypatch)
+    c.staff.llm = RecheckLLM("should not be asked")
+    run(c.ask_follow_up(c.bot))
+    assert texts(c) == ["Hoe ging de training vandaag?"] and c.staff.llm.seen == []
