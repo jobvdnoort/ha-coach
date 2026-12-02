@@ -56,7 +56,7 @@ async function scrollTo(p, legendText) {
     // A new user: the first-time setup.
     p = await page(browser, lang, "anne", phone);
     await shot(p, lang, "setup");
-    await scrollTo(p, nl ? "Je team" : "Your team");
+    await scrollTo(p, nl ? "Vaste staf" : "Fixed staff");
     await p.selectOption("#notify", "mobile_app_pixel_8");
     await shot(p, lang, "team-notifications");
     // The owner's settings: Telegram (optional).

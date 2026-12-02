@@ -52,6 +52,9 @@ Notes the staff kept from earlier meetings:
 What the athlete recently told the coach (life, mood, sleep, stress, niggles). Every coach takes this into account:
 {team_notes}
 
+Advice from coaches the head coach brought in recently (every coach takes this into account):
+{consult_notes}
+
 The athlete's logbook (kept for years; #numbers are entry ids). Active items count now: adapt the load to an active
 injury or illness (no sessions that provoke the pain, less intensity, see a doctor or physio when it doesn't improve),
 plan no sessions in an absence, and use the lessons (e.g. what works for fuelling). Look at the history for patterns,
@@ -366,6 +369,25 @@ Max 350 words.
 
 memory_notes: short notes (max 80 words) the staff should remember next week, e.g. agreements with the athlete, niggles to watch, fuelling experiments."""
 
+GUEST_NOTE = """You join this weekly meeting as a guest (you're not on the fixed staff) because: {reason}.
+Focus on that; keep it short."""
+
+CONSULT_TASK = """You are the {title}. You're not in this week's meetings, but the head coach brings you in for one
+concrete question: {reason}
+
+Your field: {task}
+
+Give the athlete short, practical advice on just this (max 120 words), in {language}, plain text for a messaging app
+(no headings, no tables). The head coach passes it on as "advice from the {title}". Base it on the data and on what the
+athlete said; never invent numbers. For pain or illness: what to do now, what to avoid, and when to see a physio or
+doctor; you don't diagnose. If a change to the plan makes sense, say it as a suggestion; the head coach decides.
+
+Recent conversation:
+{chat}
+
+Current data:
+{pack}"""
+
 HEAD_COACH_TASK = HEAD_COACH_TASK.replace("{sports}", ", ".join(roles.workout_types()))
 
 CHECK_NOTE = """This is a MID-WEEK CHECK, not the weekly planning meeting. The current plan stays; nobody makes a new plan.
@@ -585,6 +607,14 @@ new_goal: when the athlete states a new goal (e.g. "I want to lose 5 kg before s
 describe it in one sentence in English so the system can add it with a start measurement; otherwise empty. Races
 also count. Don't repeat goals that are already in the list.
 
+consult: when a coach would really help with what the athlete just said, put their id in consult.role and the
+concrete question in consult.reason (English), e.g. cramp or pain in the calf -> recovery, a mental dip or stress ->
+mental, fuelling for an upcoming race -> nutrition, a question about swim technique -> swim. Coaches on the fixed staff
+you answer for yourself ("our recovery coach would say..."); only coaches on call can be asked. The system asks that coach
+and sends their advice right after your reply, so then keep your reply short and say you're asking them. Only for a
+concrete question; not for small talk or something you can answer well yourself. Coaches you may ask: {consult_roles}.
+Leave consult.role empty otherwise.
+
 {gaps}
 Current data:
 {pack}
@@ -607,9 +637,12 @@ CHAT_SCHEMA = {
         "new_goal": {"type": "string"},
         "asked_about": {"type": "string", "enum": [""] + list(PROFILE_TOPICS)},
         "log": {"type": "array", "items": LOG_ITEM},
+        "consult": {"type": "object", "properties": {
+            "role": {"type": "string", "enum": [""] + list(roles.ROLES)}, "reason": {"type": "string"}},
+            "required": ["role", "reason"], "additionalProperties": False},
     },
     "required": ["reply", "change_request", "restore_calendar", "team_note", "profile_note", "goal_progress", "new_goal", "asked_about",
-                 "log"],
+                 "log", "consult"],
     "additionalProperties": False,
 }
 

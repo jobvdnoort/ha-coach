@@ -120,9 +120,10 @@ def make_app(hub) -> web.Application:
             telegram = coach.telegram_error or "connecting"
         else:
             telegram = "off"
+        shown = config.athlete_part(hub.full_options(key))
+        shown["team"] = roles.clean_team(shown["team"]) or list(config.ROLES)  # as the coach uses it (empty = everyone)
         return web.json_response({
-            "settings": public_settings(config.athlete_part(hub.full_options(key)) | (
-                {"ai": settings["ai"]} if not owner else {})),
+            "settings": public_settings(shown | ({"ai": settings["ai"]} if not owner else {})),
             "owner": owner,
             "shared_ai": bool(hub.options["access"]["share_ai_key"] and shared.get("api_key")),
             "shared_provider": PROVIDERS.get(shared.get("provider"), {}).get("label", shared.get("provider")),

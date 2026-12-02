@@ -33,7 +33,7 @@ class FakeTelegram:
 @pytest.fixture
 def coach(tmp_path, request):
     opts = json.loads(json.dumps(config.DEFAULTS))
-    if any(n in request.node.nodeid for n in ("test_goals", "test_smart_goals", "test_logbook")):
+    if any(n in request.node.nodeid for n in ("test_goals", "test_smart_goals", "test_logbook", "test_on_call")):
         opts["coach"]["language"] = "Nederlands"
     opts["intervals"]["api_key"] = opts["ai"]["api_key"] = "k"
     opts["telegram"].update(bot_token="123456:ABCdefGHIjklMNOpqrSTUvwxYZ", chat_id=42)

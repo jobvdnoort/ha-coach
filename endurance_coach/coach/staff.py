@@ -59,6 +59,7 @@ class Staff:
             head_coach=prompts.HEAD_COACH,
             on_call=self.on_call_text(),
             team_notes=self.team_notes_text(),
+            consult_notes=self.consult_notes_text(self.today()),
             log=self.log_text(self.today()),
             races=self.races_text(self.today()),
             goals=self.goals_text(self.today()),
@@ -143,6 +144,10 @@ class Staff:
                     self.store.update_log(new_id, "", resolve=True)
                 open_entries[title.lower()] = {"id": new_id}
                 saved.append({"action": "new", "title": title, "status": status})
+                kind = item.get("kind") or "life"
+                if not past and status == "active" and source != "start" and kind in self.CONSULT_ON_LOG:
+                    self.queue_consult(self.CONSULT_ON_LOG[kind], f"New in the logbook ({kind}): {title}. {details}",
+                                       f"log:{new_id}")
         return saved
 
     async def seed_log(self, today: date) -> int:
@@ -516,14 +521,108 @@ class Staff:
         memory.append({"date": today.isoformat(), "note": note.strip()})
         self.store.set("memory", memory[-12:])
 
+    # --- coaches on call ----------------------------------------------------------
+    CONSULT_ON_LOG = {"injury": "recovery", "illness": "recovery", "wellbeing": "mental"}
+    GUEST_RACE_DAYS = 21  # the nutrition coach joins the weekly meeting when an A or B race is this close
+    MAX_GUESTS = 2
+
+    def can_consult(self, role: str) -> bool:
+        """Only coaches on call: the fixed staff already speaks in the meetings and through the head coach."""
+        return role in self.on_call()
+
+    def queue_consult(self, role: str, reason: str, key: str = "") -> None:
+        """Asks a coach for advice after the current message is handled (see run_consults in the bot)."""
+        if not self.can_consult(role) or not reason.strip():
+            return
+        queue = self.store.get("consult_queue", [])
+        if any(q["role"] == role for q in queue):
+            return
+        queue.append({"role": role, "reason": reason.strip(), "key": key})
+        self.store.set("consult_queue", queue)
+
+    def take_consults(self, today: date) -> list[dict]:
+        """The queued consults that may go ahead: one per coach per day, never twice for the same reason."""
+        queue = self.store.get("consult_queue", [])
+        self.store.delete("consult_queue")
+        done = self.store.get("consults", {})
+        out = []
+        for q in queue:
+            if not self.can_consult(q["role"]) or done.get(q["role"]) == today.isoformat():
+                continue
+            if q["key"] and q["key"] in self.store.get("consult_keys", []):
+                continue
+            out.append(q)
+        return out
+
+    async def consult(self, role: str, reason: str, today: date, key: str = "") -> str:
+        """A coach gives short advice on one concrete question. Returns the advice for the athlete."""
+        r = roles.ROLES[role]
+        pack = await build_pack(self.iv, self.store, today, detail_days=7, trend_days=28)
+        task = prompts.CONSULT_TASK.format(title=r.title, task=r.task, reason=reason, language=self.language,
+                                           pack=pack_json(pack), chat=self.recent_chat_text())
+        advice = (await self.llm.text(self.system(), [{"role": "user", "content": task}], effort="medium",
+                                      max_tokens=3000)).strip()
+        self.record_consult(role, reason, advice, today, key)
+        return advice
+
+    def record_consult(self, role: str, reason: str, advice: str, today: date, key: str = "") -> None:
+        done = self.store.get("consults", {})
+        done[role] = today.isoformat()
+        self.store.set("consults", done)
+        if key:
+            self.store.set("consult_keys", (self.store.get("consult_keys", []) + [key])[-50:])
+        notes = self.store.get("consult_notes", [])
+        notes.append({"date": today.isoformat(), "role": role, "reason": reason, "advice": advice})
+        self.store.set("consult_notes", notes[-30:])
+
+    def consult_notes_text(self, today: date) -> str:
+        cutoff = (today - timedelta(days=14)).isoformat()
+        notes = [n for n in self.store.get("consult_notes", []) if n["date"] >= cutoff][-6:]
+        return "\n".join(f"- {n['date']} {roles.ROLES[n['role']].title if n['role'] in roles.ROLES else n['role']} "
+                         f"(asked because: {n['reason']}): {n['advice']}" for n in notes) or "(none)"
+
+    def consults_this_week(self, today: date) -> dict[str, int]:
+        monday = (today - timedelta(days=today.weekday())).isoformat()
+        out: dict[str, int] = {}
+        for n in self.store.get("consult_notes", []):
+            if n["date"] >= monday:
+                out[n["role"]] = out.get(n["role"], 0) + 1
+        return out
+
+    def recent_chat_text(self) -> str:
+        return "\n".join(f"{m['role']}: {m['content']}" for m in self.store.recent_chat(6)
+                         if isinstance(m.get("content"), str)) or "(none)"
+
+    def guests(self, today: date) -> list[tuple[str, str]]:
+        """Coaches on call who join this weekly meeting, with the reason. Fixed rules, no AI cost."""
+        if not self.on_demand:
+            return []
+        out: list[tuple[str, str]] = []
+
+        def add(role: str, reason: str) -> None:
+            if role not in self.team and role in roles.ROLES and all(g[0] != role for g in out):
+                out.append((role, reason))
+
+        for e in self.store.log_entries(("active",)):
+            if e["kind"] in self.CONSULT_ON_LOG:
+                add(self.CONSULT_ON_LOG[e["kind"]], f"active in the logbook: {e['title']}")
+        limit = (today + timedelta(days=self.GUEST_RACE_DAYS)).isoformat()
+        for race in self.upcoming_races(today):
+            if race["date"] <= limit and race.get("priority", "A") in ("A", "B"):
+                days = (date.fromisoformat(race["date"]) - today).days
+                add("nutrition", f"race in {days} days: {race['name']}")
+        return out[:self.MAX_GUESTS]
+
     # --- weekly meeting --------------------------------------------------------
     async def _coach_report(self, role: str, pack_block: dict, analyst: str | None, initial: bool = False,
-                            check: bool = False) -> str:
+                            check: bool = False, guest: str = "") -> str:
         title, task = roles.ROLES[role].title, roles.ROLES[role].task
         content = [pack_block]
         if analyst:
             content.append({"type": "text", "text": f"Sports scientist report:\n{analyst}"})
         note = f"{prompts.FIRST_MEETING_NOTE}\n\n" if initial else f"{prompts.CHECK_NOTE}\n\n" if check else ""
+        if guest:
+            note += prompts.GUEST_NOTE.format(reason=guest) + "\n\n"
         content.append({"type": "text", "text": f"{note}You are the {title}. {task}"})
         return await self.llm.text(self.system(), [{"role": "user", "content": content}], effort="medium", max_tokens=6000)
 
@@ -542,12 +641,18 @@ class Staff:
             analyst = await self._coach_report("analyst", pack_block, None, initial)
             minutes["analyst"] = analyst
 
-        roles = [r for r in self.team if r != "analyst"]
-        if roles:
+        others = [r for r in self.team if r != "analyst"]
+        guests = dict(self.guests(today))
+        if others or guests:
             if progress:
                 await progress(self.t("🗣️ The rest of the team is giving their input…"))
-            reports = await asyncio.gather(*(self._coach_report(r, pack_block, analyst, initial) for r in roles))
-            minutes.update(zip(roles, reports))
+                for role, reason in guests.items():
+                    await progress(f"{roles.ROLES[role].emoji} " + self.t("Joining as a guest: {title}",
+                                                                          title=self.t(roles.ROLES[role].title)))
+            asked = others + list(guests)
+            reports = await asyncio.gather(*(self._coach_report(r, pack_block, analyst, initial, guest=guests.get(r, ""))
+                                             for r in asked))
+            minutes.update(zip(asked, reports))
 
         if progress:
             await progress(self.t("🧠 The head coach is putting the plan together…"))
@@ -581,9 +686,9 @@ class Staff:
         pack_block = {"type": "text", "text": f"Data pack (JSON):\n{pack_json(pack)}", "cache_control": {"type": "ephemeral"}}
         if progress:
             await progress(self.t("🗣️ The team is looking at how your week is going…"))
-        roles = list(self.team)
-        reports = await asyncio.gather(*(self._coach_report(r, pack_block, None, check=True) for r in roles))
-        minutes = dict(zip(roles, reports))
+        asked = list(self.team)
+        reports = await asyncio.gather(*(self._coach_report(r, pack_block, None, check=True) for r in asked))
+        minutes = dict(zip(asked, reports))
         remaining = "\n".join(f"- {w['date']} {w['sport']} {w['name']} {w['duration_min']} min"
                                for w in self.store.workouts(plan_id)
                                if w["event_id"] and w["date"] >= today.isoformat()) or "(none)"
@@ -1025,8 +1130,11 @@ class Staff:
                       "and ask about up to three of them, health first, and set asked_about to the first.\n"
                     + ("For parq, explain they are 7 standard health questions and list them numbered; they can answer "
                        "'all no' or with the numbers that are yes:\n" + prompts.PARQ + "\n" if "parq" in missing else ""))
+        consult_roles = ", ".join(f"{r} ({roles.ROLES[r].title})" for r in self.on_call()) or \
+            "none (all coaches are on the fixed staff, or the athlete turned this off; answer for the team yourself)"
         system = self.system() + "\n\n" + prompts.CHAT_TASK.format(pack=pack_json(pack), plan=plan_txt, gaps=gaps,
-                                                                    log_rules=prompts.LOG_RULES)
+                                                                    log_rules=prompts.LOG_RULES,
+                                                                    consult_roles=consult_roles)
         messages = self._conversation(self.store.recent_chat(16) + [{"role": "user", "content": message}])
         result = await self.llm.json(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=4000)
         self.store.add_chat("user", message)
@@ -1034,6 +1142,9 @@ class Staff:
         self.add_team_note(result.get("team_note", ""), today)
         result["saved_progress"] = self.record_progress(result.get("goal_progress") or [], today)
         result["log_saved"] = self.apply_log(result.get("log") or [], today, "chat")
+        c = result.get("consult") or {}
+        if c.get("role"):
+            self.queue_consult(c["role"], c.get("reason") or message)
         if result.get("asked_about"):
             self.mark_gap_asked(result["asked_about"], today)
         if result["profile_note"].strip():

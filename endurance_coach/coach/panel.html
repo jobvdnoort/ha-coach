@@ -96,7 +96,7 @@
   .hint { font-size: 12.5px; color: var(--muted); margin: 2px 0 0; line-height: 1.4; }
   label.field { display: block; margin-top: 10px; font-size: 14px; }
   label.field > span { display: block; margin-bottom: 4px; }
-  .field input[type=text], .field input[type=password], .field input[type=number], .field input[type=time], .field select {
+  .field input[type=text], .field input[type=password], .field input[type=number], .field input[type=time], .field select, #team_add {
     width: 100%; font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--bg); color: var(--text);
   }
@@ -104,6 +104,12 @@
   .checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .checks label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px;
                   border: 1px solid var(--border); background: var(--bg); font-size: 14px; cursor: pointer; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px;
+          border: 1px solid var(--border); background: var(--bg); font-size: 14px; }
+  #team_add { width: auto; flex: 1; min-width: 0; }
+  .chip.muted { opacity: .7; }
+  .chip .x { border: 0; background: none; color: inherit; cursor: pointer; font-size: 13px; padding: 0 2px; opacity: .7; }
+  .chip .x:hover { opacity: 1; }
   .switch { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; cursor: pointer; }
   .inline { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
   .small-btn { font: inherit; font-size: 13.5px; padding: 7px 12px; border-radius: 10px; cursor: pointer;
@@ -175,7 +181,10 @@ const T = {
           aiNoShared: "There's no shared AI key: fill in your own key.", provider: "Provider", aiKey: "API key", level: "Level",
           levelHint: "recommended = best for coaching at a fair price; cheaper/cheapest = less thorough plans.",
           coach: "Coach", language: "Language", timezone: "Timezone", tzAuto: "auto (Home Assistant's)",
-          team: "Your team", teamHint: "The head coach is always there.",
+          team: "Fixed staff", teamHint: "The head coach is always there. These coaches join every weekly meeting; fewer coaches = cheaper meetings.",
+          add: "+ Add", remove: "Remove",
+          onCall: "On call", onCallHint: "Coaches who aren't on the fixed staff. The head coach brings them in only when there's a reason: a niggle → recovery coach, a dip → mental coach, a race coming up → nutrition coach.",
+          onDemand: "The head coach may bring in coaches on call", onCallNone: "Everyone is on the fixed staff.",
           notify: "Notifications", notifyHint: "A notification on your phone (Home Assistant app) when the coach writes and you're not in the chat.",
           device: "Phone", none: "— no notifications —", testNotify: "Send a test", notifyOk: "✓ Sent", notifyBad: "✗ Didn't work",
           noDevices: "No phones with the Home Assistant app found. Install the app and log in, then reload this page.",
@@ -220,7 +229,10 @@ const T = {
           aiNoShared: "Er is geen gedeelde AI-sleutel: vul je eigen sleutel in.", provider: "Aanbieder", aiKey: "API-sleutel", level: "Niveau",
           levelHint: "recommended = beste voor coaching tegen een redelijke prijs; cheaper/cheapest = minder grondige plannen.",
           coach: "Coach", language: "Taal", timezone: "Tijdzone", tzAuto: "auto (die van Home Assistant)",
-          team: "Je team", teamHint: "De hoofdcoach is er altijd.",
+          team: "Vaste staf", teamHint: "De hoofdcoach is er altijd. Deze coaches zitten bij elke weekmeeting; minder coaches = goedkopere meetings.",
+          add: "+ Toevoegen", remove: "Verwijderen",
+          onCall: "Op afroep", onCallHint: "Coaches die niet in de vaste staf zitten. De hoofdcoach schakelt ze alleen in als er een reden is: een pijntje → herstelcoach, een dip → mentale coach, een wedstrijd in zicht → voedingscoach.",
+          onDemand: "De hoofdcoach mag coaches op afroep inschakelen", onCallNone: "Iedereen zit in de vaste staf.",
           notify: "Meldingen", notifyHint: "Een melding op je telefoon (Home Assistant-app) als de coach schrijft en je niet in de chat zit.",
           device: "Telefoon", none: "— geen meldingen —", testNotify: "Stuur een test", notifyOk: "✓ Verstuurd", notifyBad: "✗ Lukte niet",
           noDevices: "Geen telefoons met de Home Assistant-app gevonden. Installeer de app en log in, en laad deze pagina opnieuw.",
@@ -241,11 +253,12 @@ const T = {
           levels: { "recommended": "aanbevolen", "most capable": "sterkste", "cheaper": "goedkoper", "cheapest": "goedkoopst" },
           reviewOpts: { "session by session": "training voor training", "all at once": "alles tegelijk" },
           roles: { analyst: "Sportwetenschapper", recovery: "Herstelcoach", nutrition: "Voedingscoach", swim: "Zwemcoach",
-                   bike: "Fietscoach", run: "Hardloopcoach", triathlon: "Triatloncoach", strength: "Kracht- en mobiliteitscoach",
+                   bike: "Fietscoach", run: "Hardloopcoach", strength: "Kracht- en mobiliteitscoach",
                    mental: "Mentale coach" },
         } },
 };
 let lang = (navigator.language || "en").toLowerCase().startsWith("nl") ? "nl" : "en";
+let teamSel = [];
 let rev = 0, ready = true, polling = null, view = "chat", user = "", missing = [], settingsData = null, firstLoad = true;
 const byId = new Map();
 const $ = (id) => document.getElementById(id);
@@ -454,8 +467,27 @@ function renderSettings(note) {
   box.append(h("fieldset", {}, h("legend", {}, s.coach), h("div", { class: "grid2" },
     field(s.language, select("co_lang", c.languages.map((l) => [l, l]), st.coach.language)),
     field(s.timezone, select("co_tz", c.timezones.map((z) => [z, z === "auto" ? s.tzAuto : z]), st.coach.timezone)))));
-  box.append(h("fieldset", {}, h("legend", {}, s.team), h("p", { class: "hint" }, s.teamHint),
-    checks("team", c.roles.map((r) => [r.id, `${r.emoji} ${(s.roles || {})[r.id] || r.title}`]), st.team)));
+  teamSel = c.roles.map((r) => r.id).filter((id) => st.team.includes(id));
+  const roleName = (r) => `${r.emoji} ${(s.roles || {})[r.id] || r.title}`;
+  const teamBox = h("div", {}), callBox = h("div", {});
+  const drawTeam = () => {
+    teamBox.innerHTML = ""; callBox.innerHTML = "";
+    const inTeam = c.roles.filter((r) => teamSel.includes(r.id)), rest = c.roles.filter((r) => !teamSel.includes(r.id));
+    teamBox.append(h("div", { class: "checks" }, inTeam.map((r) => h("span", { class: "chip" }, roleName(r),
+      inTeam.length < 2 ? null : h("button", { type: "button", class: "x", title: s.remove, "aria-label": s.remove,
+        onclick: () => { teamSel = teamSel.filter((x) => x !== r.id); drawTeam(); } }, "✕")))));
+    if (rest.length) {
+      const pick = select("team_add", rest.map((r) => [r.id, roleName(r)]), rest[0].id);
+      teamBox.append(h("div", { class: "inline" }, pick, h("button", { type: "button", class: "small-btn",
+        onclick: () => { teamSel.push(pick.value); drawTeam(); } }, s.add)));
+    }
+    callBox.append(rest.length ? h("div", { class: "checks" }, rest.map((r) => h("span", { class: "chip muted" }, roleName(r))))
+                               : h("p", { class: "hint" }, s.onCallNone));
+  };
+  drawTeam();
+  box.append(h("fieldset", {}, h("legend", {}, s.team), h("p", { class: "hint" }, s.teamHint), teamBox));
+  box.append(h("fieldset", {}, h("legend", {}, s.onCall), h("p", { class: "hint" }, s.onCallHint), callBox,
+    sw("on_demand", s.onDemand, st.on_demand !== false)));
 
   // notifications
   const nStatus = h("span", { class: "status" });
@@ -518,7 +550,7 @@ async function save(status) {
   const out = {
     intervals: { api_key: val("iv_key"), athlete_id: val("iv_id"), write_notes: on("iv_notes") },
     coach: { language: val("co_lang"), timezone: val("co_tz") },
-    team: checked("team"), meeting_days: checked("meeting_days"), wellbeing_days: checked("wellbeing_days"),
+    team: teamSel, on_demand: on("on_demand"), meeting_days: checked("meeting_days"), wellbeing_days: checked("wellbeing_days"),
     planning: { meeting_time: val("pl_meeting"), long_session_minutes: val("pl_long"), morning_time: val("pl_morning"),
                 missed_check_time: val("pl_missed"), wellbeing_time: val("pl_wellbeing"), reminder_hours: val("pl_reminder"),
                 plan_review: val("pl_review"), poll_minutes: val("pl_poll") },

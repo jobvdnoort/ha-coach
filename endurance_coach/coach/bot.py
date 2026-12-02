@@ -1004,6 +1004,7 @@ class CoachBot:
             if pending:
                 reply, done = await self.staff.handle_checkin(pending["id"], text, pending["state"] == "followup")
                 await self.send(bot, reply + ("\n\n" + self.t("📝 Saved to your training log.") if done else ""))
+                await self.run_consults(bot)
                 if done:
                     await self.after_checkin(bot, pending)
                 return
@@ -1015,6 +1016,7 @@ class CoachBot:
                                                      m=p["measurement"]))
             if result.get("log_saved"):
                 await self.send(bot, self.staff.log_confirmation(result["log_saved"]))
+            await self.run_consults(bot)
             if (result.get("new_goal") or "").strip():
                 await self.add_goals_from_text(bot, result["new_goal"], announce_only=True)
             if result.get("restore_calendar"):
@@ -1290,6 +1292,25 @@ class CoachBot:
             else:
                 await self.send(bot, self.t("I couldn't find anything for the logbook in that."))
         await self.send_log(bot)
+        await self.run_consults(bot)
+
+    async def run_consults(self, bot) -> None:
+        """Coaches the head coach brought in give their advice, right after the message that gave the reason."""
+        for q in self.staff.take_consults(self.today()):
+            r = roles.ROLES[q["role"]]
+            title = self.t(r.title)
+            title = title[0].lower() + title[1:]
+            await self.send(bot, f"{r.emoji} " + self.t("I'm asking the {title} about this…", title=title))
+            await self.typing(bot)
+            try:
+                advice = await self.staff.consult(q["role"], q["reason"], self.today(), q["key"])
+            except Exception:
+                log.exception("Asking the %s failed", q["role"])
+                await self.send(bot, self.t("⚠️ The {title} couldn't be reached right now; I'll keep an eye on it myself.",
+                                            title=title))
+                continue
+            if advice:
+                await self.send(bot, f"{r.emoji} " + self.t("Advice from the {title}:", title=title) + "\n\n" + advice)
 
     async def cmd_races(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         arg = update.message.text.partition(" ")[2].strip()
@@ -1419,6 +1440,10 @@ class CoachBot:
                 lines.append(f"  {sport}: {v['sessions']}× · {v['hours']} h · {v['km']} km")
         else:
             lines.append("\n" + self.t("No training logged yet this week."))
+        asked = self.staff.consults_this_week(today)
+        if asked:
+            lines.append("\n" + self.t("Coaches on call this week") + ": " + ", ".join(
+                f"{roles.ROLES[r].emoji} {self.t(roles.ROLES[r].title)} {n}×" for r, n in asked.items() if r in roles.ROLES))
         await self.send(ctx.bot, "\n".join(lines))
 
     async def cmd_profile(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:

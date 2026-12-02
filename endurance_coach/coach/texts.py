@@ -257,6 +257,16 @@ NL = {
     "Goal reached: {title}. Well done!": "Doel behaald: {title}. Goed gedaan!",
     "Saved for your goal \"{title}\": {m}": "Opgeslagen bij je doel \"{title}\": {m}",
     "Fitness": "Fitheid", "Fatigue": "Vermoeidheid", "Form": "Vorm", "sleep": "slaap",
+    # coaches on call
+    "Sports scientist": "Sportwetenschapper", "Recovery coach": "Herstelcoach", "Nutrition coach": "Voedingscoach",
+    "Swim coach": "Zwemcoach", "Bike coach": "Fietscoach", "Run coach": "Hardloopcoach",
+    "Strength & mobility coach": "Kracht- en mobiliteitscoach", "Mental coach": "Mentale coach",
+    "I'm asking the {title} about this…": "Ik leg het even voor aan de {title}…",
+    "Advice from the {title}:": "Advies van de {title}:",
+    "⚠️ The {title} couldn't be reached right now; I'll keep an eye on it myself.":
+        "⚠️ De {title} is nu even niet bereikbaar; ik houd het zelf in de gaten.",
+    "Joining as a guest: {title}": "Schuift aan als gast: {title}",
+    "Coaches on call this week": "Coaches op afroep deze week",
 }
 
 
