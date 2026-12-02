@@ -40,6 +40,9 @@ PROVIDERS: dict[str, dict] = {
         "label": "Mistral",
         "base_url": "https://api.mistral.ai/v1",
         "reasoning": False,
+        # Mistral's large model may think before it answers, without a reasoning_effort setting. Thinking counts
+        # towards the limit: without room for it, a short answer comes back empty. Unused tokens cost nothing.
+        "thinking_headroom": 16000,
         "max_tokens_field": "max_tokens",
         "models": {
             "recommended": ("mistral-large-latest", 0.70, 2.10),

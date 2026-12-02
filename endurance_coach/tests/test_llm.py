@@ -46,7 +46,7 @@ def test_json_request(provider, url, max_field, reasoning):
     assert body["messages"] == [{"role": "system", "content": "You are the coach."},
                                 {"role": "user", "content": "Hi\n\nthere"}]
     assert body["response_format"]["type"] == "json_schema" and body["response_format"]["json_schema"]["schema"] == SCHEMA
-    assert body[max_field] == (20000 if reasoning else 4000)
+    assert body[max_field] == (20000 if reasoning else 20000 if provider == "mistral" else 4000)
     assert ("reasoning_effort" in body) == reasoning
 
 
@@ -89,3 +89,17 @@ def test_empty_answer_is_retried_once(monkeypatch):
     with pytest.raises(LLMError, match="empty answer"):
         asyncio.run(llm.text("sys", [{"role": "user", "content": "x"}]))
     assert len(calls) == 2
+
+
+def test_an_answer_cut_off_by_thinking_gets_more_room(monkeypatch):
+    """Mistral's large model thinks first: with too little room the answer comes back empty (finish_reason length)."""
+    async def no_wait(seconds):
+        pass
+    monkeypatch.setattr("coach.llm.asyncio.sleep", no_wait)
+    limits = []
+
+    def handler(request):
+        limits.append(json.loads(request.content)["max_tokens"])
+        return answer("", "length") if len(limits) == 1 else answer("hoi")
+    assert asyncio.run(fake("mistral", handler).text("sys", [{"role": "user", "content": "x"}], max_tokens=1000)) == "hoi"
+    assert limits == [17000, 34000]

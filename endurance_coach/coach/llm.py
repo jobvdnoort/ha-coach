@@ -20,6 +20,10 @@ class LLMError(RuntimeError):
 class _Transient(LLMError):
     """A failure that's worth one more try: an empty answer, a server error or a timeout."""
 
+    def __init__(self, message: str, cut: bool = False):
+        super().__init__(message)
+        self.cut = cut  # the answer ran out of tokens: the next try gets more room
+
 
 class LLM:
     def __init__(self, api_key: str, model: str):
@@ -102,7 +106,9 @@ class OpenAICompatibleLLM:
             except _Transient as e:
                 if attempt == 2:
                     raise LLMError(str(e)) from e
-                log.warning("%s (trying once more)", e)
+                if e.cut:  # double the whole room, thinking included
+                    max_tokens = max_tokens * 2 + self.spec.get("thinking_headroom", 0)
+                log.warning("%s (trying once more%s)", e, ", with more room" if e.cut else "")
                 await asyncio.sleep(2)
 
     async def _complete_once(self, system: str, messages: list[dict], effort: str, max_tokens: int,
@@ -115,6 +121,8 @@ class OpenAICompatibleLLM:
         if self.spec["reasoning"]:
             body["reasoning_effort"] = effort
             max_tokens += 16000  # thinking tokens count towards the limit
+        else:
+            max_tokens += self.spec.get("thinking_headroom", 0)
         body[self.spec["max_tokens_field"]] = max_tokens
         if response_format:
             body["response_format"] = response_format
@@ -144,7 +152,8 @@ class OpenAICompatibleLLM:
         if isinstance(content, list):
             content = self._flatten(content)
         if not content:
-            raise _Transient(f"{self.name} returned an empty answer, please try again.")
+            raise _Transient(f"{self.name} returned an empty answer, please try again.",
+                             cut=choice.get("finish_reason") == "length")
         return content.strip()
 
     async def text(self, system: str, messages: list[dict], effort: str = "medium", max_tokens: int = 8000) -> str:
