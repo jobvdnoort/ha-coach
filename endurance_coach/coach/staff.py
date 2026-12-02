@@ -823,6 +823,21 @@ class Staff:
             return None
         return f["question"]
 
+    async def recheck_follow_up(self, question: str, asked: float) -> str:
+        """A planned question can be overtaken by what the athlete said since (e.g. the check-in after the session
+        already told how it went). Then it's dropped or turned into what is really still open."""
+        if not self.store.athlete_spoke_since(asked):
+            return question
+        task = prompts.FOLLOW_UP_RECHECK_TASK.format(question=question, language=self.language)
+        messages = self._conversation(self.store.recent_chat(16) + [{"role": "user", "content": task}])
+        try:
+            result = await self.llm.json(self.system(), messages, prompts.FOLLOW_UP_RECHECK_SCHEMA,
+                                         effort="low", max_tokens=1000)
+        except Exception:
+            log.warning("Re-checking the follow-up question failed; not asking it", exc_info=True)
+            return ""
+        return (result.get("question") or "").strip()
+
     @staticmethod
     def _clean_workouts(workouts: list[dict], start: date, end: date) -> list[dict]:
         ok = []
@@ -1222,6 +1237,9 @@ class Staff:
         done = not followup
         self.store.set_activity_state(act_id, "done" if done else "followup",
                                       checkin_json=json.dumps(stored, ensure_ascii=False), followup_question=followup)
+        # The head coach should know what was said in the check-in (and not ask "how did it go?" later).
+        self.store.add_chat("user", message)
+        self.store.add_chat("assistant", result["reply"] + (f"\n\n{followup}" if followup else ""))
         if done:
             await self._write_note(a, stored)
         return result["reply"], done

@@ -135,6 +135,9 @@ def test_checkin_lesson(c):
     assert done and reply.endswith("📓 In je logboek: Gels op lange runs (nieuw)")
     assert "log" not in json.loads(c.store.activity("a2")["checkin_json"])
     assert c.store.log_entries()[0]["status"] == "lesson"
+    # the head coach sees the check-in in the conversation, so a later question doesn't ignore it
+    assert [m["role"] for m in c.store.recent_chat(2)] == ["user", "assistant"]
+    assert "maag was van slag" in c.store.recent_chat(2)[0]["content"]
 
 
 def test_morning_checkin_asks_about_active_injury(c):

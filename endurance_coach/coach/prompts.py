@@ -431,6 +431,17 @@ in the athlete's language in follow_up.question, and follow_up.when = "later_tod
 "tomorrow" (tomorrow morning). Only when the answer really matters for the plan or their health, and not when you just
 asked the same thing. Otherwise leave both empty."""
 
+FOLLOW_UP_RECHECK_TASK = """Earlier today you planned to ask the athlete this question about now:
+"{question}"
+Since you planned it, the athlete has talked with you (the conversation above, check-ins after training included).
+Is the question still worth asking? If what you wanted to know has already been answered, don't ask it again: leave
+question empty. Only if something important is still open (e.g. how a niggle or their body feels a while after the
+session, when that wasn't said yet) ask that instead: one short, friendly question in {language} that builds on what
+they already told you and doesn't make it look like you forgot it. When in doubt, leave it empty."""
+
+FOLLOW_UP_RECHECK_SCHEMA = {"type": "object", "properties": {"question": {"type": "string"}},
+                            "required": ["question"], "additionalProperties": False}
+
 FOLLOW_UP = {"type": "object", "properties": {
     "question": {"type": "string"}, "when": {"type": "string", "enum": ["", "later_today", "tomorrow"]}},
     "required": ["question", "when"], "additionalProperties": False}
