@@ -250,3 +250,14 @@ def test_accept_saves_like_the_panel_and_starts_the_first_meeting(tmp_path, monk
     assert sup.saved["planning"]["morning_time"] == "08:00"  # the rest stays
     assert hub.coaches["owner"].cfg.team == ["run", "mental"]
     assert meetings == [True]
+
+
+def test_photo_or_video_is_reserved_for_the_form_analyst(tmp_path):
+    from types import SimpleNamespace
+    from coach import roles
+    c = make_coach(tmp_path, intervals_key="iv")
+    assert "form" not in roles.ROLES and "form" not in c.staff.on_call() and "form" not in config.ROLES
+    update = SimpleNamespace(message=SimpleNamespace(caption="mijn squat"))
+    run(c.on_media(update, SimpleNamespace(bot=c.bot)))
+    assert texts(c)[-1].startswith("🎥 Dank je! Foto's en video's bekijken")
+    assert c.store.messages_since(0)[0]["text"] == "📎 mijn squat"

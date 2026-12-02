@@ -21,6 +21,7 @@ class Role:
     when: str  # when the head coach brings this coach in on call
     sport: str = ""  # the sport module this coach belongs to
     fixed: bool = True  # can be on the fixed staff (False: only on call)
+    media_only: bool = False  # only started by a photo or video the athlete sends, never by the head coach
 
 
 @dataclass(frozen=True)
@@ -99,10 +100,16 @@ matters). Max 150 words.""",
          "a question about strength training or exercises, or a recurring niggle that strength work could help", sport="strength"),
 )
 
+# Reserved: started only when the athlete sends a photo or video (squat, swim stroke, bike position). The analysis
+# itself comes in a later version; until then the athlete is asked to describe it in words.
+FORM = Role("form", "Form & video analyst", "🎥", "technique from photos and videos (squat, swim stroke, bike position)",
+            "", "the athlete sends a photo or video", fixed=False, media_only=True)
+
 # Order as shown in the settings (and as in the team list of earlier versions).
 ROLES: dict[str, Role] = {r.id: r for r in (SPECIALISTS[0], SPECIALISTS[1], SPECIALISTS[2], *SPORT_COACHES,
                                             SPECIALISTS[3])}
 FIXED_ROLES = [r.id for r in ROLES.values() if r.fixed]
+MEDIA_ROLES: dict[str, Role] = {FORM.id: FORM}
 
 # Roles of earlier versions. Still accepted in stored settings (Home Assistant refuses options with an unknown value),
 # ignored when loading, and still shown in the minutes of old meetings.
@@ -115,6 +122,8 @@ def title_emoji(role: str) -> tuple[str, str] | None:
     """Title and emoji of a role, also for roles of earlier versions (minutes of old meetings)."""
     if role in ROLES:
         return ROLES[role].title, ROLES[role].emoji
+    if role in MEDIA_ROLES:
+        return MEDIA_ROLES[role].title, MEDIA_ROLES[role].emoji
     return LEGACY_ROLES.get(role)
 
 

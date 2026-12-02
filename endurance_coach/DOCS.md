@@ -2,11 +2,11 @@
 
 🇳🇱 **Nederlands?** Lees de [Nederlandse handleiding op GitHub](https://github.com/jobvdnoort/ha-coach/blob/main/endurance_coach/DOCS.nl.md).
 
-Endurance Coach is your own AI coaching staff for swimming, cycling and running. A head coach and specialists follow your training in intervals.icu, ask after every session how it went, meet once a week and plan your next week with you. You talk to your coach in **Coach** in the Home Assistant sidebar (also in the Home Assistant app on your phone), and if you like in **Telegram** too.
+Endurance Coach is your own AI coaching staff for swimming, cycling, running and strength. A head coach and specialists follow your training in intervals.icu, ask after every session how it went, meet once a week and plan your next week with you. You talk to your coach in **Coach** in the Home Assistant sidebar (also in the Home Assistant app on your phone), and if you like in **Telegram** too.
 
 <img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/chat.png" alt="The Coach panel in Home Assistant" width="360">
 
-**Contents:** [What you need](#what-you-need) · [Installation, step by step](#installation-step-by-step) · [The intake](#the-intake-getting-to-know-you) · [How it works](#how-it-works-week-by-week) · [Goals](#goals) · [Logbook](#logbook-kept-for-years) · [Several users](#several-users) · [Settings](#settings) · [Commands](#commands) · [Troubleshooting](#troubleshooting)
+**Contents:** [What you need](#what-you-need) · [Installation, step by step](#installation-step-by-step) · [The intake](#the-intake-getting-to-know-you) · [Your team](#your-team-fixed-staff-and-coaches-on-call) · [How it works](#how-it-works-week-by-week) · [Goals](#goals) · [Logbook](#logbook-kept-for-years) · [Several users](#several-users) · [Settings](#settings) · [Commands](#commands) · [Troubleshooting](#troubleshooting)
 
 ## What you need
 
@@ -75,7 +75,7 @@ Leave **Telegram** empty for now. Click **Save**. The other settings can stay as
 3. Click **Start**. After a few seconds the **Log** tab shows `Coach panel listening on port 8099`.
 
 ### Step 6: Meet your coach
-Click **Coach** in the Home Assistant sidebar (on your phone: the menu ☰ in the Home Assistant app). Your coach says hello and starts the **intake** right away: a first conversation, like with a new coach. Just answer in your own words.
+Click **Coach** in the Home Assistant sidebar (on your phone: the menu ☰ in the Home Assistant app). Your head coach says hello and starts the **intake** right away: a short first conversation, like with a new coach. Just answer in your own words. At the end the head coach proposes your team; tap **✅ Start like this** or **✏️ Adjust**.
 
 ![The Coach panel on a computer](https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/chat-desktop.png)
 
@@ -88,7 +88,7 @@ So you know when your coach asks something (e.g. how your training went):
 3. Tap **Send a test**: a notification should appear on your phone.
 4. Scroll down and tap **Save**.
 
-<img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/team-notifications.png" alt="Choosing your coaches and your phone for notifications" width="360">
+<img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/team-notifications.png" alt="Your fixed staff, the coaches on call and your phone for notifications" width="360">
 
 You get a notification when the coach writes while you're not in the chat. Tap it to open the chat. While you're in the chat or just wrote something, there's no notification, and during a meeting you don't get one per message.
 
@@ -116,21 +116,47 @@ Want to talk to your coach in Telegram too? It's the same conversation as in Hom
 Something not working? Look at the **Log** tab, and at **⚙️ Settings**: it shows what's still missing. See also [Troubleshooting](#troubleshooting).
 
 ## The intake: getting to know you
-On first start the head coach opens an **intake conversation**, like a first meeting with a new coach. It has already looked at your last 12 months in intervals.icu and asks about what it sees. It covers:
+On first start only the **head coach** talks to you, in a short **intake conversation** (usually 4 to 6 messages), like a first meeting with a new coach. If intervals.icu is already connected, the head coach has looked at your last 12 months and asks about what it sees. It covers:
 
-1. **Health** (most important): the 7 standard **PAR-Q** health questions (answer "all no" or the numbers that are yes), pains, earlier injuries or operations, medical conditions (heart, asthma, diabetes, blood pressure, joints) and medication that affects your heart rate or recovery (e.g. beta blockers).
-2. **Goals and motivation**: what you want to achieve and by when, why it matters to you, and what worked or didn't before.
-3. **Experience and preferences**: your sport history, current level, which kinds of training you enjoy and which you don't.
-4. **Lifestyle and recovery**: desk or physical work, sleep, stress, eating habits, allergies and diet wishes.
-5. **Practical**: days per week and minutes per session, your weekly template, where you train and what you have (gym, pool, home trainer), and how often and how you want contact.
+1. **Health** (most important): the 7 standard **PAR-Q** health questions (answer "all no" or the numbers that are yes). With a "yes", a heart condition or medication that affects your heart rate (e.g. beta blockers), the coach asks whether a doctor has cleared you.
+2. **Goal and sports**: what you want to achieve and by when, why it matters to you, and which sports you do (swimming, cycling, running, strength).
+3. **Time**: hours per week, which days, minutes per session, and sessions that are always on the same day.
+4. **Data**: what you record your training with (intervals.icu, a watch, power meter, heart-rate strap, sleep or HRV).
+5. **Points of attention**: sleep, niggles and earlier injuries, nutrition (habits, allergies, stomach issues).
+6. **Guidance**: how much you want: **light** (a weekly plan and little else), **normal** or **close** (more check-ins and follow-ups, a bigger team), and how direct your coach may be.
 
-You can skip any question. After the intake the whole staff reviews your **last two months against your 12-month history** and sends a **baseline assessment**: where you stand, what's going well (and should stay), what limits you, whether your goals are realistic, and your first plan.
+<img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/intake.png" alt="The intake by the head coach, with the proposal for your team" width="360">
+
+You can skip any question. The rest (your sport history, what you enjoy, work and stress, where you train) the coach asks later, one thing at a time.
+
+**Your team.** At the end the head coach proposes your **fixed staff**, with a reason per coach, and the guidance you chose. Tap **✅ Start like this** and it's saved in your settings (like saving ⚙️ Settings yourself), or **✏️ Adjust** to change it under ⚙️ Settings → Fixed staff. Light guidance = a morning question on Mondays and no reminders; normal = Monday and Thursday, a reminder after 3 hours; close = Monday, Wednesday and Friday, a reminder after 2 hours. You can change all of this later.
+
+**Not connected to intervals.icu yet?** The intake can start anyway. Connect intervals.icu under ⚙️ Settings (never paste a key in the chat); once that works, the head coach reads your history.
+
+After the intake (and once intervals.icu is connected) the whole staff reviews your **last two months against your 12-month history** and sends a **baseline assessment**: where you stand, what's going well (and should stay), what limits you, whether your goals are realistic, and your first plan. Didn't answer the team proposal? Then the staff starts the next morning anyway, with the team as it is.
 
 **Missing something?** The coach checks your profile against these topics. What's missing, it asks later: one thing at a time, health first, in a morning check-in or when it fits in a conversation, and not more than once every few days. Want to fill it in at once? Ask the coach: "What do you still want to know about me?".
 
 Is a PAR-Q answer "yes", do you have a heart condition or medication that affects your heart rate or blood pressure, and has no doctor cleared you yet? Then the staff keeps the intensity low and the coach advises you to see a doctor first. With beta blockers you get no heart-rate targets.
 
-`/intake` redoes the intake (your profile is then replaced; goals, races, fixed sessions and your logbook stay). `/profile <text>` adds something later.
+`/intake` redoes the intake (your profile is then replaced; goals, races, fixed sessions and your logbook stay). `/profile <text>` adds something later. `/team` asks the head coach for a new team proposal.
+
+## Your team: fixed staff and coaches on call
+The **head coach** is always there and doesn't depend on a sport. It guards your goals, the season plan and the training phase, the balance between your sports and between training and life, and brings in specialists. When your goal combines sports (a triathlon, duathlon…) it also takes care of race-specific work and bricks; there's no separate triathlon coach anymore.
+
+| Coach | Field |
+|---|---|
+| 📊 Sports scientist (`analyst`) | load, trends, thresholds, compliance |
+| 😴 Recovery coach (`recovery`) | HRV, sleep, fatigue, how you feel, niggles and injuries (physio questions), mobility |
+| 🍌 Nutrition coach (`nutrition`) | daily food, fuelling during sessions, race nutrition |
+| 🧠 Mental coach (`mental`) | motivation, stress, race nerves, balance with life |
+| 🏊 🚴 🏃 🏋️ Swim, bike, run and strength coaches | each sport in detail |
+
+- **Fixed staff**: the coaches you choose (or that the head coach proposed). They join **every weekly meeting**. Fewer coaches = cheaper meetings.
+- **On call**: all other coaches. They don't join the weekly meeting, but the head coach brings them in when there's a concrete reason. In the chat (a cramping calf → recovery coach, a dip → mental coach, a question about swim technique → swim coach), when something new goes into your logbook (an injury or illness → recovery coach, a period of stress → mental coach), and as a **guest in the weekly meeting** (an A or B race within three weeks → nutrition coach). You first see "😴 I'm asking the recovery coach about this…", then **"Advice from the recovery coach: …"**. The whole staff sees that advice from then on.
+- Costs stay low: a coach on call is asked at most once a day, and never twice for the same logbook item. `/status` shows how often this week. Don't want it? Turn off **⚙️ Settings → On call → The head coach may bring in coaches on call**.
+
+Sports are modules: swim, bike, run and strength now; others (e.g. Hyrox) can be added later. A **form & video analyst** is coming: send a photo or video in Telegram (your squat, swim stroke, bike position) and for now the coach asks you to describe it in words.
 
 ## How it works, week by week
 
@@ -140,7 +166,9 @@ Is a PAR-Q answer "yes", do you have a heart condition or medication that affect
 - **Morning check-in**: on the set days the head coach starts a short conversation ("how do the legs feel after Sunday?"). Everything you share (bad sleep, a busy week, a niggle) reaches the whole team.
 - **Evening check**: in the evening the coach looks whether today's sessions were done. If not, it asks if everything is OK. Say e.g. "move it to tomorrow" and it makes an adjusted plan for you.
 - **Reminder**: no answer to a check-in? The coach asks once more a few hours later. Never at night.
-- **Weekly meeting**: after your long session on a meeting day the team meets. No long session? Then on the last meeting day at the meeting time. You get a review and a plan for next week.
+- **Weekly meeting**: after your long session on a meeting day the fixed staff meets (plus a coach on call as a guest when there's a reason). No long session? Then on the last meeting day at the meeting time. You get a review and a plan for next week.
+- **Mid-week**: `/meeting` while your plan still runs is a check by the head coach: how is your week going, the plan stays, at most one proposed change.
+- **Follow-up questions**: when the head coach misses something it needs (how your calf feels after today's run), it may ask you later that day or the next morning. Never at night, at most one open question, and not in the middle of a check-in.
 - **Going through the plan**: the coach shows the sessions one at a time. Say "ok" (or tap ✅ OK) and the session goes straight into your intervals.icu calendar, as a structured workout for your watch. Ask a question or say what you'd like different ("10 minutes shorter", "can this be on Thursday?") and you get an adjusted version. "The rest is fine too" puts the remaining sessions in at once. Nothing goes on or comes off your calendar without your approval: an approved session only replaces the earlier version of that same session (same day, same sport). If sessions from your previous plan are left over, the coach asks whether to keep them. `/restore` (or just "put my sessions back") puts back what the coach replaced.
 - **Changing a plan**: always possible, also when it's already in your calendar. Just say it ("no Wednesday this week"), use `/change <what>`, or tap **✏️ Change this plan**. On approval the old sessions from today on are replaced; past days stay.
 
@@ -202,9 +230,9 @@ Everyone in the household with their own Home Assistant account can get their ow
 
 **Your partner:**
 1. Needs their own **intervals.icu** account and key (step 1).
-2. Opens **Coach** in the sidebar. The first time, the settings open with a welcome.
-3. Pastes the intervals.icu **API key**, taps **Test connection**, chooses the AI key (shared or their own), language, coaches and a phone for notifications, and taps **Save**.
-4. The coach says hello in the chat and starts the intake.
+2. Opens **Coach** in the sidebar. With a shared AI key the head coach starts the intake right away in the chat. Without one, the settings open first with a welcome.
+3. Under **⚙️ Settings**: pastes the intervals.icu **API key**, taps **Test connection**, chooses the AI key (shared or their own), language and a phone for notifications, and taps **Save**. The fixed staff follows from the head coach's proposal after the intake.
+4. Once intervals.icu is connected, the staff makes the first assessment and plan.
 
 <img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/setup.png" alt="A new user's first-time setup" width="360">
 
@@ -227,7 +255,8 @@ Every setting also has a short explanation on the Configuration tab itself. Ever
 | **Telegram** (optional) | Bot token, Chat ID | See step 9. Empty = only through Home Assistant. |
 | **Coach** | Language | English, Nederlands, Deutsch, Français, Español or Italiano. The coaches write in it; in Dutch the buttons, calendar notes and dates are Dutch too. |
 | | Timezone | `auto` = the timezone of Home Assistant. |
-| **Team** | | Your coaches: `analyst` (sports scientist), `recovery`, `nutrition`, `swim`, `bike`, `run`, `triathlon`, `strength` (strength & mobility), `mental`. The head coach is always there. Fewer coaches = cheaper meetings. |
+| **Fixed staff** (`team`) | | The coaches in every weekly meeting: `analyst` (sports scientist), `recovery`, `nutrition`, `swim`, `bike`, `run`, `strength` (strength & mobility), `mental`. The head coach is always there. Fewer coaches = cheaper meetings. (`triathlon` is still accepted from older versions, but no longer used: the head coach does that now.) |
+| **Coaches on call** (`on_demand`) | | On (default): the head coach may bring in the other coaches when there's a reason. Off: only the fixed staff. |
 | **Meeting days** | | On these days the staff meets right after your long session (default Sat and Sun). |
 | **Morning check-in days** | | Mornings on which the head coach asks how you're doing (default Mon and Thu). Empty = off. |
 | **Planning** | Meeting time without a long session | No long session came in? Then the meeting starts on the last meeting day at this time (default 19:00). |
@@ -257,9 +286,10 @@ Commands work in the sidebar (the buttons above the text box, or type them) and 
 | `/fixed` | Your fixed weekly sessions; `/fixed <description>` adds one. |
 | `/status` | Fitness, fatigue, form and this week's volume. |
 | `/profile` | What the coach knows about you; `/profile <text>` adds something. |
-| `/meeting` | Hold the weekly meeting now (review + new plan). While your plan still has a few days to go (mid-week) it's a **check**: the team looks at how your week is going, your plan stays and at most you get a proposed change (✅ Change it / 👍 Keep it as it is). `/meeting new` makes a new plan anyway. |
+| `/meeting` | Hold the weekly meeting now (review + new plan). While your plan still has a few days to go (mid-week) it's a **check**: the head coach looks at how your week is going, your plan stays and at most you get a proposed change (✅ Change it / 👍 Keep it as it is). `/meeting new` makes a new plan anyway. |
 | `/checkin` | Check in on your latest training again. |
 | `/skip` | Skip the open check-in. |
+| `/team` | The head coach proposes your fixed staff, with ✅ Start like this / ✏️ Adjust. |
 | `/intake` | Redo the intake. |
 | `/help` | A short explanation of everything. |
 
@@ -268,16 +298,19 @@ Any other message goes to the head coach. While a check-in is open, your next me
 ## Updates and your data
 - Everything (profile, goals, logbook, plans, check-ins, the conversation) is stored in the app's data folder and included in Home Assistant **backups**. Other users' data is in a folder per person (`/data/athletes/`).
 - An **update** keeps your data and settings. When the layout of the settings changes, the app converts them by itself on the first start. To be safe, make a backup before an update.
+- From **1.2/1.3**: your coaches become your fixed staff, exactly as they were (without the triathlon coach, whose work the head coach took over). If you were already coached you get no new intake; `/team` gives a proposal if you'd like one.
 - **Uninstalling the app** also deletes your data. When you reinstall, restore a backup.
 
 ## Privacy and safety
 - Your data is stored locally in Home Assistant. For every question to the coach, the app sends the data it needs to the **AI provider** you chose: your training data and wellness from intervals.icu, your profile (including health information), your goals, your logbook and your messages. Read your provider's privacy policy.
+- Photos and videos you send in Telegram aren't downloaded or kept (the form & video analyst isn't there yet).
 - Telegram messages go through Telegram's servers. The chat in Home Assistant goes through your own Home Assistant (and through the cloud if you use one for remote access, e.g. Nabu Casa).
 - The coach is **not a doctor** and gives no medical advice. With pain, illness or doubt: see a doctor or physiotherapist.
 
 ## Troubleshooting
 - **The app doesn't start or stops right away**: look at the **Log** tab.
-- **The panel asks for settings**: fill in your intervals.icu key under ⚙️ Settings (and an AI key if it isn't shared).
+- **Security rating**: the app has its own AppArmor profile (rating 8). For now it only logs what it would block (in the host's log, with `profile=endurance_coach`), so it can't stop the app.
+- **The panel asks for settings**: fill in an AI key under ⚙️ Settings if it isn't shared. **"Connect intervals.icu"**: the head coach can talk already, but needs your intervals.icu key (⚙️ Settings) for everything with your training.
 - **"You don't have a coach yet"**: the administrator has to add your username under Configuration → Users → Other users.
 - **After the update the wrong person sees the existing conversation**: fill in your own username under Configuration → Users → You (the owner) and restart the app.
 - **"API key was rejected"**: the intervals.icu or AI provider key is wrong, or there's no credit.

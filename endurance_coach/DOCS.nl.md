@@ -2,11 +2,11 @@
 
 🇬🇧 **English?** The English guide is on the [Documentation tab of the app](https://github.com/jobvdnoort/ha-coach/blob/main/endurance_coach/DOCS.md).
 
-Endurance Coach is je eigen AI-coachingsteam voor zwemmen, fietsen en hardlopen. Een hoofdcoach en specialisten volgen je trainingen in intervals.icu, vragen na elke training hoe het ging, vergaderen één keer per week en maken met jou het plan voor de volgende week. Je praat met je coach via **Coach** in het zijmenu van Home Assistant (ook in de Home Assistant-app op je telefoon), en als je wilt ook via **Telegram**.
+Endurance Coach is je eigen AI-coachingsteam voor zwemmen, fietsen, hardlopen en kracht. Een hoofdcoach en specialisten volgen je trainingen in intervals.icu, vragen na elke training hoe het ging, vergaderen één keer per week en maken met jou het plan voor de volgende week. Je praat met je coach via **Coach** in het zijmenu van Home Assistant (ook in de Home Assistant-app op je telefoon), en als je wilt ook via **Telegram**.
 
 <img src="images/nl/chat.png" alt="Het Coach-paneel in Home Assistant" width="360">
 
-**Inhoud:** [Wat heb je nodig](#wat-heb-je-nodig) · [Installatie, stap voor stap](#installatie-stap-voor-stap) · [De intake](#de-intake-kennismaken) · [Zo werkt het](#zo-werkt-het-week-na-week) · [Doelen](#doelen) · [Logboek](#logboek-blijft-jaren-bewaard) · [Meerdere gebruikers](#meerdere-gebruikers) · [Instellingen](#instellingen) · [Commando's](#commandos) · [Problemen oplossen](#problemen-oplossen)
+**Inhoud:** [Wat heb je nodig](#wat-heb-je-nodig) · [Installatie, stap voor stap](#installatie-stap-voor-stap) · [De intake](#de-intake-kennismaken) · [Je team](#je-team-vaste-staf-en-coaches-op-afroep) · [Zo werkt het](#zo-werkt-het-week-na-week) · [Doelen](#doelen) · [Logboek](#logboek-blijft-jaren-bewaard) · [Meerdere gebruikers](#meerdere-gebruikers) · [Instellingen](#instellingen) · [Commando's](#commandos) · [Problemen oplossen](#problemen-oplossen)
 
 De tabs **Info** en **Documentatie** van de app in Home Assistant zijn in het Engels; de tab **Configuratie** is Nederlands als je Home Assistant in het Nederlands staat. Voor de coach zelf (de chat en ⚙️ Instellingen) kies je bij stap 4 **Nederlands**.
 
@@ -77,7 +77,7 @@ Laat **Telegram** voorlopig leeg. Klik op **Opslaan**. De andere instellingen ku
 3. Klik op **Starten**. Na een paar seconden staat op de tab **Logboek** van de app `Coach panel listening on port 8099`.
 
 ### Stap 6: Kennismaken met je coach
-Klik op **Coach** in het zijmenu van Home Assistant (op je telefoon: het menu ☰ in de Home Assistant-app). Je coach zegt hallo en begint meteen met de **intake**: een eerste gesprek, zoals met een nieuwe coach. Antwoord gewoon in je eigen woorden.
+Klik op **Coach** in het zijmenu van Home Assistant (op je telefoon: het menu ☰ in de Home Assistant-app). Je hoofdcoach zegt hallo en begint meteen met de **intake**: een kort eerste gesprek, zoals met een nieuwe coach. Antwoord gewoon in je eigen woorden. Aan het eind stelt de hoofdcoach je team voor; tik op **✅ Zo starten** of **✏️ Aanpassen**.
 
 ![Het Coach-paneel op een computer](images/nl/chat-desktop.png)
 
@@ -90,7 +90,7 @@ Zo weet je wanneer je coach iets vraagt (bijv. hoe je training ging):
 3. Tik op **Stuur een test**: er hoort een melding op je telefoon te verschijnen.
 4. Scroll naar beneden en tik op **Opslaan**.
 
-<img src="images/nl/team-notifications.png" alt="Je coaches en je telefoon voor meldingen kiezen" width="360">
+<img src="images/nl/team-notifications.png" alt="Je vaste staf, de coaches op afroep en je telefoon voor meldingen" width="360">
 
 Je krijgt een melding als de coach schrijft terwijl je niet in de chat zit. Tik erop en de chat gaat open. Zit je in de chat of heb je net iets geschreven, dan komt er geen melding, en tijdens een vergadering krijg je er niet één per bericht.
 
@@ -118,21 +118,47 @@ Wil je ook via Telegram met je coach praten? Het is hetzelfde gesprek als in Hom
 Werkt iets niet? Kijk op de tab **Logboek** van de app, en bij **⚙️ Instellingen**: daar staat wat er nog ontbreekt. Zie ook [Problemen oplossen](#problemen-oplossen).
 
 ## De intake: kennismaken
-Bij de eerste start begint de hoofdcoach een **intakegesprek**, zoals een eerste afspraak met een nieuwe coach. Hij heeft je laatste 12 maanden in intervals.icu al bekeken en vraagt door op wat hij ziet. Het gesprek gaat over:
+Bij de eerste start praat alleen de **hoofdcoach** met je, in een kort **intakegesprek** (meestal 4 tot 6 berichten), zoals een eerste afspraak met een nieuwe coach. Is intervals.icu al gekoppeld, dan heeft hij je laatste 12 maanden bekeken en vraagt hij door op wat hij ziet. Het gesprek gaat over:
 
-1. **Gezondheid** (het belangrijkst): de 7 standaard **PAR-Q**-gezondheidsvragen (antwoord "allemaal nee" of de nummers die "ja" zijn), pijntjes, eerdere blessures of operaties, aandoeningen (hart, astma, diabetes, bloeddruk, gewrichten) en medicijnen die je hartslag of herstel beïnvloeden (bijv. bètablokkers).
-2. **Doelen en motivatie**: wat je wilt bereiken en wanneer, waarom het belangrijk voor je is, en wat eerder wel of niet werkte.
-3. **Ervaring en voorkeuren**: je sportverleden, je huidige niveau, welke trainingen je leuk vindt en welke niet.
-4. **Leefstijl en herstel**: zittend of fysiek werk, slaap, stress, eetgewoonten, allergieën en dieetwensen.
-5. **Praktisch**: dagen per week en minuten per training, je weekschema, waar je traint en wat je hebt (sportschool, zwembad, fietstrainer), en hoe vaak en hoe je contact wilt.
+1. **Gezondheid** (het belangrijkst): de 7 standaard **PAR-Q**-gezondheidsvragen (antwoord "allemaal nee" of de nummers die "ja" zijn). Bij een "ja", een hartaandoening of medicijnen die je hartslag beïnvloeden (bijv. bètablokkers) vraagt de coach of een arts je groen licht heeft gegeven.
+2. **Doel en sporten**: wat je wilt bereiken en wanneer, waarom het belangrijk voor je is, en welke sporten je doet (zwemmen, fietsen, lopen, kracht).
+3. **Tijd**: uren per week, welke dagen, minuten per training, en trainingen die altijd op dezelfde dag zijn.
+4. **Data**: waarmee je je trainingen vastlegt (intervals.icu, een horloge, vermogensmeter, hartslagband, slaap of HRV).
+5. **Aandachtspunten**: slaap, pijntjes en eerdere blessures, voeding (gewoonten, allergieën, maagklachten).
+6. **Begeleiding**: hoeveel je wilt: **licht** (een weekplan en verder weinig), **normaal** of **intensief** (meer check-ins en vervolgvragen, een groter team), en hoe direct je coach mag zijn.
 
-Je mag elke vraag overslaan. Na de intake bekijkt het hele team je **laatste twee maanden tegen je historie van 12 maanden** en stuurt een **nulmeting**: waar je staat, wat goed gaat (en moet blijven), wat je beperkt, of je doelen realistisch zijn, en je eerste plan.
+<img src="images/nl/intake.png" alt="De intake door de hoofdcoach, met het voorstel voor je team" width="360">
+
+Je mag elke vraag overslaan. De rest (je sportverleden, wat je leuk vindt, werk en stress, waar je traint) vraagt de coach later, één ding tegelijk.
+
+**Je team.** Aan het eind stelt de hoofdcoach je **vaste staf** voor, met per coach een reden, en de begeleiding die je koos. Tik op **✅ Zo starten** en het staat in je instellingen (net alsof je ⚙️ Instellingen zelf opslaat), of op **✏️ Aanpassen** om het te wijzigen bij ⚙️ Instellingen → Vaste staf. Lichte begeleiding = een ochtendvraag op maandag en geen herinneringen; normaal = maandag en donderdag, een herinnering na 3 uur; intensief = maandag, woensdag en vrijdag, een herinnering na 2 uur. Je kunt dit later allemaal aanpassen.
+
+**Nog niet gekoppeld aan intervals.icu?** De intake kan toch beginnen. Koppel intervals.icu bij ⚙️ Instellingen (plak nooit een sleutel in de chat); zodra dat werkt, leest de hoofdcoach je geschiedenis.
+
+Na de intake (en zodra intervals.icu gekoppeld is) bekijkt het hele team je **laatste twee maanden tegen je historie van 12 maanden** en stuurt een **nulmeting**: waar je staat, wat goed gaat (en moet blijven), wat je beperkt, of je doelen realistisch zijn, en je eerste plan. Niet gereageerd op het teamvoorstel? Dan begint de staf de volgende ochtend toch, met het team zoals het is.
 
 **Ontbreekt er iets?** De coach controleert je profiel op deze onderwerpen. Wat ontbreekt, vraagt hij later: één ding tegelijk, gezondheid eerst, bij een ochtendvraag of als het in een gesprek past, en niet vaker dan om de paar dagen. Alles in één keer aanvullen? Vraag de coach: "Wat wil je nog van me weten?".
 
 Is een PAR-Q-antwoord "ja", heb je een hartaandoening of medicijnen die je hartslag of bloeddruk beïnvloeden, en heeft een arts nog geen groen licht gegeven? Dan houdt het team de intensiteit laag en raadt de coach aan eerst langs een arts te gaan. Met bètablokkers krijg je geen hartslagdoelen.
 
-`/intake` doet de intake opnieuw (je profiel wordt dan vervangen; doelen, wedstrijden, vaste trainingen en je logboek blijven). Met `/profile <tekst>` voeg je later iets toe.
+`/intake` doet de intake opnieuw (je profiel wordt dan vervangen; doelen, wedstrijden, vaste trainingen en je logboek blijven). Met `/profile <tekst>` voeg je later iets toe. `/team` vraagt de hoofdcoach om een nieuw teamvoorstel.
+
+## Je team: vaste staf en coaches op afroep
+De **hoofdcoach** is er altijd en is niet aan een sport gebonden. Hij bewaakt je doelen, het seizoensplan en de trainingsfase, de balans tussen je sporten en tussen training en leven, en schakelt specialisten in. Combineert je doel sporten (een triatlon, duatlon…), dan zorgt hij ook voor wedstrijdspecifieke training en bricks; er is geen aparte triatloncoach meer.
+
+| Coach | Terrein |
+|---|---|
+| 📊 Sportwetenschapper (`analyst`) | belasting, trends, drempels, wat je van het plan deed |
+| 😴 Herstelcoach (`recovery`) | HRV, slaap, vermoeidheid, hoe je je voelt, pijntjes en blessures (fysiovragen), mobiliteit |
+| 🍌 Voedingscoach (`nutrition`) | dagelijkse voeding, eten en drinken tijdens trainingen, wedstrijdvoeding |
+| 🧠 Mentale coach (`mental`) | motivatie, stress, wedstrijdzenuwen, balans met je leven |
+| 🏊 🚴 🏃 🏋️ Zwem-, fiets-, loop- en krachtcoach | elke sport in detail |
+
+- **Vaste staf**: de coaches die jij kiest (of die de hoofdcoach voorstelde). Zij zitten bij **elke weekmeeting**. Minder coaches = goedkopere meetings.
+- **Op afroep**: alle andere coaches. Ze zitten niet bij de weekmeeting, maar de hoofdcoach schakelt ze in als er een concrete reden is. In de chat (een kramperige kuit → herstelcoach, een dip → mentale coach, een vraag over je zwemslag → zwemcoach), als er iets nieuws in je logboek komt (een blessure of ziekte → herstelcoach, een periode van stress → mentale coach), en als **gast in de weekmeeting** (een A- of B-wedstrijd binnen drie weken → voedingscoach). Je ziet eerst "😴 Ik leg het even voor aan de herstelcoach…", daarna **"Advies van de herstelcoach: …"**. Dat advies ziet de hele staf vanaf dat moment.
+- De kosten blijven laag: een coach op afroep wordt hooguit één keer per dag gevraagd, en nooit twee keer voor hetzelfde logboekitem. `/status` laat zien hoe vaak deze week. Wil je het niet? Zet **⚙️ Instellingen → Op afroep → De hoofdcoach mag coaches op afroep inschakelen** uit.
+
+Sporten zijn modules: nu zwemmen, fietsen, lopen en kracht; andere (bijv. Hyrox) kunnen later worden toegevoegd. Er komt een **vorm- en videoanalist**: stuur in Telegram een foto of video (je squat, zwemslag, fietshouding) en de coach vraagt je voorlopig om het in woorden te beschrijven.
 
 ## Zo werkt het, week na week
 
@@ -142,7 +168,9 @@ Is een PAR-Q-antwoord "ja", heb je een hartaandoening of medicijnen die je harts
 - **Ochtendvraag**: op de ingestelde dagen begint de hoofdcoach een kort gesprekje ("hoe voelen de benen na zondag?"). Alles wat je vertelt (slecht geslapen, drukte, een pijntje) hoort het hele team.
 - **Avondcheck**: 's avonds kijkt de coach of de trainingen van vandaag gedaan zijn. Zo niet, dan vraagt hij of alles goed is. Zeg je bijvoorbeeld "schuif hem naar morgen", dan maakt hij een aangepast plan voor je.
 - **Herinnering**: geef je geen antwoord op een check-in, dan vraagt de coach het een paar uur later nog één keer. Nooit 's nachts.
-- **Weekvergadering**: na je lange training op een meetingdag vergadert het team. Was er geen lange training, dan op de laatste meetingdag op de meetingtijd. Je krijgt een terugblik en een plan voor de volgende week.
+- **Weekvergadering**: na je lange training op een meetingdag vergadert de vaste staf (plus een coach op afroep als gast als daar een reden voor is). Was er geen lange training, dan op de laatste meetingdag op de meetingtijd. Je krijgt een terugblik en een plan voor de volgende week.
+- **Midden in de week**: `/meeting` terwijl je plan nog loopt is een check door de hoofdcoach: hoe gaat je week, het plan blijft, hooguit één voorstel voor een aanpassing.
+- **Vervolgvragen**: mist de hoofdcoach iets wat hij nodig heeft (hoe je kuit voelt na de loop van vandaag), dan mag hij het later die dag of de volgende ochtend vragen. Nooit 's nachts, hooguit één open vraag, en niet midden in een check-in.
 - **Het plan doorlopen**: de coach laat de trainingen één voor één zien. Zeg "ok" (of tik ✅ Akkoord) en de training staat direct in je intervals.icu-kalender, als gestructureerde training voor je horloge. Stel een vraag of zeg wat je anders wilt ("10 minuten korter", "kan dit op donderdag?") en je krijgt een aangepaste versie. "De rest ook akkoord" zet de overige trainingen er in één keer in. Zonder jouw akkoord komt er niets in of uit je kalender: een goedgekeurde training vervangt alleen de vorige versie van dezelfde training (zelfde dag, zelfde sport). Blijven er trainingen uit je vorige plan over, dan vraagt de coach of ze mogen blijven staan. `/herstel` (of `/restore`, of gewoon "zet mijn trainingen terug") zet terug wat de coach heeft vervangen.
 - **Plan aanpassen**: kan altijd, ook als het al in je kalender staat. Zeg het gewoon ("deze week geen woensdag"), gebruik `/change <wat>`, of tik op **✏️ Plan aanpassen**. Bij akkoord worden de oude trainingen vanaf vandaag vervangen; voorbije dagen blijven staan.
 
@@ -204,9 +232,9 @@ Iedereen in huis met een eigen Home Assistant-account kan een eigen coach krijge
 
 **Je partner:**
 1. Heeft een eigen **intervals.icu**-account en -sleutel nodig (stap 1).
-2. Opent **Coach** in het zijmenu. De eerste keer gaan de instellingen open, met een welkom.
-3. Plakt de intervals.icu-**API-sleutel**, tikt op **Verbinding testen**, kiest de AI-sleutel (gedeeld of eigen), de taal, de coaches en een telefoon voor meldingen, en tikt op **Opslaan**.
-4. De coach zegt hallo in de chat en begint met de intake.
+2. Opent **Coach** in het zijmenu. Met een gedeelde AI-sleutel begint de hoofdcoach meteen met de intake in de chat. Zonder gaan eerst de instellingen open, met een welkom.
+3. Bij **⚙️ Instellingen**: plakt de intervals.icu-**API-sleutel**, tikt op **Verbinding testen**, kiest de AI-sleutel (gedeeld of eigen), de taal en een telefoon voor meldingen, en tikt op **Opslaan**. De vaste staf volgt uit het voorstel van de hoofdcoach na de intake.
+4. Zodra intervals.icu gekoppeld is, maakt de staf de eerste beoordeling en het eerste plan.
 
 <img src="images/nl/setup.png" alt="De eerste keer instellen voor een nieuwe gebruiker" width="360">
 
@@ -229,7 +257,8 @@ Elke instelling heeft ook een korte uitleg op de tab Configuratie zelf (in het E
 | **Telegram** (optioneel) | Bot-token, Chat-ID | Zie stap 9. Leeg = alleen via Home Assistant. |
 | **Coach** | Taal | English, Nederlands, Deutsch, Français, Español of Italiano. De coaches schrijven in die taal; in het Nederlands zijn ook knoppen, kalendernotities en datums Nederlands. |
 | | Tijdzone | `auto` = de tijdzone van Home Assistant. |
-| **Team** | | Je coaches: `analyst` (sportwetenschapper), `recovery` (herstel), `nutrition` (voeding), `swim`, `bike`, `run`, `triathlon`, `strength` (kracht & mobiliteit), `mental` (mentaal). De hoofdcoach is er altijd. Minder coaches = goedkopere vergaderingen. |
+| **Vaste staf** (`team`) | | De coaches in elke weekmeeting: `analyst` (sportwetenschapper), `recovery` (herstel), `nutrition` (voeding), `swim`, `bike`, `run`, `strength` (kracht & mobiliteit), `mental` (mentaal). De hoofdcoach is er altijd. Minder coaches = goedkopere vergaderingen. (`triathlon` wordt van oudere versies nog geaccepteerd, maar niet meer gebruikt: dat doet de hoofdcoach nu.) |
+| **Coaches op afroep** (`on_demand`) | | Aan (standaard): de hoofdcoach mag de andere coaches inschakelen als er een reden is. Uit: alleen de vaste staf. |
 | **Meetingdagen** | | Op deze dagen vergadert het team direct na je lange training (standaard za en zo). |
 | **Dagen voor de ochtendvraag** | | Ochtenden waarop de hoofdcoach vraagt hoe het gaat (standaard ma en do). Leeg = uit. |
 | **Planning** | Meetingtijd zonder lange training | Kwam er geen lange training binnen, dan begint de vergadering op de laatste meetingdag op deze tijd (standaard 19:00). |
@@ -259,9 +288,10 @@ Commando's werken in het zijmenu (de knoppen boven het tekstvak, of typ ze) en i
 | `/fixed` | Je vaste wekelijkse trainingen; `/fixed <omschrijving>` voegt toe. |
 | `/status` | Fitheid, vermoeidheid, vorm en het volume van deze week. |
 | `/profile` | Wat de coach van je weet; `/profile <tekst>` voegt iets toe. |
-| `/meeting` | De weekvergadering nu houden (terugblik + nieuw plan). Loopt je plan nog een paar dagen (midden in de week), dan is het een **check**: het team kijkt hoe je week gaat, je plan blijft staan en je krijgt hooguit een voorstel voor een aanpassing (✅ Aanpassen / 👍 Laat maar zo). `/meeting nieuw` maakt toch een nieuw plan. |
+| `/meeting` | De weekvergadering nu houden (terugblik + nieuw plan). Loopt je plan nog een paar dagen (midden in de week), dan is het een **check**: de hoofdcoach kijkt hoe je week gaat, je plan blijft staan en je krijgt hooguit een voorstel voor een aanpassing (✅ Aanpassen / 👍 Laat maar zo). `/meeting nieuw` maakt toch een nieuw plan. |
 | `/checkin` | Opnieuw inchecken over je laatste training. |
 | `/skip` | De openstaande check-in overslaan. |
+| `/team` | De hoofdcoach stelt je vaste staf voor, met ✅ Zo starten / ✏️ Aanpassen. |
 | `/intake` | De intake opnieuw doen. |
 | `/help` | Alle uitleg in het kort. |
 
@@ -270,16 +300,19 @@ Elk ander bericht gaat naar de hoofdcoach. Zolang er een check-in openstaat, tel
 ## Updates en je gegevens
 - Alles (profiel, doelen, logboek, plannen, check-ins, het gesprek) staat in de datamap van de app en gaat mee in de **back-ups** van Home Assistant. Dat van andere gebruikers staat in een eigen map per persoon (`/data/athletes/`).
 - Bij een **update** blijven je gegevens en instellingen staan. Verandert de indeling van de instellingen, dan zet de app ze bij de eerste start zelf om. Maak voor de zekerheid vóór een update een back-up.
+- Vanaf **1.2/1.3**: je coaches worden je vaste staf, precies zoals ze waren (zonder de triatloncoach, wiens werk de hoofdcoach overnam). Werd je al gecoacht, dan krijg je geen nieuwe intake; `/team` geeft een voorstel als je dat wilt.
 - **Verwijder je de app**, dan worden ook je gegevens gewist. Zet bij opnieuw installeren een back-up terug.
 
 ## Privacy en veiligheid
 - Je gegevens staan lokaal in Home Assistant. Voor elke vraag aan de coach stuurt de app de benodigde gegevens naar de **AI-aanbieder** die je kiest: je trainingsdata en wellness uit intervals.icu, je profiel (ook gezondheidsinformatie), je doelen, je logboek en je berichten. Lees het privacybeleid van je aanbieder.
+- Foto's en video's die je in Telegram stuurt, worden niet gedownload of bewaard (de vorm- en videoanalist is er nog niet).
 - Berichten via Telegram gaan via de servers van Telegram. Het chatvenster in Home Assistant loopt via je eigen Home Assistant (en via de cloud als je die gebruikt om op afstand in te loggen, bijv. Nabu Casa).
 - De coach is **geen arts** en geeft geen medisch advies. Bij pijn, ziekte of twijfel: ga naar een arts of fysiotherapeut.
 
 ## Problemen oplossen
 - **De app start niet of stopt meteen**: kijk op de tab **Logboek** van de app.
-- **Het paneel vraagt om instellingen**: vul je intervals.icu-sleutel in bij ⚙️ Instellingen (en een AI-sleutel als die niet gedeeld wordt).
+- **Beveiligingsscore**: de app heeft een eigen AppArmor-profiel (score 8). Voorlopig logt het alleen wat het zou blokkeren (in het logboek van de host, met `profile=endurance_coach`), dus het kan de app niet tegenhouden.
+- **Het paneel vraagt om instellingen**: vul een AI-sleutel in bij ⚙️ Instellingen als die niet gedeeld wordt. **"Koppel intervals.icu"**: de hoofdcoach kan al praten, maar heeft je intervals.icu-sleutel (⚙️ Instellingen) nodig voor alles met je trainingen.
 - **"Je hebt nog geen coach"**: de beheerder moet je gebruikersnaam toevoegen bij Configuratie → Gebruikers → Andere gebruikers.
 - **Na de update ziet de verkeerde persoon het bestaande gesprek**: vul bij Configuratie → Gebruikers → Jij je eigen gebruikersnaam in en herstart de app.
 - **"API key was rejected"**: de sleutel van intervals.icu of de AI-aanbieder klopt niet, of er is geen tegoed.

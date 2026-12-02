@@ -34,7 +34,7 @@ async function shot(p, lang, name) {
 async function scrollTo(p, legendText) {
   await p.evaluate((t) => {
     const l = [...document.querySelectorAll("legend")].find((x) => x.textContent.startsWith(t));
-    document.getElementById("settings").scrollTop = l.closest("fieldset").offsetTop - 70;
+    document.getElementById("settings").scrollTop = l.closest("fieldset").offsetTop - 90;
   }, legendText);
   await p.waitForTimeout(300);
 }
@@ -53,8 +53,13 @@ async function scrollTo(p, legendText) {
     // Going through next week's plan, session by session.
     p = await page(browser, lang, "plan", phone);
     await shot(p, lang, "plan");
-    // A new user: the first-time setup.
+    // A new user: the head coach's intake and the proposal for the team.
+    p = await page(browser, lang, "anne", { width: 400, height: 1010 });
+    await shot(p, lang, "intake");
+    // The same new user's settings: connect intervals.icu.
     p = await page(browser, lang, "anne", phone);
+    await p.click("#toggle");
+    await p.waitForTimeout(800);
     await shot(p, lang, "setup");
     await scrollTo(p, nl ? "Vaste staf" : "Fixed staff");
     await p.selectOption("#notify", "mobile_app_pixel_8");

@@ -306,6 +306,8 @@ class CoachBot:
             app.add_handler(CommandHandler(name, fn, filters=me))
         app.add_handler(CallbackQueryHandler(self.on_button))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & me, self.on_text))
+        media = filters.PHOTO | filters.VIDEO | filters.VIDEO_NOTE | filters.Document.IMAGE | filters.Document.VIDEO
+        app.add_handler(MessageHandler(media & me, self.on_media))
         app.add_handler(MessageHandler(filters.COMMAND & me, self.unknown_command))
         app.add_error_handler(self.on_error)
         return app
@@ -1205,6 +1207,16 @@ class CoachBot:
         except Exception as e:
             log.exception("Handling message failed")
             await self.send(bot, self.t("⚠️ Something went wrong: {e}", e=e))
+
+    async def on_media(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        """A photo or video: for the form & video analyst, which isn't ready yet. Nothing is downloaded or kept."""
+        self.last_active = time.time()
+        caption = ((update.message.caption or "").strip() if update.message else "")
+        self.store.log_message("user", "📎 " + (caption or self.t("(photo or video)")))
+        role = roles.MEDIA_ROLES["form"]
+        await self.send(ctx.bot, f"{role.emoji} " + self.t(
+            "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form "
+            "& video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?"))
 
     async def revise_and_send(self, bot, plan_id: int, feedback: str) -> None:
         await self.send(bot, self.t("🧠 The head coach is making a new version of the plan…"))
