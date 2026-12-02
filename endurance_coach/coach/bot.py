@@ -357,7 +357,7 @@ class CoachBot:
         if self.store.get("profile"):
             self.spawn(self.staff._refresh_gaps_quietly())
             self.spawn(self.seed_log_quietly())
-            self.spawn(self.staff.dedupe_fixed(self.today()))
+            self.spawn(self.staff.tidy_fixed(self.today()))
         if not self.store.get("greeted"):
             self.store.set("greeted", True)
             await self.send(self.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
@@ -817,7 +817,7 @@ class CoachBot:
         await self.send(bot, plan["report"], InlineKeyboardMarkup(
             [[InlineKeyboardButton(self.t("🗒️ Staff notes"), callback_data=f"n:{plan_id}")]]))
         # Fixed sessions don't need discussing: they go straight into the calendar.
-        await self.staff.dedupe_fixed(self.today())
+        await self.staff.tidy_fixed(self.today())
         fixed = [w for w in self.store.workouts(plan_id) if w["fixed"] and w["approved"] and not w["event_id"]]
         if fixed:
             for w in fixed:
@@ -927,7 +927,7 @@ class CoachBot:
                 self.store.set_plan_status(r["plan_id"], "discarded")
         self.store.delete("awaiting_feedback")
         restored, errors = await self.staff.restore_removed(self.today())
-        await self.staff.dedupe_fixed(self.today())
+        await self.staff.tidy_fixed(self.today())
         if not restored and not errors:
             await self.send(bot, self.t("I haven't removed anything from your calendar that I can put back."))
             return

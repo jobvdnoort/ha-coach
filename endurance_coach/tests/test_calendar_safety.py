@@ -326,3 +326,41 @@ def test_doubled_fixed_sessions_are_cleaned_up_once(coach):  # noqa: F811
     ids = {w["event_id"] for pid in (a, b) for w in coach.store.workouts(pid)}
     assert len(ids) == 1 and ids <= set(coach.iv.cal)  # both plans point at the one that stays
     assert asyncio.run(coach.staff.dedupe_fixed(TODAY)) == 0
+
+
+def test_colleagues_calendar_after_the_update(coach):  # noqa: F811
+    """The state 1.3.1 left behind: 'Lunchrun met werk' twice on both Fridays without a pace, while /fixed already
+    stored it as 'Lunchrun met Job' at 6:00-6:30/km. After the update: once per Friday, with the pace, and a new plan
+    version doesn't add it again."""
+    coach.iv = coach.staff.iv = EditableIntervals()
+    coach.today = coach.staff.today = lambda: TODAY
+    old = {"weekday": "fri", "sport": "Run", "name": "Lunchrun met werk", "duration_minutes": 35,
+           "description": "- 35m easy", "notes": ""}
+    coach.store.set("fixed_sessions", [old])
+    plans = []
+    for start in ("2026-12-02", "2026-12-03"):
+        pid = coach.store.create_plan(start, "2026-12-13", "r", "f", "{}", {}, [
+            wk("2026-12-03", "Ride", "Zwift"), wk("2026-12-04", "Run", "Lunchrun met werk", fixed=True),
+            wk("2026-12-11", "Run", "Lunchrun met werk", fixed=True)])
+        for w in coach.store.workouts(pid):
+            asyncio.run(coach.staff.write_workout(w))
+        coach.store.set_plan_status(pid, "written")
+        plans.append(pid)
+    coach.store.set("fixed_sessions", [{**old, "name": "Lunchrun met Job", "description": "- 35m 6:00-6:30/km Pace"}])
+    assert coach.iv.names().count("2026-12-04 Lunchrun met werk") == 2
+
+    asyncio.run(coach.staff.tidy_fixed(TODAY))  # what the coach does when it starts
+    names = coach.iv.names()
+    assert names.count("2026-12-04 Lunchrun met Job") == 1 and names.count("2026-12-11 Lunchrun met Job") == 1
+    assert not [n for n in names if "met werk" in n]
+    assert {coach.iv.desc[e] for e, (_, _, n) in coach.iv.cal.items() if "Lunchrun" in n} == {"- 35m 6:00-6:30/km Pace"}
+
+    # A new plan version: the Fridays are in it, linked, and nothing is written twice or left over.
+    on_calendar = [{"id": k, "date": d, "name": n} for k, (d, _, n) in coach.iv.cal.items()]
+    ws = coach.staff._with_fixed([wk("2026-12-06", "Run", "Easy 40")], date(2026, 12, 3), date(2026, 12, 13), on_calendar)
+    new = coach.store.create_plan("2026-12-03", "2026-12-13", "r", "f", "{}", {}, ws)
+    asyncio.run(coach.deliver_plan(coach.bot, new))
+    asyncio.run(coach.approve_current(coach.bot, rest=True))
+    assert not [w for w in coach.staff.leftovers(new, TODAY) if w["fixed"]]
+    names = coach.iv.names()
+    assert names.count("2026-12-04 Lunchrun met Job") == 1 and names.count("2026-12-11 Lunchrun met Job") == 1
