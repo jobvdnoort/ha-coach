@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.5
+- **The coach sees your intervals**: until now the coaches only got the average over the whole session, so after 3x2 km they had to ask what pace the blocks were. Now they get the blocks from intervals.icu (warm-up, work, recovery, cool-down with pace or speed, heart rate and power) for the check-in after training and for the sessions of the last week. The check-in also gets the planned session, so the coach can say whether the blocks were on target, even or fading
+- **Ask "how did my training go?"** and the coach looks at the data itself: for the sessions of the last week it has the blocks and the planned workout with its targets. After training, the check-in also gives its own verdict on the session
+- Without interval data (or when intervals.icu can't give it) everything works as before, with the averages
+- **The logbook only logs what's new**: a chat about something else no longer re-confirms an older item ("📓 In your logbook: … (updated)" for something you discussed earlier). Only what you say in your newest message counts, and an update must say something the item doesn't say yet
+
 ## 1.3.4
 - **No more "how did it go?" after you've already told**: a question the head coach planned for later in the day is now checked against what you said since. When your check-in after the session already answered it, it isn't asked; when something is still open (e.g. how you feel a while later), the coach asks only that, building on what you told
 - **The head coach knows your check-ins**: what you say after a session is now part of the conversation, so later chat replies don't ignore it

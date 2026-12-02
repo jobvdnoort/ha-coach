@@ -8,7 +8,7 @@
 
 ## What it does
 
-- **Check-in after every training.** As soon as a session lands in intervals.icu, the coach asks how it went, what you ate and drank and whether anything hurts. Your answer is saved with the activity.
+- **Check-in after every training.** As soon as a session lands in intervals.icu, the coach asks how it went, what you ate and drank and whether anything hurts. Your answer is saved with the activity. The coach looks at your intervals block by block, not only at the average.
 - **A weekly staff meeting.** After your long session the team reviews your week: load, form, recovery, nutrition and each sport. You get a short review and a plan for the next week.
 - **You decide.** The coach goes through the plan with you session by session. Agree, ask for a change ("10 minutes shorter", "can this be on Thursday?") or skip it. Only what you approve goes into your intervals.icu calendar, as structured workouts for your watch.
 - **A conversation, not a form.** Morning check-ins, an evening check when a session is missing, one reminder when you didn't answer. What you share (sleep, stress, a niggle) reaches the whole team.
