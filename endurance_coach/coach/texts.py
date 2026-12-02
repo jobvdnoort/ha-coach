@@ -267,6 +267,34 @@ NL = {
         "⚠️ De {title} is nu even niet bereikbaar; ik houd het zelf in de gaten.",
     "Joining as a guest: {title}": "Schuift aan als gast: {title}",
     "Coaches on call this week": "Coaches op afroep deze week",
+    # intake & team
+    "🤝 Hi, I'm your head coach. Let's start with a short intake, like a first meeting with a new coach. Afterwards I'll propose a team of coaches for you.":
+        "🤝 Hoi, ik ben je hoofdcoach. We beginnen met een korte intake, zoals een eerste gesprek met een nieuwe coach. Daarna stel ik een team van coaches voor je voor.",
+    "✓ intervals.icu is connected. I'm looking at your training history now, so I'll take it into account.":
+        "✓ intervals.icu is gekoppeld. Ik kijk nu naar je trainingsgeschiedenis en neem die mee.",
+    "📈 For this I need your training data. Connect intervals.icu first: in Home Assistant open the Coach panel → ⚙️ Settings → intervals.icu (API key and athlete ID, with a test button). Then I'll get going right away.":
+        "📈 Hiervoor heb ik je trainingsdata nodig. Koppel eerst intervals.icu: open in Home Assistant het Coach-paneel → ⚙️ Instellingen → intervals.icu (API-sleutel en atleet-ID, met een testknop). Dan ga ik meteen aan de slag.",
+    "📈 As soon as you connect intervals.icu (Coach panel in Home Assistant → ⚙️ Settings → intervals.icu), the staff looks at your last two months and you get a first assessment and plan.":
+        "📈 Zodra je intervals.icu koppelt (Coach-paneel in Home Assistant → ⚙️ Instellingen → intervals.icu), kijkt de staf naar je laatste twee maanden en krijg je een eerste beoordeling en plan.",
+    "light: a weekly plan, a morning question on Mondays, no reminders":
+        "licht: een weekplan, een ochtendvraag op maandag, geen herinneringen",
+    "normal: check-ins after training, a morning question on Monday and Thursday, a reminder after 3 hours":
+        "normaal: check-ins na de training, een ochtendvraag op maandag en donderdag, een herinnering na 3 uur",
+    "close: check-ins after training, a morning question on Monday, Wednesday and Friday, a reminder after 2 hours":
+        "intensief: check-ins na de training, een ochtendvraag op maandag, woensdag en vrijdag, een herinnering na 2 uur",
+    "👥 My proposal for your fixed staff (they join every weekly meeting):":
+        "👥 Mijn voorstel voor je vaste staf (zij zitten bij elke weekmeeting):",
+    "On call, when there's a reason: {names}.": "Op afroep, als er een reden is: {names}.",
+    "Guidance": "Begeleiding",
+    "✅ Start like this": "✅ Zo starten", "✏️ Adjust": "✏️ Aanpassen",
+    "This proposal is no longer open. /team makes a new one.": "Dit voorstel staat niet meer open. /team maakt een nieuw voorstel.",
+    "👍 Done, that's your team. You can change it any time under ⚙️ Settings in the Coach panel.":
+        "👍 Geregeld, dit is je team. Je kunt het altijd aanpassen onder ⚙️ Instellingen in het Coach-paneel.",
+    "No problem. Add or remove coaches in the Coach panel in Home Assistant under ⚙️ Settings → Fixed staff, and save. Or tell me what you'd like different and I'll make a new proposal with /team.":
+        "Geen probleem. Voeg coaches toe of haal ze weg in het Coach-paneel in Home Assistant onder ⚙️ Instellingen → Vaste staf, en sla op. Of vertel me wat je anders wilt en ik maak een nieuw voorstel met /team.",
+    "I couldn't make a proposal; tell me a bit more about your goals first.":
+        "Ik kon geen voorstel maken; vertel me eerst wat meer over je doelen.",
+    "Your fixed staff: let the head coach propose one": "Je vaste staf: laat de hoofdcoach een voorstel doen",
 }
 
 

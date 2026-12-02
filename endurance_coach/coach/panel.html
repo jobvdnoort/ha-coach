@@ -160,7 +160,8 @@ const T = {
   en: { sub: "Your own conversation with your coach",
         placeholder: "Message your coach…", send: "Send",
         typing: "The coach is typing", empty: "No messages yet.\nEverything you and your coach write from now on, here or in Telegram, appears in this conversation.",
-        setup: "Fill in your settings first (⚙️ Settings).", offline: "Can't reach the coach. Is the app running?",
+        setup: "Fill in your settings first (⚙️ Settings).",
+        connect: "Connect intervals.icu under ⚙️ Settings, so the staff can work with your training.", offline: "Can't reach the coach. Is the app running?",
         settings: "⚙️ Settings", chat: "💬 Chat",
         noaccess: (u) => `<b>${u ? esc(u) + ", y" : "Y"}ou don't have a coach yet.</b><br>Ask the person who manages Home Assistant to add your username to the Endurance Coach add-on: Configuration → Users → Other users.`,
         chips: [["/goals", "🎯 Goals", "races, weight, fitter"], ["/plan", "📅 My plan", "this week's sessions"], ["/log", "📓 Logbook", "injuries, lessons, history"],
@@ -168,9 +169,9 @@ const T = {
                 ["/profile", "👤 Profile", "what the coach knows"], ["/meeting", "👥 Staff meeting", "review, or a check mid-week"],
                 ["/help", "❓ Help", "all commands"]],
         s: {
-          welcome: "👋 Welcome! Before your coaching staff can start, connect your intervals.icu account" ,
+          welcome: "👋 Welcome! Connect your intervals.icu account so your coaching staff can work with your training" ,
           welcomeAi: " and choose which AI key to use",
-          welcomeEnd: ". Then save: the coach says hello in the chat and starts with an intake.",
+          welcomeEnd: ". Then save. Your head coach can already start the intake in the chat.",
           ownerNote: "These are your own settings; they're the same as on the add-on's Configuration tab. The AI and who gets a coach are set there.",
           intervals: "intervals.icu", ivKey: "API key", ivKeyHint: "intervals.icu → Settings → Developer Settings → API key.",
           ivId: "Athlete ID", ivIdHint: "Next to the API key, e.g. i123456. 0 = the owner of the key.",
@@ -208,7 +209,8 @@ const T = {
   nl: { sub: "Je eigen gesprek met je coach",
         placeholder: "Bericht aan je coach…", send: "Stuur",
         typing: "De coach typt", empty: "Nog geen berichten.\nAlles wat jij en je coach vanaf nu schrijven, hier of in Telegram, komt in dit gesprek.",
-        setup: "Vul eerst je instellingen in (⚙️ Instellingen).", offline: "De coach is niet bereikbaar. Draait de app?",
+        setup: "Vul eerst je instellingen in (⚙️ Instellingen).",
+        connect: "Koppel intervals.icu onder ⚙️ Instellingen, dan kan de staf met je trainingen aan de slag.", offline: "De coach is niet bereikbaar. Draait de app?",
         settings: "⚙️ Instellingen", chat: "💬 Chat",
         noaccess: (u) => `<b>${u ? esc(u) + ", j" : "J"}e hebt nog geen coach.</b><br>Vraag degene die Home Assistant beheert om je gebruikersnaam toe te voegen in de add-on Endurance Coach: Configuratie → Gebruikers → Andere gebruikers.`,
         chips: [["/goals", "🎯 Doelen", "wedstrijd, afvallen, fitter"], ["/plan", "📅 Mijn plan", "trainingen van deze week"], ["/log", "📓 Logboek", "blessures, lessen, geschiedenis"],
@@ -216,9 +218,9 @@ const T = {
                 ["/profile", "👤 Profiel", "wat de coach van je weet"], ["/meeting", "👥 Stafvergadering", "terugblik, of een check midweek"],
                 ["/help", "❓ Uitleg", "alle commando's"]],
         s: {
-          welcome: "👋 Welkom! Voordat je coachingstaf kan beginnen, koppel je je intervals.icu-account",
+          welcome: "👋 Welkom! Koppel je intervals.icu-account, zodat je coachingstaf met je trainingen aan de slag kan",
           welcomeAi: " en kies je welke AI-sleutel je gebruikt",
-          welcomeEnd: ". Sla daarna op: de coach zegt hallo in de chat en begint met een intake.",
+          welcomeEnd: ". Sla daarna op. Je hoofdcoach kan in de chat al met de intake beginnen.",
           ownerNote: "Dit zijn je eigen instellingen; dezelfde als op de tab Configuratie van de add-on. De AI en wie er een coach krijgt, stel je daar in.",
           intervals: "intervals.icu", ivKey: "API-sleutel", ivKeyHint: "intervals.icu → Settings → Developer Settings → API key.",
           ivId: "Atleet-ID", ivIdHint: "Staat naast de API-sleutel, bijv. i123456. 0 = de eigenaar van de sleutel.",
@@ -344,7 +346,7 @@ async function poll() {
     user = data.user || ""; missing = data.missing || [];
     $("sub").textContent = (user ? user + " · " : "") + T[lang].sub;
     ready = data.ready;
-    if (firstLoad) { firstLoad = false; if (missing.length) setView("settings"); }
+    if (firstLoad) { firstLoad = false; if (missing.includes("ai")) setView("settings"); }
     const stick = nearBottom() || rev === 0;
     let added = false;
     for (const m of data.messages) { added = render(m) || added; rev = Math.max(rev, m.rev); }
@@ -352,7 +354,7 @@ async function poll() {
     const empty = list.querySelector(".empty");
     if (!byId.size && !empty) list.innerHTML = `<div class="empty">${T[lang].empty.replace("\n", "<br>")}</div>`;
     if (byId.size && empty) empty.remove();
-    showError(ready ? "" : T[lang].setup);
+    showError(!ready ? T[lang].setup : missing.includes("intervals") ? T[lang].connect : "");
     if ((added || data.typing) && stick && view === "chat") toBottom();
     schedule(data.typing ? 1000 : 2500);
   } catch (e) {

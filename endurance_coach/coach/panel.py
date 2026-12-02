@@ -86,7 +86,7 @@ def make_app(hub) -> web.Application:
         key, coach = await athlete(request)
         body = await request.json()
         text = str(body.get("text") or "").strip()[:4000]
-        if coach.missing():
+        if not coach.can_talk():
             return web.json_response({"error": "setup", "missing": coach.missing()}, status=409)
         if text:
             coach.busy += 1  # show "typing" right away; panel_text takes over
@@ -96,7 +96,7 @@ def make_app(hub) -> web.Application:
     async def button(request: web.Request) -> web.Response:
         key, coach = await athlete(request)
         body = await request.json()
-        if coach.missing():
+        if not coach.can_talk():
             return web.json_response({"error": "setup", "missing": coach.missing()}, status=409)
         try:
             log_id, data = int(body["id"]), str(body["data"])

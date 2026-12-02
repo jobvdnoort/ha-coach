@@ -16,6 +16,16 @@ from .texts import Texts
 log = logging.getLogger(__name__)
 
 NOTE_MARKER = "— Coach log —"
+# How much guidance the athlete wants: the settings that go with it (team size is in the head coach's proposal).
+GUIDANCE = {
+    "light": {"wellbeing_days": ["mon"], "planning": {"reminder_hours": 0, "missed_check_time": ""}},
+    "normal": {"wellbeing_days": ["mon", "thu"], "planning": {"reminder_hours": 3, "missed_check_time": "21:30"}},
+    "close": {"wellbeing_days": ["mon", "wed", "fri"], "planning": {"reminder_hours": 2, "missed_check_time": "21:30"}},
+}
+
+NOT_CONNECTED = ("(intervals.icu is not connected yet, so there is no training history. Ask whether they use intervals.icu "
+                 "or another app/watch, and tell them once that they connect it in the Coach panel in Home Assistant: "
+                 "⚙️ Settings → intervals.icu. Never ask for an API key in the chat.)")
 NO_PROFILE = "(No profile yet. Ask the athlete for goals, races, availability and background when relevant.)"
 
 
@@ -1068,14 +1078,23 @@ class Staff:
     def intake_active(self) -> bool:
         return bool(self.store.get("intake_active"))
 
-    async def start_intake(self, today: date) -> str:
-        overview = await history_overview(self.iv, today)
-        self.store.set("intake_overview", pack_json(overview))
+    async def start_intake(self, today: date, connected: bool = True) -> str:
         self.store.set("intake_history", [])
         self.store.set("intake_active", True)
-        return await self.intake_turn("(The athlete just connected. Start the intake: introduce the staff in one or "
-                                      "two sentences, mention briefly what you noticed in their data, and ask your "
-                                      "first questions.)")
+        self.store.delete("team_proposal")
+        if connected:
+            await self.load_intake_overview(today)
+            first = ("(The athlete just connected. Start the intake: introduce yourself as the head coach in one or two "
+                     "sentences, mention briefly what you noticed in their data, and ask your first questions.)")
+        else:
+            self.store.set("intake_overview", NOT_CONNECTED)
+            first = ("(A new athlete. intervals.icu isn't connected yet, so you have no training data. Start the intake: "
+                     "introduce yourself as the head coach in one or two sentences and ask your first questions.)")
+        return await self.intake_turn(first)
+
+    async def load_intake_overview(self, today: date) -> None:
+        overview = await history_overview(self.iv, today)
+        self.store.set("intake_overview", pack_json(overview))
 
     async def intake_turn(self, message: str) -> str:
         """One exchange of the intake. Returns the reply; ends the intake when the coach has enough."""
@@ -1087,6 +1106,8 @@ class Staff:
             fixed=self.fixed_text(),
             headings=prompts.PROFILE_HEADINGS,
             smart=prompts.SMART_RULES,
+            sports=", ".join(roles.SPORTS),
+            roles="\n".join(f"  - {r}: {roles.ROLES[r].title} ({roles.ROLES[r].focus})" for r in roles.FIXED_ROLES),
         )
         messages = history + [{"role": "user", "content": message}]
         result = await self.llm.json(system, messages, prompts.INTAKE_SCHEMA, effort="medium", max_tokens=6000)
@@ -1096,12 +1117,42 @@ class Staff:
             self._store_fixed(result.get("fixed_sessions") or [])
             self.store_races(result.get("races") or [])
             await self.add_goals(result.get("goals") or [], self.today())
+            self.store_team_proposal(result)
             self.store.set("intake_active", False)
             asyncio.create_task(self._refresh_gaps_quietly())
             self.store.delete("intake_history")
         else:
             self.store.set("intake_history", history)
         return result["reply"]
+
+    # --- team proposal -------------------------------------------------------------
+    def store_team_proposal(self, result: dict) -> dict | None:
+        """The head coach's proposal for the fixed staff and the guidance, waiting for the athlete's ✅."""
+        team, reasons = [], {}
+        for item in result.get("team_proposal") or []:
+            role = item.get("role")
+            if role in roles.FIXED_ROLES and role not in team:
+                team.append(role)
+                reasons[role] = (item.get("reason") or "").strip()
+        if not team:
+            self.store.delete("team_proposal")
+            return None
+        proposal = {"team": roles.clean_team(team), "reasons": reasons,
+                    "guidance": result.get("guidance") if result.get("guidance") in GUIDANCE else "normal",
+                    "sports": [x for x in result.get("sports") or [] if x in roles.SPORTS],
+                    "date": self.today().isoformat()}
+        self.store.set("team_proposal", proposal)
+        return proposal
+
+    async def propose_team(self, today: date) -> dict | None:
+        """/team: the head coach proposes a fixed staff from the profile (for athletes who had their intake earlier)."""
+        task = prompts.TEAM_TASK.format(
+            language=self.language, profile=self.store.get("profile") or "(empty)", log=self.log_text(today),
+            current=", ".join(self.team), sports=", ".join(roles.SPORTS),
+            roles="\n".join(f"  - {r}: {roles.ROLES[r].title} ({roles.ROLES[r].focus})" for r in roles.FIXED_ROLES))
+        result = await self.llm.json(self.system(), [{"role": "user", "content": task}], prompts.TEAM_SCHEMA,
+                                     effort="medium", max_tokens=3000)
+        return self.store_team_proposal(result)
 
     # --- chat & profile ----------------------------------------------------------
     async def chat(self, message: str, today: date) -> dict:

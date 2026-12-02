@@ -168,7 +168,9 @@ def test_partner_sets_up_her_own_coach(existing):
 
     async def go():
         async with TestClient(TestServer(panel.make_app(hub))) as client:
-            assert (await client.post("/api/send", json={"text": "hi"}, headers=ANNE)).status == 409
+            # with the shared AI key the head coach already talks (the intake); the rest waits for intervals.icu
+            assert (await client.post("/api/send", json={"text": "/plan"}, headers=ANNE)).status == 200
+            await asyncio.sleep(0.1)
             settings = {"intervals": {"api_key": "iv-anne", "athlete_id": "i42"}, "coach": {"language": "Nederlands"},
                         "team": ["run", "nutrition", "mental"], "meeting_days": ["sun"],
                         "notify": {"service": "mobile_app_pixel"}, "ai": {"own": False}}
@@ -191,9 +193,10 @@ def test_partner_sets_up_her_own_coach(existing):
     assert got["settings"]["intervals"] == {"api_key": "", "api_key_set": True, "athlete_id": "i42", "write_notes": True}
     assert got["shared_ai"] and not got["owner"] and got["lang"] == "nl" and got["telegram"] == "off"
     assert "sk-shared" not in json.dumps(got) and "iv-anne" not in json.dumps(got)
-    # her coach says hello in her conversation only
-    assert msgs["messages"][0]["text"].startswith("👋 Je coachingstaf is online.")
-    assert msgs["messages"][-1]["text"] == "intake starts"
+    # her coach starts the intake in her conversation only, and asks for intervals.icu for the rest
+    texts = [m["text"] for m in msgs["messages"]]
+    assert texts[0] == "intake starts" and texts[1] == "/plan"
+    assert "intervals.icu" in texts[2] and "Settings" in texts[2]
     assert len(mine["messages"]) == 2
 
 
