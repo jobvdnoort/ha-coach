@@ -222,3 +222,31 @@ def test_removed_by_hand_is_forgotten(coach):  # noqa: F811
     asyncio.run(coach.missed_job(type("C", (), {"bot": coach.bot})()))
     assert coach.store.workout(wed["id"])["event_id"] is None
     assert not coach.store.get("open_question")  # no "you didn't do 3x2 km" question
+
+
+def test_revised_plan_never_doubles_or_drops_a_fixed_session(coach):  # noqa: F811
+    """1.3.2: a changed plan added the fixed Friday run again next to the one already in the calendar."""
+    coach.iv = coach.staff.iv = FakeIntervals()
+    coach.today = coach.staff.today = lambda: TODAY
+    coach.store.set("fixed_sessions", [{"weekday": "fri", "sport": "Run", "name": "Lunchrun", "duration_minutes": 35,
+                                        "description": "- 35m Z2", "notes": ""}])
+    old = coach.store.create_plan("2026-12-02", "2026-12-13", "r", "f", "{}", {}, [
+        wk("2026-12-03", "Ride", "Zwift"), wk("2026-12-04", "Run", "Lunchrun", fixed=True),
+        wk("2026-12-11", "Run", "Lunchrun", fixed=True)])
+    for w in coach.store.workouts(old):
+        asyncio.run(coach.staff.write_workout(w))
+    coach.store.set_plan_status(old, "written")
+
+    # The new version: the coach copied the lunch run and moved a session to Friday 11 Dec.
+    on_calendar = [{"id": k, "date": d, "name": n} for k, (d, _, n) in coach.iv.cal.items()]
+    ws = coach.staff._with_fixed([wk("2026-12-03", "Ride", "Zwift 30"), wk("2026-12-04", "Run", "Lunchrun"),
+                                  wk("2026-12-06", "Run", "Easy 40")],
+                                 date(2026, 12, 2), date(2026, 12, 13), on_calendar)
+    new = coach.store.create_plan("2026-12-02", "2026-12-13", "r", "f", "{}", {}, ws)
+    asyncio.run(coach.deliver_plan(coach.bot, new))
+    asyncio.run(coach.approve_current(coach.bot, rest=True))
+    # Even "remove the leftovers" keeps the fixed sessions.
+    asyncio.run(coach.staff.remove_leftovers(new, TODAY))
+    names = coach.iv.names()
+    assert names.count("2026-12-04 Lunchrun") == 1 and names.count("2026-12-11 Lunchrun") == 1
+    assert "2026-12-03 Zwift 30" in names and "2026-12-03 Zwift" not in names and "2026-12-06 Easy 40" in names

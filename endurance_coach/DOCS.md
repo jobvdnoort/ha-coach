@@ -129,7 +129,7 @@ On first start only the **head coach** talks to you, in a short **intake convers
 
 You can skip any question. The rest (your sport history, what you enjoy, work and stress, where you train) the coach asks later, one thing at a time.
 
-**Your team.** At the end the head coach proposes your **fixed staff**, with a reason per coach, and the guidance you chose. Tap **✅ Start like this** and it's saved in your settings (like saving ⚙️ Settings yourself), or **✏️ Adjust** to change it under ⚙️ Settings → Fixed staff. Light guidance = a morning question on Mondays and no reminders; normal = Monday and Thursday, a reminder after 3 hours; close = Monday, Wednesday and Friday, a reminder after 2 hours. You can change all of this later.
+**Your team.** At the end the head coach proposes your **fixed staff**, with a reason per coach, and the guidance you chose. Tap **✅ Start like this** and it's saved in your settings (like saving ⚙️ Settings yourself), or **✏️ Adjust** and say what you'd like different (a coach added or removed, more or less guidance): the head coach makes a new proposal. You can also change it yourself under ⚙️ Settings → Fixed staff. Light guidance = a morning question on Mondays and no reminders; normal = Monday and Thursday, a reminder after 3 hours; close = Monday, Wednesday and Friday, a reminder after 2 hours. You can change all of this later.
 
 **Not connected to intervals.icu yet?** The intake can start anyway. Connect intervals.icu under ⚙️ Settings (never paste a key in the chat); once that works, the head coach reads your history.
 
@@ -170,6 +170,7 @@ Sports are modules: swim, bike, run and strength now; others (e.g. Hyrox) can be
 - **Mid-week**: `/meeting` while your plan still runs is a check by the head coach: how is your week going, the plan stays, at most one proposed change.
 - **Follow-up questions**: when the head coach misses something it needs (how your calf feels after today's run), it may ask you later that day or the next morning. Never at night, at most one open question, and not in the middle of a check-in.
 - **Going through the plan**: the coach shows the sessions one at a time. Say "ok" (or tap ✅ OK) and the session goes straight into your intervals.icu calendar, as a structured workout for your watch. Ask a question or say what you'd like different ("10 minutes shorter", "can this be on Thursday?") and you get an adjusted version. "The rest is fine too" puts the remaining sessions in at once. Nothing goes on or comes off your calendar without your approval: an approved session only replaces the earlier version of that same session (same day, same sport). If sessions from your previous plan are left over, the coach asks whether to keep them. `/restore` (or just "put my sessions back") puts back what the coach replaced.
+- **Several messages in a row**: the coach answers one message at a time. What you send while it's still answering is answered together afterwards, in one reply.
 - **Changing a plan**: always possible, also when it's already in your calendar. Just say it ("no Wednesday this week"), use `/change <what>`, or tap **✏️ Change this plan**. On approval the old sessions from today on are replaced; past days stay.
 
 <img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/plan.png" alt="Going through next week's plan, session by session" width="360">
@@ -185,7 +186,7 @@ Sat or Sun: long run
 Weekend: easy run, only if the load allows it (optional)
 ```
 
-- **Fixed** never changes. Set it with `/fixed`, e.g. `/fixed Friday social run with colleagues, 35 min at 6:15/km`. It's in every plan (marked 📌) and the staff plans around it. `/fixed` lists them, `/fixed remove 1` removes one.
+- **Fixed** never changes. Set it with `/fixed`, e.g. `/fixed Friday social run with colleagues, 35 min at 6:15/km`. It's in every plan (marked 📌) and the staff plans around it. `/fixed` lists them, `/fixed remove 1` removes one. A fixed session that's already in your calendar stays there once: changing the plan doesn't add it again.
 - **Flexible** shows in the plan as e.g. *Mon 30 Nov – Tue 01 Dec 🔀* and goes on your calendar on the first day. Not done? At the **morning time** the coach moves it to the next day and tells you.
 - **Optional** is marked *❔ optional* with a condition. That morning the recovery coach looks at your form, HRV, sleep and recent sessions and sends ✅ go or ⏸️ skip.
 
@@ -210,6 +211,7 @@ After your approval, races go into your intervals.icu calendar as real race even
 - `/races` shows your races and how many days to go.
 - `/races Bruggenloop 15 km on 13 December, goal 1:15, main goal` adds or changes one; `/races remove 2` removes one (also from the calendar if the bot put it there).
 - A race that's already in intervals.icu is linked, not duplicated.
+- Name a known event ("the Enschede marathon") and the coach suggests when it's usually held and asks which distance, if there are several. It's saved once you've confirmed the date and distance. The coach doesn't look it up online, so check the date on the event's website.
 
 ## Logbook (kept for years)
 What matters over a longer time goes into your **logbook** and stays there, for years:
@@ -316,5 +318,7 @@ Any other message goes to the head coach. While a check-in is open, your next me
 - **"API key was rejected"**: the intervals.icu or AI provider key is wrong, or there's no credit.
 - **The Telegram bot doesn't answer**: is the app started? What does ⚙️ Settings → Telegram say? Is the Chat ID right? Does another app or computer use the same bot token? That only works in one place at a time.
 - **No check-in after a training**: activities that reach intervals.icu only through Strava aren't available via its API. Connect your watch to intervals.icu directly. On first start the bot skips existing activities and only checks in on new ones.
+- **"… returned an empty answer"**: the AI provider (Mistral in particular) sometimes sends back nothing. The coach already tried again by itself; send your message once more.
+- **A session twice in your calendar**: remove one by hand in intervals.icu; the coach notices. Since 1.3.2 a fixed session is no longer added twice when the plan changes.
 - **Workouts look odd on your watch**: after the first plan, check one workout in intervals.icu.
 - **Coach not in the sidebar**: turn on **Show in sidebar** on the Info tab.

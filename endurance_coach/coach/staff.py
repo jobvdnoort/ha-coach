@@ -853,11 +853,19 @@ class Staff:
         return [w for w in rows if (day is None or w["date"] == day) and (sport is None or group(w["sport"]) == group(sport))]
 
     def replaces_calendar(self, plan_id: int, today: date) -> bool:
-        return bool(self._old_versions(plan_id, today))
+        return bool(self.leftovers(plan_id, today))
+
+    def _still_fixed(self, w) -> bool:
+        """A fixed session of an earlier plan that is still one of the athlete's fixed sessions: it stays."""
+        if not w["fixed"]:
+            return False
+        day = self.DAYS[date.fromisoformat(w["date"]).weekday()]
+        return any(f["weekday"] == day and f["name"].lower() == (w["name"] or "").lower() for f in self.fixed_sessions())
 
     def leftovers(self, plan_id: int, today: date) -> list:
-        """Earlier-version workouts still on the calendar next to this plan's sessions."""
-        return self._old_versions(plan_id, today)
+        """Earlier-version workouts still on the calendar next to this plan's sessions. Fixed sessions aren't
+        leftovers: a new plan doesn't add them again when they're already on the calendar."""
+        return [w for w in self._old_versions(plan_id, today) if not self._still_fixed(w)]
 
     async def _remove(self, rows: list, plan_id: int, today: date) -> list[str]:
         errors = []
@@ -886,7 +894,8 @@ class Staff:
     async def replace_same_slot(self, plan_id: int, w, today: date) -> list[str]:
         """The athlete approved new session w: only the earlier version of that same session (same day, same sport)
         leaves the calendar. Nothing else is ever removed without the athlete asking."""
-        return await self._remove(self._old_versions(plan_id, today, w["date"], w["sport"]), plan_id, today)
+        rows = [o for o in self._old_versions(plan_id, today, w["date"], w["sport"]) if not self._still_fixed(o)]
+        return await self._remove(rows, plan_id, today)
 
     async def remove_leftovers(self, plan_id: int, today: date) -> list[str]:
         """Only when the athlete taps 'remove': the remaining earlier-version workouts in this plan's days."""

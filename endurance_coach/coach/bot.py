@@ -1176,8 +1176,9 @@ class CoachBot:
 
             if self.store.get("awaiting_team_edit"):
                 self.store.delete("awaiting_team_edit")
-                await self.revise_team(bot, text)
-                return
+                if self.store.get("team_proposal"):  # gone when the staff started without an answer
+                    await self.revise_team(bot, text)
+                    return
 
             if not self.connected():
                 await self.need_intervals(bot)
