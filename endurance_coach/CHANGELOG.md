@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3
+- **"The coach is typing…" during a staff meeting**: the panel now shows that the staff is still working while the meeting runs, instead of looking like nothing happens
+- **The first plan can't get lost**: when the app restarted halfway the first meeting (an update, saved settings), the first assessment and plan never came. Now the first meeting starts again
+
 ## 1.3.2
 - **✏️ Adjust on the team proposal asks what you'd like different** and the head coach makes a new proposal from your answer, instead of sending you to ⚙️ Settings
 - **The coach knows what day and time it is**: no more "sleep well" at ten in the morning, and "this week" and "next week" are the right days. The plan review now says "the sessions of the new plan" instead of "next week's"

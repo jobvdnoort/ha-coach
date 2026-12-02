@@ -290,7 +290,8 @@ class CoachBot:
             self.busy -= 1
 
     def panel_state(self) -> dict:
-        return {"typing": self.busy > 0 or time.time() < self.typing_until, "ready": self.can_talk()}
+        working = self.busy > 0 or self.meeting_lock.locked() or self.chat_lock.locked()  # also a meeting in the background
+        return {"typing": working or time.time() < self.typing_until, "ready": self.can_talk()}
 
     # ---------------------------------------------------------------- setup
     def build(self) -> Application | None:
@@ -480,10 +481,15 @@ class CoachBot:
         """The staff's first look at the last two months, with a baseline assessment and a first plan."""
         if not self.connected():
             return
-        self.store.delete("first_meeting_pending")
-        await self.run_meeting(self.bot, "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. "
-                                         "Your first assessment and plan follow in a few minutes.", initial=True)
-        await self.ask_next(self.bot)
+        if self.store.latest_plan():  # a plan came some other way meanwhile (e.g. /meeting)
+            self.store.delete("first_meeting_pending")
+            return
+        # The mark goes only once there's a plan: if the app restarts halfway (an update, saved settings), the
+        # first meeting starts again instead of never coming.
+        if await self.run_meeting(self.bot, "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. "
+                                            "Your first assessment and plan follow in a few minutes.", initial=True):
+            self.store.delete("first_meeting_pending")
+            await self.ask_next(self.bot)
 
     async def after_intake(self, bot) -> None:
         if self.staff.upcoming_races(self.today()) or self.staff.active_goals():
@@ -786,22 +792,24 @@ class CoachBot:
         if not self.store.meeting_held(week_key(self.today())):
             await self.run_meeting(ctx.bot, "🗓️ Time for the weekly staff meeting. Review and plan follow in a few minutes.")
 
-    async def run_meeting(self, bot, intro: str, initial: bool = False) -> None:
+    async def run_meeting(self, bot, intro: str, initial: bool = False) -> bool:
+        """Returns True when the meeting produced a plan."""
         if self.meeting_lock.locked():
             await self.send(bot, self.t("The staff is already in a meeting, hang on…"))
-            return
+            return False
         async with self.meeting_lock:
             await self.send(bot, self.t(intro))
             try:
                 plan_id = await self.staff.hold_meeting(self.today(), progress=lambda t: self.send(bot, t), initial=initial)
             except LLMError as e:
                 await self.send(bot, self.t("⚠️ The meeting failed: {e}", e=e))
-                return
+                return False
             except Exception as e:
                 log.exception("Meeting failed")
                 await self.send(bot, self.t("⚠️ The meeting failed: {e}", e=e))
-                return
+                return False
             await self.deliver_plan(bot, plan_id)
+            return True
 
     # ---------------------------------------------------------------- going through the plan one by one
     def reviewing(self) -> bool:

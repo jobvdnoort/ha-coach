@@ -71,6 +71,7 @@ def make_coach(tmp_path, intervals_key="", **opts):
 
     async def meeting(bot, intro, initial=False):
         c.meetings.append(initial)
+        return True
     c.run_meeting = meeting
 
     async def nothing(*a, **k):
@@ -312,3 +313,28 @@ def test_fixed_session_already_on_the_calendar_isnt_planned_again(tmp_path):
     # Both in the plan, once each; 4 Dec is linked to the event already in the calendar, 11 Dec is still to write.
     assert fridays == [("2026-12-04", "1", True), ("2026-12-11", None, True)]
     assert [w["name"] for w in out if w["sport"] == "Ride"] == ["Zwift"]
+
+
+def test_first_meeting_comes_back_when_it_didnt_finish(tmp_path):
+    """The app restarted halfway the first meeting (an update, saved settings): it starts again, it isn't lost."""
+    c = make_coach(tmp_path, intervals_key="iv")
+    c.store.set("first_meeting_pending", TODAY.isoformat())
+
+    async def interrupted(bot, intro, initial=False):
+        return False
+    c.run_meeting = interrupted
+    run(c.first_meeting())
+    assert c.store.get("first_meeting_pending")
+
+    c.run_meeting = lambda bot, intro, initial=False: asyncio.sleep(0, True)
+    run(c.first_meeting())
+    assert not c.store.get("first_meeting_pending")
+
+
+def test_the_panel_shows_typing_during_a_meeting(tmp_path):
+    c = make_coach(tmp_path)
+
+    async def go():
+        async with c.meeting_lock:
+            return c.panel_state()["typing"]
+    assert run(go()) and not c.panel_state()["typing"]
