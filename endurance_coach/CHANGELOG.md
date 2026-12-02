@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- **Mistral works again**: the recommended and most capable levels asked Mistral for `mistral-large`, a model ID Mistral doesn't accept. They now use `mistral-large-latest`
+
 ## 1.3.0
 - **The intake by the head coach**: new users first talk only to the head coach, in a shorter intake (health with the PAR-Q, goal and sports, time, data, points of attention, how much guidance you want). The rest is asked later, one thing at a time
 - **A proposal for your team**: after the intake the head coach proposes your fixed staff, with a reason per coach, and the guidance you chose (light, normal or close: morning questions, reminders). **✅ Start like this** saves it in your settings, **✏️ Adjust** lets you change it under ⚙️ Settings. `/team` gives a new proposal any time
