@@ -12,7 +12,7 @@ from . import prompts, roles
 from .datapack import (GOAL_METRICS, SPORT_GROUP, build_pack, metrics_snapshot, history_overview, pack_json, pace_str,
                        summarize_activity, summarize_wellness, weekly_totals)
 from .intervals import Intervals
-from .llm import CACHE_SPLIT, LLM
+from .llm import CACHE_SPLIT, LLM, LLMError
 from .storage import Store
 from .texts import Texts
 
@@ -173,6 +173,8 @@ class Staff:
         saved = []
         open_entries = {e["title"].lower(): e for e in self.store.log_entries(("active", "lesson"))}
         for item in items or []:
+            if not isinstance(item, dict):
+                continue
             title, details = (item.get("title") or "").strip(), (item.get("details") or "").strip()
             action, entry_id = item.get("action"), item.get("entry") or 0
             if action == "new" and title.lower() in open_entries:  # already in the logbook: it's news about it
@@ -677,6 +679,8 @@ class Staff:
         when the start test was still to do or the start had no numbers."""
         active, saved = self.active_goals(), []
         for item in items or []:
+            if not isinstance(item, dict):
+                continue
             n, text = item.get("goal"), (item.get("measurement") or "").strip()
             if not text or not isinstance(n, int) or not 1 <= n <= len(active):
                 continue
@@ -1178,7 +1182,7 @@ class Staff:
 
     def plan_follow_up(self, follow_up: dict | None, now: datetime | None = None) -> None:
         """At most one open follow-up question; a new one replaces the old."""
-        follow_up = follow_up or {}
+        follow_up = follow_up if isinstance(follow_up, dict) else {}
         question, when = (follow_up.get("question") or "").strip(), follow_up.get("when")
         if not question or when not in ("later_today", "tomorrow"):
             return
@@ -1794,6 +1798,18 @@ class Staff:
                                                                     follow_up_rules=prompts.FOLLOW_UP_RULES)
         messages = self._conversation(self.store.recent_chat(16) + [{"role": "user", "content": message}])
         result = await self.llm.json(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=4000)
+        # Not every provider holds to the schema strictly: fill in what's missing so nothing below trips over it.
+        for key, default in (("reply", ""), ("change_request", ""), ("fixed_change", ""), ("team_note", ""),
+                             ("profile_note", ""), ("diary_note", ""), ("new_goal", ""), ("asked_about", "")):
+            if not isinstance(result.get(key), str):
+                result[key] = default
+        for key in ("goal_progress", "log"):
+            if not isinstance(result.get(key), list):
+                result[key] = []
+        if not isinstance(result.get("consult"), dict):
+            result["consult"] = {}
+        if not result["reply"].strip():
+            raise LLMError("The coach returned an incomplete answer, please try again.")
         self.store.add_chat("user", message)
         self.store.add_chat("assistant", result["reply"])
         self.add_team_note(result.get("team_note", ""), today)
