@@ -13,6 +13,19 @@ log = logging.getLogger(__name__)
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
+# Between the part of a system prompt that stays the same for a while (the staff context) and the part that changes
+# (time of day, the task, the data). The part before it is cached on its own, so every task shares it.
+CACHE_SPLIT = "\n\n\x1ecache-split\x1e\n\n"
+
+
+def system_blocks(system: str) -> list[dict]:
+    """The system prompt as text blocks, with a cache breakpoint after the shared part and after the whole prompt
+    (so a second message in the same chat reads the data and the task from the cache too)."""
+    parts = [p for p in system.split(CACHE_SPLIT) if p.strip()]
+    return [{"type": "text", "text": p, "cache_control": {"type": "ephemeral"}} for p in parts[:2]] + \
+        [{"type": "text", "text": p} for p in parts[2:]]
+
+
 class LLMError(RuntimeError):
     pass
 
@@ -38,7 +51,7 @@ class LLM:
         kwargs = dict(
             model=self.model,
             max_tokens=max_tokens,
-            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            system=system_blocks(system),
             messages=messages,
             output_config=output_config,
         )
@@ -61,7 +74,8 @@ class LLM:
         if resp.stop_reason == "max_tokens":
             log.warning("Response hit max_tokens (%s)", max_tokens)
         u = resp.usage
-        log.info("LLM usage: in=%s cache_read=%s out=%s", u.input_tokens, getattr(u, "cache_read_input_tokens", 0), u.output_tokens)
+        log.info("LLM usage: in=%s cache_write=%s cache_read=%s out=%s", u.input_tokens,
+                 getattr(u, "cache_creation_input_tokens", 0), getattr(u, "cache_read_input_tokens", 0), u.output_tokens)
         return resp
 
     @staticmethod
@@ -115,7 +129,7 @@ class OpenAICompatibleLLM:
                              response_format: dict | None = None) -> str:
         body: dict = {
             "model": self.model,
-            "messages": [{"role": "system", "content": system}]
+            "messages": [{"role": "system", "content": system.replace(CACHE_SPLIT, "\n\n")}]
                         + [{"role": m["role"], "content": self._flatten(m["content"])} for m in messages],
         }
         if self.spec["reasoning"]:

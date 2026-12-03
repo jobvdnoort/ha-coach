@@ -278,7 +278,10 @@ def test_the_coach_knows_the_day_and_time(tmp_path):
     c.staff.now = lambda: datetime(2026, 12, 2, 10, 5)
     c.staff.today = lambda: date(2026, 12, 2)
     system = c.staff.system()
-    assert system.startswith("Now: Wednesday 2 December 2026, around 10:00")
+    # the time comes after the cached staff context, so the cache doesn't expire every hour
+    from coach.llm import CACHE_SPLIT
+    assert system.split(CACHE_SPLIT)[1].startswith("Now: Wednesday 2 December 2026, around 10:00")
+    assert "Now:" not in system.split(CACHE_SPLIT)[0]
     assert "This week runs from Monday 30 November to Sunday 6 December; next week starts Monday 7 December" in system
 
 

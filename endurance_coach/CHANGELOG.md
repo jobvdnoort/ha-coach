@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2
+- **Cheaper with Claude, same answers**: the part of the prompt that stays the same for a while (your profile, logbook, diary, races, goals and the staff's notes) is now cached on its own, with the time of day after it. Before, the time stood at the top, so the cache was lost every hour, and the chat didn't share its cached part with the other tasks (check-ins, the morning check-in)
+- **No full profile rewrite after every note**: what you tell the coach still goes into your profile straight away, but putting it under the right heading now happens in the morning round, once a day, instead of after every chat message with a note
+- The log shows per call how many tokens were written to and read from the cache
+
 ## 1.4.1
 - **The coach no longer asks what you just told**: the morning check-in, the check-in after training and a question the coach planned for later now all get the conversation of the last day or so, with day and time. Before, the morning check-in only saw your data and the plan, so it could ask "how do your legs feel?" half an hour after you said so
 - **No morning check-in when you've already talked that day**: you've had your contact, so the "how are you doing?" isn't sent
