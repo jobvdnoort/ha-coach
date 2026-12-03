@@ -77,6 +77,9 @@ class Store:
         # v0.9: one reminder for an unanswered training check-in
         if "reminded_at" not in {r["name"] for r in self.db.execute("PRAGMA table_info(activities)")}:
             self.db.execute("ALTER TABLE activities ADD COLUMN reminded_at REAL")
+        # 1.4.3: life-changing events (a death, a birth, a broken bone) are always remembered
+        if "major" not in {r["name"] for r in self.db.execute("PRAGMA table_info(athlete_log)")}:
+            self.db.execute("ALTER TABLE athlete_log ADD COLUMN major INTEGER DEFAULT 0")
         self.db.commit()
         if not self.get("migrated:removed_by"):
             self._backfill_removed_by()
@@ -208,12 +211,17 @@ class Store:
         return d
 
     def add_log(self, day: str, kind: str, status: str, title: str, details: str, until: str = "",
-                source: str = "") -> int:
+                source: str = "", major: bool = False) -> int:
         cur = self.db.execute(
-            "INSERT INTO athlete_log(start_date, kind, status, title, details, until, updates, source, last_news) "
-            "VALUES(?, ?, ?, ?, ?, ?, '[]', ?, ?)", (day, kind, status, title, details, until or None, source, day))
+            "INSERT INTO athlete_log(start_date, kind, status, title, details, until, updates, source, last_news, major) "
+            "VALUES(?, ?, ?, ?, ?, ?, '[]', ?, ?, ?)",
+            (day, kind, status, title, details, until or None, source, day, 1 if major else 0))
         self.db.commit()
         return cur.lastrowid
+
+    def set_log_major(self, entry_id: int) -> None:
+        self.db.execute("UPDATE athlete_log SET major=1 WHERE id=?", (entry_id,))
+        self.db.commit()
 
     def log_entry(self, entry_id: int) -> dict | None:
         r = self.db.execute("SELECT * FROM athlete_log WHERE id=?", (entry_id,)).fetchone()

@@ -12,7 +12,7 @@ Endurance Coach is your own AI coaching staff for swimming, cycling, running and
 
 - **Home Assistant OS** or a **Supervised** installation (needed for apps, formerly called add-ons).
 - An **intervals.icu** account (free) that your watch syncs to directly (e.g. Garmin, Coros, Polar, Suunto, Wahoo).
-- An **API key from an AI provider**: Anthropic (Claude), OpenAI (GPT), Google (Gemini) or Mistral. You pay the provider for what the coach uses: roughly €1–10 a month (see step 2).
+- An **API key from an AI provider**: Anthropic (Claude), OpenAI (GPT), Google (Gemini) or Mistral. You pay the provider for what the coach uses: from about €2 to €25 a month, depending on the provider, the level and how much you chat (see step 2).
 - Recommended: the **Home Assistant app** on your phone, for notifications when your coach asks something.
 - Optional: **Telegram**, if you'd like to talk to your coach there too.
 
@@ -46,7 +46,19 @@ Then choose a **level**; the app picks the provider's model (prices per 1M token
 | **cheaper** | claude-sonnet-5-5 ($2/$10) | gpt-6.1-terra ($1/$5) | gemini-4-hydrogen ($1.50/$7.50) | mistral-small-latest ($0.15/$0.60) |
 | **cheapest** | claude-haiku-5-5 ($0.10/$0.50) | gpt-6-luna ($0.10/$0.50) | gemini-3.5-flash-lite ($0.30/$2.50) | mistral-small-latest ($0.15/$0.60) |
 
-Rough monthly cost with **recommended**: Claude €5–10, GPT €3–5, Gemini €4–7, Mistral €1–2. The weekly meeting is the biggest part; check-ins and chat messages cost cents. Cheaper levels give less thorough plans. Want a specific model? Put its ID in **AI → Own model (optional)** in step 4; it overrides the level.
+What it costs depends mostly on how much you chat. Estimates with Claude at **recommended** (your own costs show in your provider's dashboard):
+
+| What | About |
+|---|---|
+| The first meeting (once, with your 12-month history) | €1–2 |
+| The weekly staff meeting, with going through the plan | €0.75–1.50 |
+| The mid-week check | €0.20 |
+| A check-in after a training | €0.05–0.10 |
+| A chat question (the first one; every coach reads your whole file) | €0.10–0.15 |
+| Another question within a few minutes (read from the cache) | €0.02–0.05 |
+| The morning round and morning check-in | a few cents |
+
+Per month with **recommended**: Claude €8–15 when you chat a few times a week, €15–25 when you talk with the coach every day. GPT costs about half of that, Gemini about three quarters, Mistral €2–5. **cheaper** costs about half of **recommended**, **cheapest** about €1–2 a month. Cheaper levels give less thorough plans and answers. Want a specific model? Put its ID in **AI → Own model (optional)** in step 4; it overrides the level.
 
 ### Step 3: Install the app
 1. Click this button to add the repository to your Home Assistant, then click **Add**:
@@ -216,6 +228,7 @@ Races go into your intervals.icu calendar by themselves, on their date, as real 
 ## Logbook (kept for years)
 What matters over a longer time goes into your **logbook** and stays there, for years:
 - **Injuries and illness**, **wellbeing** (a period of bad sleep or stress), **absences** (holiday, a busy week, with an end date) and **life events**: *active* while they're going on. Every coach sees them, the plan adapts (less load with an injury, no sessions during a holiday) and the coach asks after a few days how it's going. When it's over it moves to the history, so the coach recognises a niggle that comes back.
+- **Life-changing events** ⭐: the death of someone close, the birth of a child, a broken bone, surgery, a serious diagnosis, a move. The coach marks these itself and always remembers them, also years after they're over; a cold or a busy week drops out of the coach's view after a while (it stays in your logbook). Something that turns out to be serious later (a niggle that is a stress fracture) gets the ⭐ then.
 - **Lessons**: what works for you and what doesn't, e.g. "two gels per hour on long rides work well" or "knee pain after more than 3 hard weeks". They always stay in view.
 
 The coach fills the logbook from your conversations, morning check-ins and check-ins after training; you then get a short "📓 In your logbook: …". Only what you say in your newest message is logged, so something from earlier in the conversation isn't logged twice. The first time, it starts it with what it already knew (your check-ins of the last year, notes and profile). `/log` (or 📓 Logbook in the sidebar) shows it, with a **✅ Resolved** button per active item. Add something yourself: `/log holiday 20 to 27 July`.

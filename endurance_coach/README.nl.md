@@ -52,7 +52,7 @@ Je vaste staf, dagen, tijden en meldingen kies je zelf bij **⚙️ Instellingen
 
 - **Home Assistant OS** of een **Supervised**-installatie
 - Een **intervals.icu**-account waar je horloge mee synchroniseert (gratis)
-- Een **AI-sleutel** van Anthropic (Claude), OpenAI (GPT), Google (Gemini) of Mistral: ongeveer €1–10 per maand, afhankelijk van de aanbieder
+- Een **AI-sleutel** van Anthropic (Claude), OpenAI (GPT), Google (Gemini) of Mistral: van ongeveer €2 tot €25 per maand, afhankelijk van de aanbieder, het niveau en hoeveel je chat
 - Aanrader: de **Home Assistant-app** op je telefoon, voor meldingen
 - Optioneel: **Telegram**, als je ook daar met je coach wilt praten
 

@@ -14,7 +14,7 @@ De tabs **Info** en **Documentatie** van de app in Home Assistant zijn in het En
 
 - **Home Assistant OS** of een **Supervised**-installatie (nodig voor apps, vroeger add-ons genoemd).
 - Een **intervals.icu**-account (gratis) waar je horloge direct mee synchroniseert (bijv. Garmin, Coros, Polar, Suunto, Wahoo).
-- Een **API-sleutel van een AI-aanbieder**: Anthropic (Claude), OpenAI (GPT), Google (Gemini) of Mistral. Je betaalt de aanbieder voor wat de coach gebruikt: ongeveer €1–10 per maand (zie stap 2).
+- Een **API-sleutel van een AI-aanbieder**: Anthropic (Claude), OpenAI (GPT), Google (Gemini) of Mistral. Je betaalt de aanbieder voor wat de coach gebruikt: van ongeveer €2 tot €25 per maand, afhankelijk van de aanbieder, het niveau en hoeveel je chat (zie stap 2).
 - Aanrader: de **Home Assistant-app** op je telefoon, voor meldingen als je coach iets vraagt.
 - Optioneel: **Telegram**, als je ook daar met je coach wilt praten.
 
@@ -48,7 +48,19 @@ Daarna kies je een **niveau**; de app kiest het model van de aanbieder (prijzen 
 | **cheaper** (goedkoper) | claude-sonnet-5-5 ($2/$10) | gpt-6.1-terra ($1/$5) | gemini-4-hydrogen ($1,50/$7,50) | mistral-small-latest ($0,15/$0,60) |
 | **cheapest** (goedkoopst) | claude-haiku-5-5 ($0,10/$0,50) | gpt-6-luna ($0,10/$0,50) | gemini-3.5-flash-lite ($0,30/$2,50) | mistral-small-latest ($0,15/$0,60) |
 
-Kosten per maand met **recommended**, ongeveer: Claude €5–10, GPT €3–5, Gemini €4–7, Mistral €1–2. De wekelijkse vergadering is het grootste deel; check-ins en chatberichten kosten centen. Goedkopere niveaus geven minder grondige plannen. Wil je een specifiek model, vul dan bij stap 4 het model-ID in bij **AI → Eigen model (optioneel)**; dat gaat dan voor het niveau.
+Wat het kost hangt vooral af van hoeveel je chat. Schattingen met Claude op **recommended** (je echte kosten zie je in het dashboard van je aanbieder):
+
+| Wat | Ongeveer |
+|---|---|
+| De eerste vergadering (eenmalig, met je geschiedenis van 12 maanden) | €1–2 |
+| De wekelijkse stafvergadering, met het doorlopen van het plan | €0,75–1,50 |
+| De check halverwege de week | €0,20 |
+| Een check-in na een training | €0,05–0,10 |
+| Een chatvraag (de eerste; de coach leest dan je hele dossier) | €0,10–0,15 |
+| Nog een vraag binnen een paar minuten (uit de cache) | €0,02–0,05 |
+| De ochtendronde en ochtendvraag | een paar cent |
+
+Per maand met **recommended**: Claude €8–15 als je een paar keer per week chat, €15–25 als je elke dag met de coach praat. GPT kost ongeveer de helft daarvan, Gemini ongeveer driekwart, Mistral €2–5. **cheaper** kost ongeveer de helft van **recommended**, **cheapest** ongeveer €1–2 per maand. Goedkopere niveaus geven minder grondige plannen en antwoorden. Wil je een specifiek model, vul dan bij stap 4 het model-ID in bij **AI → Eigen model (optioneel)**; dat gaat dan voor het niveau.
 
 ### Stap 3: De app installeren
 1. Klik op deze knop om de repository aan je Home Assistant toe te voegen, en klik dan op **Toevoegen**:
@@ -218,6 +230,7 @@ Wedstrijden komen vanzelf op hun datum in je intervals.icu-kalender, als echte w
 ## Logboek (blijft jaren bewaard)
 Wat er over langere tijd toe doet, komt in je **logboek** en blijft daar, jarenlang:
 - **Blessures en ziekte**, **welzijn** (een periode slecht slapen of stress), **afwezigheid** (vakantie, een drukke week, met een einddatum) en **privézaken**: *actief* zolang het speelt. Alle coaches zien het, het plan past zich aan (minder belasting bij een blessure, geen trainingen in je vakantie) en de coach vraagt na een paar dagen hoe het gaat. Is het over, dan gaat het naar de geschiedenis; zo herkent de coach een klacht die terugkomt.
+- **Ingrijpende gebeurtenissen** ⭐: het overlijden van iemand dichtbij, de geboorte van een kind, een gebroken been, een operatie, een ernstige diagnose, een verhuizing. De coach markeert die zelf en onthoudt ze altijd, ook jaren nadat ze voorbij zijn; een verkoudheid of een drukke week verdwijnt na een tijd uit het zicht van de coach (in je logboek blijft het staan). Blijkt iets later ernstig (een pijntje dat een stressfractuur is), dan krijgt het alsnog de ⭐.
 - **Lessen**: wat voor jou werkt en wat niet, bijv. "2 gels per uur op lange ritten werkt goed" of "kniepijn na meer dan 3 zware weken". Die blijven altijd in beeld.
 
 De coach vult het logboek vanzelf uit je gesprekken, ochtendvragen en check-ins; je krijgt dan een kort "📓 In je logboek: …". Alleen wat je in je nieuwste bericht zegt wordt gelogd, dus iets van eerder in het gesprek komt er niet twee keer in. De eerste keer start hij het met wat hij al wist (je check-ins van het afgelopen jaar, notities en profiel). `/log` (of `/logboek`, of 📓 Logboek in het zijmenu) toont het, met een knop **✅ Opgelost** per actief punt. Zelf iets toevoegen: `/log vakantie 20 t/m 27 juli`.

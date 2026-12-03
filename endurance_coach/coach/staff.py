@@ -111,12 +111,18 @@ class Staff:
             f"- {roles.ROLES[r].title}: {roles.ROLES[r].focus}" for r in on_call))
 
     # --- team notes: what the athlete shares with the coach -------------------------
+    TEAM_NOTE_DAYS = 28  # every coach sees all notes of the last four weeks (at most TEAM_NOTE_SHOWN)
+    TEAM_NOTE_SHOWN = 40
+    TEAM_NOTE_KEEP_DAYS = 90  # kept for the weekly diary and later looks back; what matters for years goes in the logbook
+    TEAM_NOTE_KEEP = 150
+
     def add_team_note(self, note: str, today: date) -> None:
         if not note.strip():
             return
         notes = self.store.get("team_notes", [])
         notes.append({"date": today.isoformat(), "note": note.strip()})
-        self.store.set("team_notes", notes[-30:])
+        keep_from = (today - timedelta(days=self.TEAM_NOTE_KEEP_DAYS)).isoformat()
+        self.store.set("team_notes", [n for n in notes if n["date"] >= keep_from][-self.TEAM_NOTE_KEEP:])
 
     # --- logbook (kept for years) ---------------------------------------------------
     FOLLOWUP_DAYS = 3  # ask how an active injury, illness or wellbeing issue is going after a few days
@@ -134,14 +140,25 @@ class Staff:
             return "(empty)"
         active = [e for e in entries if e["status"] == "active"]
         lessons = [e for e in entries if e["status"] == "lesson"]
-        history = [e for e in entries if e["status"] == "resolved"][-40:]
+        major_past = [e for e in entries if e["status"] == "resolved" and e.get("major")]
+        history = [e for e in entries if e["status"] == "resolved" and not e.get("major")][-40:]
         lines = []
+        if major_past:
+            # Never trimmed: a coach doesn't forget a death in the family, a new child or a broken leg.
+            lines.append("Life-changing events (over, but always remember them; bring them up only when relevant, "
+                         "with care):")
+            for e in major_past:
+                news = "".join(f" / {u['date']}: {u['text']}" for u in e["updates"] if u.get("text"))
+                lines.append(f"- #{e['id']} [{e['kind']}] {e['title']} ({e['start_date']} -> "
+                             f"{e.get('resolved_date') or 'earlier'}): {e['details']}{news}")
         if active:
             lines.append("Active now:")
             for e in active:
                 news = f" Latest ({e['updates'][-1]['date']}): {e['updates'][-1]['text']}" if e["updates"] else ""
                 until = f", until {e['until']}" if e.get("until") else ""
-                lines.append(f"- #{e['id']} [{e['kind']}] {e['title']} (since {e['start_date']}{until}): {e['details']}{news}")
+                major = " [life-changing]" if e.get("major") else ""
+                lines.append(f"- #{e['id']} [{e['kind']}]{major} {e['title']} (since {e['start_date']}{until}): "
+                             f"{e['details']}{news}")
         if lessons:
             lines.append("Lessons to remember:")
             lines += [f"- #{e['id']} [{e['kind']}] {e['title']}: {e['details']}" for e in lessons]
@@ -167,6 +184,8 @@ class Staff:
                 if action == "update" and not self._is_news(entry, details):
                     continue  # nothing new (e.g. something from earlier in the conversation, logged again)
                 self.store.update_log(entry["id"], today.isoformat(), details, resolve=action == "resolve")
+                if item.get("major") and not entry.get("major"):
+                    self.store.set_log_major(entry["id"])
                 saved.append({"action": action, "title": entry["title"]})
                 if action == "resolve":
                     self.store.set("profile_review_due", True)  # the profile may still mention it
@@ -176,7 +195,7 @@ class Staff:
                 if past:
                     title = title[6:].strip()
                 new_id = self.store.add_log(today.isoformat(), item.get("kind") or "life", status, title, details,
-                                            item.get("until") or "", source)
+                                            item.get("until") or "", source, bool(item.get("major")))
                 if past:
                     self.store.update_log(new_id, "", resolve=True)
                 open_entries[title.lower()] = {"id": new_id}
@@ -244,8 +263,8 @@ class Staff:
         return None
 
     def team_notes_text(self) -> str:
-        cutoff = (self.today() - timedelta(days=28)).isoformat()
-        notes = [n for n in self.store.get("team_notes", []) if n["date"] >= cutoff][-12:]
+        cutoff = (self.today() - timedelta(days=self.TEAM_NOTE_DAYS)).isoformat()
+        notes = [n for n in self.store.get("team_notes", []) if n["date"] >= cutoff][-self.TEAM_NOTE_SHOWN:]
         return "\n".join(f"- {n['date']}: {n['note']}" for n in notes) or "(nothing yet)"
 
     # --- fixed sessions ----------------------------------------------------------
