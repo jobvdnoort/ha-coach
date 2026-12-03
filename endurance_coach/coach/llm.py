@@ -89,7 +89,7 @@ class LLM:
                    max_tokens: int = 16000) -> dict:
         resp = await self._create(system, messages, effort, max_tokens, {"type": "json_schema", "schema": schema})
         try:
-            return json.loads(self._text(resp))
+            return _as_object(json.loads(self._text(resp)))
         except json.JSONDecodeError as e:
             raise LLMError("The coach returned an incomplete answer, please try again.") from e
 
@@ -188,9 +188,19 @@ class OpenAICompatibleLLM:
                     + json.dumps(schema))
             text = await self._complete(system + hint, messages, effort, max_tokens, {"type": "json_object"})
         try:
-            return json.loads(_strip_fence(text))
+            return _as_object(json.loads(_strip_fence(text)))
         except json.JSONDecodeError as e:
             raise LLMError("The coach returned an incomplete answer, please try again.") from e
+
+
+def _as_object(value) -> dict:
+    """The answer as the JSON object the schema asks for. Mistral now and then wraps it in a list ([{...}]): unwrap
+    that, instead of failing later on result["reply"] with 'list indices must be integers or slices, not str'."""
+    if isinstance(value, list) and value and isinstance(value[0], dict):
+        value = value[0]
+    if not isinstance(value, dict):
+        raise LLMError("The coach returned an incomplete answer, please try again.")
+    return value
 
 
 def _strip_fence(text: str) -> str:

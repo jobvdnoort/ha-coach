@@ -769,6 +769,13 @@ class CoachBot:
             self.store.update_workout(w["id"], missed_asked=1)
         names = self.t(" and ").join(w["name"] for w in missed)
         text = self.t("I see {names} from today isn't done (or hasn't come in yet). Everything OK?", names=names)
+        # The athlete may already have said so today ("no time to ride today"): then asking makes it look like the
+        # coach forgot. Let the coach check the conversation of today first.
+        start_of_day = datetime.now(self.tz).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        text = await self.staff.recheck_follow_up(text, start_of_day)
+        if not text:
+            log.info("No missed-session question: the athlete already talked about it today")
+            return
         self.store.add_chat("assistant", text)
         self.open_question("missed", workouts=[w["id"] for w in missed])
         await self.send(ctx.bot, text)

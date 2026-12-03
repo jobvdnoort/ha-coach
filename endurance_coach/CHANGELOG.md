@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.4
+- **Fix for Mistral: "list indices must be integers or slices, not str"**: Mistral now and then wraps its answer in a list (`[{...}]`) instead of giving the object itself. Every chat message then failed with that error, and the message wasn't remembered either. The answer is now unwrapped, and a chat answer with missing or oddly shaped fields no longer trips up the coach
+- **No "you didn't do your session, all OK?" after you already said so**: the evening check for a missed session now reads the conversation of that day first. If you told the coach you had no time, it doesn't ask again
+
 ## 1.4.3
 - **Life-changing events are never forgotten** ⭐: the death of someone close, the birth of a child, a broken bone, surgery, a serious diagnosis, a move. The coach marks them in the logbook and always keeps them in view, with what you said, also years after they're over. Before, a resolved item dropped out of the coach's view after 40 newer ones, and then only with its title. A cold or a busy week still drops out after a while (it stays in your logbook). Something that turns out to be serious later gets the ⭐ then
 - **What you say in passing is remembered for four weeks**: sleep, stress, work, family, how your legs feel. The coach now sees all of it from the last four weeks (up to 40 notes; before: the last 12, which with daily contact could be less than two weeks), and it's kept for three months for the weekly diary

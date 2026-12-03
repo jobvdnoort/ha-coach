@@ -112,3 +112,15 @@ def test_system_prompt_is_cached_in_two_parts():
     assert all(b["cache_control"] == {"type": "ephemeral"} for b in blocks)
     assert system_blocks("a short system prompt") == [
         {"type": "text", "text": "a short system prompt", "cache_control": {"type": "ephemeral"}}]
+
+
+def test_answer_wrapped_in_a_list_is_unwrapped():
+    """Mistral now and then wraps the object in a list; that crashed the chat with 'list indices must be integers'."""
+    llm = fake("mistral", lambda r: answer('[{"reply": "hoi"}]'))
+    assert asyncio.run(llm.json("sys", [{"role": "user", "content": "x"}], SCHEMA)) == {"reply": "hoi"}
+
+
+def test_answer_that_is_no_object_is_a_clear_error():
+    llm = fake("mistral", lambda r: answer('["hoi"]'))
+    with pytest.raises(LLMError, match="incomplete answer"):
+        asyncio.run(llm.json("sys", [{"role": "user", "content": "x"}], SCHEMA))

@@ -364,3 +364,26 @@ def test_colleagues_calendar_after_the_update(coach):  # noqa: F811
     assert not [w for w in coach.staff.leftovers(new, TODAY) if w["fixed"]]
     names = coach.iv.names()
     assert names.count("2026-12-04 Lunchrun met Job") == 1 and names.count("2026-12-11 Lunchrun met Job") == 1
+
+
+def test_no_missed_question_when_the_athlete_already_said_so(coach):  # noqa: F811
+    """The athlete said in the evening they had no time to ride; half an hour later the coach asked whether everything
+    was OK because the ride wasn't done. Now the coach reads today's conversation first."""
+    coach.iv = coach.staff.iv = FakeIntervals()
+    coach.today = coach.staff.today = lambda: date(2026, 12, 2)
+    pid = old_plan(coach)
+    coach.store.add_chat("user", "Ik heb geen tijd om te trainen vandaag. Wel een actieve dag.")
+    coach.store.add_chat("assistant", "Geen probleem, een actieve dag telt ook mee.")
+    asked = []
+
+    class LLM:
+        async def json(self, system, messages, schema, **kw):
+            asked.append(messages[-1]["content"])
+            return {"question": ""}
+    coach.staff.llm = LLM()
+    sent = len(coach.bot.sent)
+    asyncio.run(coach.missed_job(type("C", (), {"bot": coach.bot})()))
+    assert asked and "geen tijd" in asked[0]
+    assert len(coach.bot.sent) == sent and not coach.store.get("open_question")
+    wed = [w for w in coach.store.workouts(pid) if w["date"] == "2026-12-02"][0]
+    assert coach.store.workout(wed["id"])["missed_asked"]  # and it isn't asked later either
