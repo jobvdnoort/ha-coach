@@ -52,7 +52,7 @@ Choose your fixed staff, days, times and notifications yourself under **⚙️ S
 
 - **Home Assistant OS** or a **Supervised** installation
 - An **intervals.icu** account that your watch syncs to (free)
-- An **AI key** from Anthropic (Claude), OpenAI (GPT), Google (Gemini) or Mistral: roughly €1–10 a month depending on the provider
+- An **AI key** from Anthropic (Claude), OpenAI (GPT), Google (Gemini) or Mistral: from about €2 to €25 a month, depending on the provider, the level and how much you chat
 - Recommended: the **Home Assistant app** on your phone, for notifications
 - Optional: **Telegram**, if you'd like to talk to your coach there too
 

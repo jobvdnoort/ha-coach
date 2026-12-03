@@ -4,6 +4,7 @@
 - **Life-changing events are never forgotten** ⭐: the death of someone close, the birth of a child, a broken bone, surgery, a serious diagnosis, a move. The coach marks them in the logbook and always keeps them in view, with what you said, also years after they're over. Before, a resolved item dropped out of the coach's view after 40 newer ones, and then only with its title. A cold or a busy week still drops out after a while (it stays in your logbook). Something that turns out to be serious later gets the ⭐ then
 - **What you say in passing is remembered for four weeks**: sleep, stress, work, family, how your legs feel. The coach now sees all of it from the last four weeks (up to 40 notes; before: the last 12, which with daily contact could be less than two weeks), and it's kept for three months for the weekly diary
 - Your logbook (`/log`) shows life-changing events with a ⭐ and always lists them
+- **Honest cost estimates** in the documentation: per action (meeting, check-in, chat question) and per month, depending on how much you chat. The old €5–10 a month for Claude was too low for someone who talks with the coach every day
 
 ## 1.4.2
 - **Cheaper with Claude, same answers**: the part of the prompt that stays the same for a while (your profile, logbook, diary, races, goals and the staff's notes) is now cached on its own, with the time of day after it. Before, the time stood at the top, so the cache was lost every hour, and the chat didn't share its cached part with the other tasks (check-ins, the morning check-in)
