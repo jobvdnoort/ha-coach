@@ -89,8 +89,10 @@ LOG_ITEM = {
         "title": {"type": "string", "description": "short, in the athlete's language, e.g. 'Left calf strain'"},
         "details": {"type": "string", "description": "what they said, in the athlete's language, one or two sentences"},
         "until": {"type": "string", "description": "YYYY-MM-DD end date for availability (holiday, busy week), else empty"},
+        "major": {"type": "boolean",
+                  "description": "a life-changing event to remember for good (see the rules); false for everyday things"},
     },
-    "required": ["action", "entry", "kind", "status", "title", "details", "until"],
+    "required": ["action", "entry", "kind", "status", "title", "details", "until", "major"],
     "additionalProperties": False,
 }
 
@@ -102,6 +104,11 @@ for training, health or wellbeing over more than a day or two:
   90 min cause stomach trouble", "two gels per hour on long rides work well"), food intolerances, a training lesson
   (e.g. "knee pain after more than 3 hard weeks in a row");
 - update: news about an active item (better, worse, saw a physio); resolve: the athlete says it's over.
+- major = true for a life-changing event that a good coach remembers for years, also long after it's over: the death
+  of a partner, parent, child or close friend, the birth or adoption of a child, a pregnancy, a broken bone, surgery, a
+  serious illness or diagnosis (e.g. a heart condition, cancer), a concussion, a divorce or separation, moving house or
+  country, a new job with other hours. Not for everyday things (a cold, a tired week, a niggle, a holiday): those are
+  false. On an update or resolve, set major when it turns out to be serious (e.g. a niggle that is a stress fracture).
 Don't add one-off small things (a single tired day, a normal session) or what's already in the logbook. In a
 conversation, log only what the athlete says in their NEWEST message: earlier messages have been handled already, so
 never log, update or confirm those again. Empty list when there's nothing."""

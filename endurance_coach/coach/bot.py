@@ -1567,7 +1567,7 @@ class CoachBot:
             lines.append("\n" + self.t("Now"))
             for e in active:
                 until = f" → {self.t.day(e['until'])}" if e.get("until") else ""
-                lines.append(f"{self.LOG_EMOJI.get(e['kind'], '•')} {e['title']} ({self.t('since')} "
+                lines.append(f"{self.LOG_EMOJI.get(e['kind'], '•')} {'⭐ ' if e.get('major') else ''}{e['title']} ({self.t('since')} "
                              f"{self.t.day(e['start_date'])}{until})" + (f"\n   {e['details']}" if e["details"] else ""))
                 if e["updates"]:
                     u = e["updates"][-1]
@@ -1578,12 +1578,15 @@ class CoachBot:
                       for e in lessons]
         if history:
             lines.append("\n" + self.t("History"))
-            for e in history[-15:][::-1]:
+            shown = [e for e in history if e.get("major")] + [e for e in history if not e.get("major")][-15:]
+            shown.sort(key=lambda e: (e.get("start_date") or "", e["id"]))
+            for e in shown[::-1]:
                 when = self.t.day(e["start_date"]) if e.get("start_date") else ""
                 end = f" – {self.t.day(e['resolved_date'])}" if e.get("resolved_date") else ""
-                lines.append(f"{self.LOG_EMOJI.get(e['kind'], '•')} {e['title']}" + (f" ({when}{end})" if when else ""))
-            if len(history) > 15:
-                lines.append(self.t("…and {n} earlier", n=len(history) - 15))
+                star = "⭐ " if e.get("major") else ""
+                lines.append(f"{self.LOG_EMOJI.get(e['kind'], '•')} {star}{e['title']}" + (f" ({when}{end})" if when else ""))
+            if len(history) > len(shown):
+                lines.append(self.t("…and {n} earlier", n=len(history) - len(shown)))
         if not entries:
             lines.append(self.t("Still empty. When you tell me about an injury, illness, a busy period or something "
                                 "that works for you (or doesn't), I'll keep it here, for years."))
