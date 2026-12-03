@@ -103,3 +103,12 @@ def test_an_answer_cut_off_by_thinking_gets_more_room(monkeypatch):
         return answer("", "length") if len(limits) == 1 else answer("hoi")
     assert asyncio.run(fake("mistral", handler).text("sys", [{"role": "user", "content": "x"}], max_tokens=1000)) == "hoi"
     assert limits == [17000, 34000]
+
+
+def test_system_prompt_is_cached_in_two_parts():
+    from coach.llm import CACHE_SPLIT, system_blocks
+    blocks = system_blocks("staff context" + CACHE_SPLIT + "Now: 10:00\n\nchat task with data")
+    assert [b["text"] for b in blocks] == ["staff context", "Now: 10:00\n\nchat task with data"]
+    assert all(b["cache_control"] == {"type": "ephemeral"} for b in blocks)
+    assert system_blocks("a short system prompt") == [
+        {"type": "text", "text": "a short system prompt", "cache_control": {"type": "ephemeral"}}]

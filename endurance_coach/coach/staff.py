@@ -12,7 +12,7 @@ from . import prompts, roles
 from .datapack import (GOAL_METRICS, SPORT_GROUP, build_pack, metrics_snapshot, history_overview, pack_json, pace_str,
                        summarize_activity, summarize_wellness, weekly_totals)
 from .intervals import Intervals
-from .llm import LLM
+from .llm import CACHE_SPLIT, LLM
 from .storage import Store
 from .texts import Texts
 
@@ -63,10 +63,14 @@ class Staff:
 
     # --- shared context ------------------------------------------------------
     def system(self) -> str:
+        """The staff context first (the same for every task for a while, so it is read from the prompt cache), then the
+        time of day; whatever a task adds after it comes after the split and doesn't spoil the cached part."""
+        return self.staff_context() + CACHE_SPLIT + self.now_text()
+
+    def staff_context(self) -> str:
         memory = self.store.get("memory", [])
         memory_txt = "\n".join(f"- {m['date']}: {m['note']}" for m in memory[-6:]) or "(none yet)"
         return prompts.STAFF_CONTEXT.format(
-            now=self.now_text(),
             language=self.language,
             profile=self.store.get("profile") or NO_PROFILE,
             memory=memory_txt,
@@ -83,7 +87,7 @@ class Staff:
         )
 
     def now_text(self) -> str:
-        """Day, date and hour, and which days 'this week' and 'next week' are. Hour, not minute: keeps the prompt cache."""
+        """Day, date and hour, and which days 'this week' and 'next week' are. After the cached staff context."""
         today = self.today()
         monday = today - timedelta(days=today.weekday())
         days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -1787,7 +1791,9 @@ class Staff:
             profile = self.store.get("profile") or ""
             self.store.set_profile(f"{profile}\n- {result['profile_note'].strip()} (noted {today.isoformat()})".strip(),
                                    "chat")
-            asyncio.create_task(self._tidy_profile())
+            # The note is in the profile now; putting it under the right heading (a full rewrite of the profile, which
+            # costs as much as a chat answer) waits for the morning round instead of happening after every note.
+            self.store.set("profile_review_due", True)
         return result
 
     @staticmethod

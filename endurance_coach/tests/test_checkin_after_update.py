@@ -89,8 +89,11 @@ def test_existing_athlete_after_update(c):
     async def conversation():
         await c.panel_text("Je bent geüpdatet. Mis je nog informatie over mij?")
         await c.panel_text("PAR-Q allemaal nee, geen medicijnen, ik slaap 7 uur goed. Ik train buiten en in de sportschool.")
-        await asyncio.sleep(0.05)  # the profile is tidied in the background
     run(conversation())
+    # the notes are saved at once; tidying them under their heading waits for the morning round (saves a rewrite)
+    assert "(noted" in c.store.get("profile") and c.store.get("profile_review_due")
+    run(c.staff.review_profile(TODAY, force=False))
+    run(c.staff.refresh_gaps())
     llm = c.staff.llm
     chat_system = next(call[1] for call in llm.calls if call[3] is prompts.CHAT_SCHEMA)
     # 1. the coach knew what's missing (checked before answering, not afterwards)

@@ -15,9 +15,7 @@ Other topics without a specialist are covered briefly by the head coach."""
 
 NO_ON_CALL = "Topics without a specialist on the team are covered briefly by the head coach."
 
-STAFF_CONTEXT = """{now}
-
-You are part of a personal coaching staff for one amateur endurance athlete. The staff the athlete chose:
+STAFF_CONTEXT = """You are part of a personal coaching staff for one amateur endurance athlete. The staff the athlete chose:
 {staff_list}
 - Head coach: {head_coach}
 {on_call}
