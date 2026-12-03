@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+- **The coach no longer asks what you just told**: the morning check-in, the check-in after training and a question the coach planned for later now all get the conversation of the last day or so, with day and time. Before, the morning check-in only saw your data and the plan, so it could ask "how do your legs feel?" half an hour after you said so
+- **No morning check-in when you've already talked that day**: you've had your contact, so the "how are you doing?" isn't sent
+- **No more "how did the training go?" after your check-in**: the coach no longer plans questions about how a session went (the check-in after every session already asks that), and a question planned earlier is checked against your check-in with the times next to it, more carefully than before
+- **The coach remembers its morning advice** ("optional today: …"), so a reply to it is understood in the chat
+
 ## 1.4.0
 - **Training diary** (`/diary` or `/dagboek`): every week the coach writes down what was planned and what was done, what went well and what less well, concretely (sessions, paces, what you said), and keeps it for years. Every coach reads it, so the staff builds on what works for you
 - **The same kind of session again**: after a key session (intervals, tempo, long, a test) the coach compares it with one of the same kind from at least about three weeks ago, on the values (pace or power per block, heart rate at that pace, how even, RPE, feel, circumstances), not only on how it felt. The comparison goes into the diary

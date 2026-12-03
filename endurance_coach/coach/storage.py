@@ -285,6 +285,12 @@ class Store:
     def athlete_spoke_since(self, ts: float) -> bool:
         return self.db.execute("SELECT 1 FROM chat WHERE role='user' AND ts > ? LIMIT 1", (ts,)).fetchone() is not None
 
+    def chat_since(self, ts: float, limit: int = 30) -> list[dict]:
+        """The coach's memory of the conversation since a moment, with times (oldest first)."""
+        rows = self.db.execute("SELECT role, content, ts FROM chat WHERE ts >= ? ORDER BY id DESC LIMIT ?",
+                               (ts, limit)).fetchall()
+        return [{"role": r["role"], "content": r["content"], "ts": r["ts"]} for r in reversed(rows)]
+
     def recent_chat(self, n: int = 16) -> list[dict]:
         rows = self.db.execute("SELECT role, content FROM chat ORDER BY id DESC LIMIT ?", (n,)).fetchall()
         return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]

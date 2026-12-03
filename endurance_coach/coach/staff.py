@@ -1011,6 +1011,21 @@ class Staff:
                 out[n["role"]] = out.get(n["role"], 0) + 1
         return out
 
+    SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    def _when(self, ts: float) -> str:
+        t = datetime.fromtimestamp(ts or 0, self.now().tzinfo)
+        return f"{self.SHORT_DAYS[t.weekday()]} {t:%d-%m %H:%M}"
+
+    def transcript(self, hours: float = 24, limit: int = 20, since: float | None = None) -> str:
+        """What was said lately, with day and time, for tasks that don't get the conversation itself (the morning
+        check-in, the check-in after training, re-checking a planned question). So the coach knows what the athlete
+        already told and doesn't ask it again."""
+        start = since if since is not None else self.now().timestamp() - hours * 3600
+        lines = [f"[{self._when(m['ts'])}] {'Athlete' if m['role'] == 'user' else 'Coach'}: {m['content']}"
+                 for m in self.store.chat_since(start, limit)]
+        return "\n".join(lines) or "(nothing)"
+
     def recent_chat_text(self) -> str:
         return "\n".join(f"{m['role']}: {m['content']}" for m in self.store.recent_chat(6)
                          if isinstance(m.get("content"), str)) or "(none)"
@@ -1169,11 +1184,12 @@ class Staff:
         already told how it went). Then it's dropped or turned into what is really still open."""
         if not self.store.athlete_spoke_since(asked):
             return question
-        task = prompts.FOLLOW_UP_RECHECK_TASK.format(question=question, language=self.language)
-        messages = self._conversation(self.store.recent_chat(16) + [{"role": "user", "content": task}])
+        task = prompts.FOLLOW_UP_RECHECK_TASK.format(
+            question=question, language=self.language, planned=self._when(asked),
+            since=self.transcript(since=asked - 6 * 3600, limit=30))
         try:
-            result = await self.llm.json(self.system(), messages, prompts.FOLLOW_UP_RECHECK_SCHEMA,
-                                         effort="low", max_tokens=1000)
+            result = await self.llm.json(self.system(), [{"role": "user", "content": task}],
+                                         prompts.FOLLOW_UP_RECHECK_SCHEMA, effort="medium", max_tokens=2000)
         except Exception:
             log.warning("Re-checking the follow-up question failed; not asking it", exc_info=True)
             return ""
@@ -1579,7 +1595,7 @@ class Staff:
         task = prompts.CHECKIN_TASK.format(
             session=json.dumps(session, ensure_ascii=False), earlier=earlier, language=self.language,
             followup_rule="You already asked a follow-up, so this must be empty." if is_followup else "",
-            log_rules=prompts.LOG_RULES,
+            log_rules=prompts.LOG_RULES, conversation=self.transcript(hours=24, limit=16),
         )
         result = await self.llm.json(
             self.system(),
@@ -1811,7 +1827,8 @@ class Staff:
                 prompts.GAP_QUESTION.format(topic=prompts.PROFILE_TOPICS[topic])
             self.mark_gap_asked(topic, today)
         task = prompts.WELLBEING_TASK.format(language=self.language, data=json.dumps(data, ensure_ascii=False),
-                                             plan=plan_txt, gap=gap)
+                                             plan=plan_txt, gap=gap,
+                                             conversation=self.transcript(hours=36, limit=20))
         text = await self.llm.text(self.system(), [{"role": "user", "content": task}], effort="low", max_tokens=2000)
         self.store.add_chat("assistant", text)
         return text
