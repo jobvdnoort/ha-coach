@@ -439,13 +439,21 @@ FOLLOW_UP_RULES = """follow_up: when you're missing information you need (e.g. h
 a busy day worked out, how they slept after a hard session), you may ask it yourself later: one short, friendly question
 in the athlete's language in follow_up.question, and follow_up.when = "later_today" (a few hours from now) or
 "tomorrow" (tomorrow morning). Only when the answer really matters for the plan or their health, and not when you just
-asked the same thing. Otherwise leave both empty."""
+asked the same thing. Never plan a question about how a training session went, which session they did or at what pace:
+after every session the athlete automatically gets a check-in that asks exactly that, and you get the data from
+intervals.icu. Otherwise leave both empty."""
 
-FOLLOW_UP_RECHECK_TASK = """Earlier today you planned to ask the athlete this question about now:
+FOLLOW_UP_RECHECK_TASK = """On {planned} you planned to ask the athlete this question about now:
 "{question}"
-Since you planned it, the athlete has talked with you (the conversation above, check-ins after training included).
-Is the question still worth asking? If what you wanted to know has already been answered, don't ask it again: leave
-question empty. Only if something important is still open (e.g. how a niggle or their body feels a while after the
+Since you planned it, the athlete has talked with you. The conversation, with day and time (check-ins after training
+included: a message that starts with an emoji, the session name and its numbers is the automatic check-in after a
+session, and the athlete's answer to it tells how it went):
+{since}
+
+Is the question still worth asking? If what you wanted to know has already been answered, or the session it is about
+has already been done and checked in on, don't ask it again: leave question empty. Never ask how a session went, which
+session it was or at what pace when it was checked in on: you have that already, and asking makes it look like you
+forgot. Only if something important is still open (e.g. how a niggle or their body feels a while after the
 session, when that wasn't said yet) ask that instead: one short, friendly question in {language} that builds on what
 they already told you and doesn't make it look like you forgot it. When in doubt, leave it empty."""
 
@@ -540,7 +548,11 @@ don't ask the athlete for numbers that are already here):
 {session}
 
 Earlier in this check-in:
-{earlier}"""
+{earlier}
+
+The conversation of the last day, with day and time (for context: don't ask what the athlete already told you there,
+e.g. what they ate or how their legs felt):
+{conversation}"""
 
 CHECKIN_SCHEMA = {
     "type": "object",
@@ -920,7 +932,16 @@ WELLBEING_TASK = """Write the opening message of a short morning check-in, as th
 Goal: hear how the athlete is doing, physically and otherwise, like a coach who cares. Make it personal: refer to one
 concrete thing (yesterday's session, today's or an upcoming key session, a race in X days, or something they told you
 recently). Then ask how they feel / what's on their mind. 1-3 short sentences in {language}, no lists, at most one emoji.
-{gap}Return only the message.
+{gap}
+You already talked with the athlete lately (below, with day and time). This message must fit that conversation:
+- Don't ask what they already told you (how they feel, how a session went, what they ate, how they slept). Build on it
+  instead ("you said your legs felt a bit heavy: ...") or pick something that is really still open.
+- Don't ask something you asked yourself and didn't get an answer to yet, and don't repeat advice you just gave.
+- Don't ask how a session went that already had its check-in after training.
+Return only the message.
+
+Conversation lately:
+{conversation}
 
 Recent data:
 {data}

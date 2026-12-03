@@ -425,6 +425,10 @@ class CoachBot:
         """A short 'how are you?' from the head coach; the answer flows into the normal chat and reaches the team."""
         if self.staff.intake_active() or self.reviewing() or self.store.pending_checkin():
             return
+        start_of_day = datetime.now(self.tz).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        if self.store.athlete_spoke_since(start_of_day):
+            log.info("No wellbeing check-in: the athlete already talked with the coach today")
+            return
         try:
             await self.send(ctx.bot, await self.staff.wellbeing_opener(self.today()))
             self.open_question("wellbeing")
@@ -449,7 +453,9 @@ class CoachBot:
         except Exception:
             log.exception("Optional-session advice failed")
         if messages:
-            await self.send(ctx.bot, self.t("☀️ Good morning!") + "\n\n" + "\n\n".join(messages))
+            text = self.t("☀️ Good morning!") + "\n\n" + "\n\n".join(messages)
+            self.store.add_chat("assistant", text)  # so the head coach knows what he advised this morning
+            await self.send(ctx.bot, text)
         await self.sync_goal_calendar()
         try:  # a week without a staff meeting still gets its diary entry
             yesterday = today - timedelta(days=1)

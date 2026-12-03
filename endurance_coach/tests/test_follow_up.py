@@ -64,8 +64,8 @@ def test_follow_up_tomorrow_and_too_old(tmp_path):
 
 def test_follow_up_is_sent_once_and_not_during_a_check_in(tmp_path, monkeypatch):
     c = make_coach(tmp_path, intervals_key="iv")
-    c.store.set("follow_up", {"question": "Hoe is de kuit?", "when": "tomorrow", "asked": 0,
-                              "date": "2026-11-30"})
+    yesterday = (datetime.now(c.tz).date() - timedelta(days=1)).isoformat()  # the job uses the real clock
+    c.store.set("follow_up", {"question": "Hoe is de kuit?", "when": "tomorrow", "asked": 0, "date": yesterday})
     monkeypatch.setattr(c, "quiet_now", lambda: False)
     monkeypatch.setattr(c.store, "pending_checkin", lambda: {"id": "1"})
     run(c.ask_follow_up(c.bot))
