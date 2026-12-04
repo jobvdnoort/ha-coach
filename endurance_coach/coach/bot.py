@@ -791,13 +791,14 @@ class CoachBot:
         except Exception:
             log.exception("Could not load activity %s", row["id"])
             return
-        text = self.checkin_text(a)
+        text = self.checkin_text(a, await self.staff.checkin_opener(row["id"]))
         await self.send(bot, text,
                         InlineKeyboardMarkup([[InlineKeyboardButton(self.t("Skip"), callback_data=f"s:{row['id']}")]]))
         self.store.add_chat("assistant", text)  # so the head coach knows the check-in that follows
         self.store.set_activity_state(row["id"], "asked", asked_at=time.time())
 
-    def checkin_text(self, a: dict) -> str:
+    def checkin_text(self, a: dict, opener: str = "") -> str:
+        """The stats line, then the coach's own view and questions; the standard questions when there is none."""
         emoji = SPORT_EMOJI.get(a.get("type"), "💪")
         stats = []
         if a.get("distance"):
@@ -818,7 +819,7 @@ class CoachBot:
         if feel or rpe:
             lines.append(" · ".join(x for x in [f"{self.t('Feel')}: {FEEL_LABELS.get(feel, feel)}" if feel else "",
                                                  f"RPE {rpe}" if rpe else ""] if x))
-        lines.append("\n" + self.t("How did it go? What did you eat and drink before and during? Any niggles?"))
+        lines.append("\n" + (opener or self.t("How did it go? What did you eat and drink before and during? Any niggles?")))
         return "\n".join(lines)
 
     async def after_checkin(self, bot, row) -> None:

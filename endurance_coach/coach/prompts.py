@@ -534,7 +534,9 @@ the fields (use null or an empty string for anything they did not mention; never
   (e.g. a gel ≈ 25 g carbs, a 500 ml bottle of sports drink ≈ 30 g carbs).
 - follow_up_question: ONE short question only if something important is missing or worrying (pain, no fuel on a long
   session, unclear what they ate). Otherwise an empty string. {followup_rule}
-- reply: a warm, coach-like reply in {language}: 1-3 sentences, and when there are intervals, 2-5 sentences with your
+- reply: a warm, coach-like reply in {language}: 1-3 sentences, building on what you already said in your first
+  message of this check-in (in the conversation below; don't repeat your view on the session against the plan, add
+  to it with what the athlete told you), and when there are intervals, 2-5 sentences with your
   own verdict on the session from the data (e.g. "blocks 1 and 2 at 4:56, the third 5:03 with the wind: right on
   target; heart rate stayed steady"), held against the planned targets. If you ask a follow-up question, end the reply
   with it.
@@ -558,6 +560,40 @@ Earlier in this check-in:
 The conversation of the last day, with day and time (for context: don't ask what the athlete already told you there,
 e.g. what they ate or how their legs felt):
 {conversation}"""
+
+CHECKIN_OPENER_TASK = """The athlete just finished the session below. Write the first message of the check-in, in
+{language}, plain text, max 70 words. Not a template: react to THIS session like a coach who knows the plan and what
+was said, then ask what you actually want to know.
+- Hold the session against "planned" (name, duration, description, purpose): longer, faster, harder, a different
+  session, or no plan that day? Give your honest view in one or two sentences: fine (a bit longer on an easy day,
+  a social run that drifted, form is good), or not the idea (an easy day that became tempo, extra load before a key
+  session or race, ignoring a niggle). Name the numbers that matter (e.g. 47 instead of 35 min, 6:12 instead of
+  6:20/km, heart rate in a higher zone) and what it means for the coming days if it matters. Friendly, not preachy.
+- Weigh what was said in the conversation, the logbook (niggles, illness) and wellness: when the athlete slept badly,
+  felt off, was ill or the coach advised to take it easy, and the session was harder than planned anyway, say so.
+  When the session went as planned or easier where that was wise, a short compliment is enough.
+- When the athlete already added feel or RPE, use it (e.g. RPE 2 at that heart rate) instead of asking for it.
+- Then ask one to three questions that fit this session: why it went differently than planned when it did, how the
+  body feels when something plays, fuel only for long or hard sessions (roughly over 75 minutes or a race), and never
+  something the athlete already told today. Vary your wording; don't open with the same sentence as earlier
+  check-ins in the conversation.
+- No greeting, no restating the stats line (the athlete sees it above your message), no emoji spam.
+
+Session (with "intervals" when intervals.icu has them, "planned" when something was on the plan that day):
+{session}
+
+Wellness of the last days (sleep, HRV, resting HR, how they felt, when available):
+{wellness}
+
+The conversation of the last day, with day and time:
+{conversation}"""
+
+CHECKIN_OPENER_SCHEMA = {
+    "type": "object",
+    "properties": {"message": {"type": "string"}},
+    "required": ["message"],
+    "additionalProperties": False,
+}
 
 CHECKIN_SCHEMA = {
     "type": "object",

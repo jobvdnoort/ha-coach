@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.5
+- **The check-in after training is no longer the same text every time**: the coach now holds the session against what was planned that day (duration, pace, the purpose such as "keep it easy") and against what was said lately (a bad night, feeling off, a niggle, advice to take it easy), gives an honest view on it (fine, or not really the idea and what that means for the coming days) and asks questions that fit this session. Fuel questions only for long or hard sessions. When the AI can't be reached, the standard questions come as before
+- The reply after your check-in builds on that first view instead of repeating it
+
 ## 1.4.4
 - **Fix for Mistral: "list indices must be integers or slices, not str"**: Mistral now and then wraps its answer in a list (`[{...}]`) instead of giving the object itself. Every chat message then failed with that error, and the message wasn't remembered either. The answer is now unwrapped, and a chat answer with missing or oddly shaped fields no longer trips up the coach
 - **No "you didn't do your session, all OK?" after you already said so**: the evening check for a missed session now reads the conversation of that day first. If you told the coach you had no time, it doesn't ask again
