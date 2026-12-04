@@ -1600,8 +1600,37 @@ class Staff:
         """What was on the plan that day for this sport, so the coach can hold the intervals against the targets."""
         day = (a.get("start_date_local") or "")[:10]
         group = SPORT_GROUP.get(a.get("type") or "", a.get("type"))
-        return [{"name": w["name"], "duration_min": w["duration_min"], "description": w["description"]}
+        return [{k: v for k, v in {"name": w["name"], "duration_min": w["duration_min"], "description": w["description"],
+                                   "purpose": dict(w).get("purpose")}.items() if v not in (None, "")}
                 for w in self.store.scheduled_on(day) if SPORT_GROUP.get(w["sport"] or "", w["sport"]) == group]
+
+    async def checkin_opener(self, act_id: str) -> str:
+        """The coach's first message after a session: a view on it, held against the plan and what was said lately,
+        with questions that fit. Empty when the AI can't be reached (the bot then asks the standard questions)."""
+        try:
+            a = await self.activity_with_intervals(act_id)
+            session = summarize_activity(a)
+            if session.get("notes"):
+                session["notes"] = session["notes"].split(NOTE_MARKER)[0].strip() or None
+            session["planned"] = self.planned_for(a) or "nothing of this sport was planned that day"
+            day = (a.get("start_date_local") or self.today().isoformat())[:10]
+            try:
+                start = (date.fromisoformat(day) - timedelta(days=2)).isoformat()
+                wellness = summarize_wellness(await self.iv.wellness(start, day))
+            except Exception:
+                log.warning("No wellness for the check-in opener", exc_info=True)
+                wellness = []
+            task = prompts.CHECKIN_OPENER_TASK.format(
+                language=self.language, session=json.dumps(session, ensure_ascii=False),
+                wellness=json.dumps(wellness, ensure_ascii=False) if wellness else "(none)",
+                conversation=self.transcript(hours=30, limit=20))
+            result = await self.llm.json(self.system(), [{"role": "user", "content": task}],
+                                         prompts.CHECKIN_OPENER_SCHEMA, effort="low", max_tokens=2000)
+            return (result.get("message") or "").strip()
+        except Exception:
+            log.warning("Could not write the check-in opener for %s; using the standard questions", act_id,
+                        exc_info=True)
+            return ""
 
     async def handle_checkin(self, act_id: str, message: str, is_followup: bool) -> tuple[str, bool]:
         """Returns (reply text, done)."""

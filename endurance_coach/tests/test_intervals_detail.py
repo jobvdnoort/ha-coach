@@ -5,6 +5,7 @@ import json
 from datetime import date
 
 from coach import prompts
+from coach.bot import CoachBot
 from coach.datapack import build_pack, summarize_activity, summarize_intervals
 from test_intake_team import make_coach
 
@@ -92,3 +93,54 @@ def test_check_in_sees_the_blocks_and_the_planned_targets(tmp_path, monkeypatch)
     session = json.loads(seen[0].split("Session (")[1].split("):\n", 1)[1].split("\n\nEarlier")[0])
     assert session["intervals"][1]["pace_or_speed"] == "4:57/km"
     assert session["planned"][0]["description"] == "- 3x 2km 4:50-5:00/km, 3m rust"
+
+
+SOCIAL = {"id": "s1", "type": "Run", "name": "Rustige run met collega's", "start_date_local": "2026-12-02T11:59:00",
+          "distance": 7670, "moving_time": 2854, "average_heartrate": 146, "icu_training_load": 50, "feel": 2,
+          "icu_rpe": 2}
+
+
+def test_check_in_opens_with_a_view_against_the_plan_and_what_was_said(tmp_path, monkeypatch):
+    """Not the same three questions every time: the coach holds the session against the plan and the morning chat."""
+    c = make_coach(tmp_path, intervals_key="iv")
+    iv = Intervals()
+
+    async def activity(act_id, intervals=False):
+        return dict(SOCIAL)
+    iv.activity = activity
+    c.iv = c.staff.iv = iv
+    c.store.add_activity(SOCIAL, "queued")
+    monkeypatch.setattr(c.store, "scheduled_on", lambda day: [
+        {"name": "Rustige run met collega's", "sport": "Run", "duration_min": 35, "description": "- 35m 6:20/km Pace",
+         "purpose": "Sociale run, rustig houden."}] if day == "2026-12-02" else [])
+    c.store.add_chat("user", "Slecht geslapen vannacht, voel me wat brak.")
+    c.store.add_chat("assistant", "Doe de run met je collega's dan echt rustig.")
+    seen = []
+
+    class LLM:
+        async def json(self, system, messages, schema, **kw):
+            assert schema is prompts.CHECKIN_OPENER_SCHEMA
+            seen.append(messages[-1]["content"])
+            return {"message": "Dat werd 47 in plaats van 35 minuten, en na een slechte nacht. Hoe voel je je nu?"}
+    c.staff.llm = LLM()
+    sent = []
+
+    async def send(bot, text, markup=None):
+        sent.append(text)
+    c.send = send
+    run(CoachBot.ask_next(c, None))  # make_coach stubs ask_next out
+    assert "35m 6:20/km" in seen[0] and "rustig houden" in seen[0] and "Slecht geslapen" in seen[0]
+    assert "47 in plaats van 35" in sent[0] and "7.7 km" in sent[0]
+    assert "Any niggles" not in sent[0] and "Pijntjes" not in sent[0]
+
+
+def test_check_in_falls_back_to_the_standard_questions(tmp_path):
+    c = make_coach(tmp_path, intervals_key="iv")
+    c.iv = c.staff.iv = Intervals()
+
+    class Down:
+        async def json(self, *a, **k):
+            raise RuntimeError("no AI")
+    c.staff.llm = Down()
+    assert run(c.staff.checkin_opener("i1")) == ""
+    assert c.t("How did it go? What did you eat and drink before and during? Any niggles?") in c.checkin_text(RUN, "")
