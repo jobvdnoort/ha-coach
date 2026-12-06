@@ -143,6 +143,28 @@ NL = {
         "Goed gedaan, die lange training! 💪 De staf vergadert nu, terugblik en plan volgen over een paar minuten.",
     "🗓️ Time for the weekly staff meeting. Review and plan follow in a few minutes.":
         "🗓️ Tijd voor de wekelijkse stafvergadering. Terugblik en plan volgen over een paar minuten.",
+    "📅 Your plan for this week is still waiting for your approval, so nothing is in your calendar yet. Have a look:":
+        "📅 Je plan voor deze week wacht nog op je akkoord, dus er staat nog niets in je kalender. Kijk je even?",
+    "📅 There's no plan for this week yet: the staff meeting didn't happen this weekend. Shall I have the staff plan "
+    "the week now? Tell me if there's anything to take into account. Otherwise it happens automatically at {time}.":
+        "📅 Er staat nog geen plan voor deze week: de stafvergadering is dit weekend niet doorgegaan. Zal ik de staf "
+        "de week nu laten plannen? Laat het weten als ik ergens rekening mee moet houden. Anders gebeurt het om {time} "
+        "vanzelf.",
+    "📅 Plan this week now": "📅 Plan deze week nu",
+    "Your plan for the coming days is already there. /plan shows it.":
+        "Je plan voor de komende dagen staat er al. /plan laat het zien.",
+    "📅 Today the staff plans your coming week: after your long session, or otherwise at {time}. Want it now? Tap the "
+    "button, or tell me first what to take into account (a race, busy days, a trip).":
+        "📅 Vandaag plant de staf je komende week: na je lange training, of anders om {time}. Wil je het nu al? Tik op "
+        "de knop, of vertel me eerst waar ik rekening mee moet houden (een wedstrijd, drukke dagen, een reis).",
+    "📅 Plan the coming week now": "📅 Plan komende week nu",
+    "🧑‍🤝‍🧑 The staff is planning {first} up to and including {last}, with what you asked. The plan follows in a few "
+    "minutes.":
+        "🧑‍🤝‍🧑 De staf plant {first} t/m {last}, met wat je vroeg. Het plan volgt over een paar minuten.",
+    "🧑‍🤝‍🧑 Your current plan ends today, so the staff is planning the coming week now, with what you asked. "
+    "The plan follows in a few minutes.":
+        "🧑‍🤝‍🧑 Je huidige plan loopt vandaag af, dus de staf plant nu meteen de komende week, met wat je vroeg. "
+        "Het plan volgt over een paar minuten.",
     "🧑‍🤝‍🧑 Calling the staff together. The review and plan follow in a few minutes.":
         "🧑‍🤝‍🧑 Ik roep de staf bij elkaar. Terugblik en plan volgen over een paar minuten.",
     "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. Your first assessment and plan follow in a few minutes.":

@@ -1090,13 +1090,17 @@ class Staff:
         content.append({"type": "text", "text": f"{note}You are the {title}. {task}"})
         return await self.llm.text(self.system(), [{"role": "user", "content": content}], effort="medium", max_tokens=6000)
 
-    async def hold_meeting(self, today: date, progress=None, initial: bool = False) -> int:
+    async def hold_meeting(self, today: date, progress=None, initial: bool = False, wishes: str = "",
+                           period: tuple[date, date] | None = None) -> int:
+        """The weekly meeting: a review and the plan for the next window, or for `period` when the athlete asked for
+        other days (e.g. "next week", "14 to 20 December"). `wishes`: what the athlete asked or agreed on for those
+        days (e.g. a race week agreed in the chat); the head coach plans it as agreed."""
         if not initial:
             try:
                 await self.write_week_diary(today)
             except Exception:
                 log.warning("Writing the week in the training diary failed", exc_info=True)
-        start, end = plan_window(today)
+        start, end = period or plan_window(today)
         pack = await build_pack(self.iv, self.store, today, start, end, trend_days=63 if initial else 42)
         pj = pack_json(pack)
         # The data pack is identical for every coach, so cache it after the first call.
@@ -1132,6 +1136,8 @@ class Staff:
         )
         if initial:
             task = f"{prompts.FIRST_MEETING_NOTE}\n\n{task}\n\n{prompts.FIRST_REPORT_RULES}"
+        if wishes.strip():
+            task += "\n\n" + prompts.ATHLETE_WISHES.format(wishes=wishes.strip())
         result = await self.llm.json(
             self.system(),
             [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}],
@@ -1144,7 +1150,8 @@ class Staff:
         plan_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
                                          pj, minutes, workouts)
         self._remember(result["memory_notes"], today)
-        self.store.record_meeting(week_key(today), plan_id)
+        if not period:  # a plan for later days asked in the chat doesn't replace this week's meeting
+            self.store.record_meeting(week_key(today), plan_id)
         return plan_id
 
     async def hold_check(self, today: date, plan_id: int, progress=None) -> dict:
@@ -1790,12 +1797,8 @@ class Staff:
     async def chat(self, message: str, today: date) -> dict:
         """Returns {reply, change_request, profile_note}."""
         pack = await build_pack(self.iv, self.store, today, detail_days=7, trend_days=28)
-        plan = self.store.latest_plan()
-        plan_txt = "(no plan yet)"
-        if plan:
-            ws = [f"{w['date']} {w['sport']} {w['name']} {w['duration_min']}min{' (fixed)' if w['fixed'] else ''}: "
-                  f"{' | '.join(w['description'].split(chr(10)))}" for w in self.store.workouts(plan["id"])]
-            plan_txt = f"{plan['start_date']}..{plan['end_date']} ({plan['status']}), focus: {plan['week_focus']}\n" + "\n".join(ws)
+        plans = self.store.active_plans(today.isoformat()) or [p for p in [self.store.latest_plan()] if p]
+        plan_txt = "\n\n".join(self.plan_text(p) for p in plans) or "(no plan yet)"
         gaps = ""
         try:
             missing = await self.refresh_gaps()  # only asks the AI when the profile changed
@@ -1828,7 +1831,8 @@ class Staff:
         messages = self._conversation(self.store.recent_chat(16) + [{"role": "user", "content": message}])
         result = await self.llm.json(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=4000)
         # Not every provider holds to the schema strictly: fill in what's missing so nothing below trips over it.
-        for key, default in (("reply", ""), ("change_request", ""), ("fixed_change", ""), ("team_note", ""),
+        for key, default in (("reply", ""), ("change_request", ""), ("plan_start", ""), ("plan_end", ""),
+                             ("fixed_change", ""), ("team_note", ""),
                              ("profile_note", ""), ("diary_note", ""), ("new_goal", ""), ("asked_about", "")):
             if not isinstance(result.get(key), str):
                 result[key] = default
@@ -1873,11 +1877,18 @@ class Staff:
             out.insert(0, {"role": "user", "content": "(earlier conversation)"})
         return out
 
+    def plan_text(self, plan) -> str:
+        status = {"draft": "waiting for the athlete's approval", "written": "in the calendar"}.get(plan["status"],
+                                                                                                    plan["status"])
+        ws = [f"{w['date']} {w['sport']} {w['name']} {w['duration_min']}min{' (fixed)' if w['fixed'] else ''}: "
+              f"{' | '.join(w['description'].split(chr(10)))}" for w in self.store.workouts(plan["id"])]
+        return f"Plan {plan['start_date']}..{plan['end_date']} ({status}), focus: {plan['week_focus']}\n" + "\n".join(ws)
+
     async def wellbeing_opener(self, today: date) -> str:
         pack = await build_pack(self.iv, self.store, today, detail_days=4, trend_days=14)
         data = {k: pack.get(k) for k in ("today", "weekday", "activities_last_14_days", "wellness_last_14_days",
                                          "already_on_calendar_in_plan_window")}
-        plan = self.store.latest_plan()
+        plan = self.store.plan_covering(today.isoformat()) or self.store.latest_plan()
         plan_txt = "\n".join(f"{w['date']} {w['name']} {w['duration_min']}min" for w in self.store.workouts(plan["id"])) \
             if plan else "(no plan)"
         await self.refresh_gaps()

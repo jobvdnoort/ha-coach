@@ -305,8 +305,10 @@ class Store:
 
     # --- plans -----------------------------------------------------------
     def create_plan(self, start: str, end: str, report: str, focus: str, pack: str, minutes: dict, workouts: list[dict]) -> int:
-        # Only one draft at a time: a newer plan replaces any unapproved one.
-        self.db.execute("UPDATE plans SET status='superseded' WHERE status='draft'")
+        # Only one draft per period: a newer plan replaces an unapproved one for the same days. A plan for a later
+        # week leaves the draft of this week alone.
+        self.db.execute("UPDATE plans SET status='superseded' WHERE status='draft' AND start_date<=? AND end_date>=?",
+                        (end, start))
         cur = self.db.execute(
             "INSERT INTO plans(created_at, start_date, end_date, report, week_focus, pack_json, minutes_json, status) "
             "VALUES(?,?,?,?,?,?,?, 'draft')",
@@ -330,6 +332,23 @@ class Store:
     def latest_plan(self, statuses: tuple[str, ...] = ("draft", "written")) -> sqlite3.Row | None:
         q = f"SELECT * FROM plans WHERE status IN ({','.join('?' * len(statuses))}) ORDER BY id DESC LIMIT 1"
         return self.db.execute(q, statuses).fetchone()
+
+    def active_plans(self, day: str) -> list[sqlite3.Row]:
+        """The plans that still matter from `day` on (draft or written), oldest period first. A plan whose remaining
+        days are all covered by a newer one (e.g. an earlier version) is left out."""
+        rows = self.db.execute("SELECT * FROM plans WHERE status IN ('draft','written') AND end_date>=? ORDER BY id DESC",
+                               (day,)).fetchall()
+        kept: list[sqlite3.Row] = []
+        for p in rows:
+            first = max(p["start_date"], day)
+            if not any(k["start_date"] <= first and k["end_date"] >= p["end_date"] for k in kept):
+                kept.append(p)
+        return sorted(kept, key=lambda p: (p["start_date"], p["id"]))
+
+    def plan_covering(self, day: str) -> sqlite3.Row | None:
+        """The newest draft or written plan whose days include `day`."""
+        return self.db.execute("SELECT * FROM plans WHERE status IN ('draft','written') AND start_date<=? AND end_date>=? "
+                               "ORDER BY id DESC LIMIT 1", (day, day)).fetchone()
 
     def set_plan_status(self, plan_id: int, status: str) -> None:
         self.db.execute("UPDATE plans SET status=? WHERE id=?", (status, plan_id))
