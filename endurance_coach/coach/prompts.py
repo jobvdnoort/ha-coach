@@ -396,6 +396,12 @@ Max 350 words.
 
 memory_notes: short notes (max 80 words) the staff should remember next week, e.g. agreements with the athlete, niggles to watch, fuelling experiments."""
 
+EMPTY_PLAN_RETRY = """Your answer has no usable sessions in "workouts" ({problems}), so nothing can go into the athlete's
+calendar, while your report describes the plan. Answer again with the same report and put EVERY training session from
+it in "workouts": one item per session (rest days and the race itself left out), date in YYYY-MM-DD between {start} and
+{end}, duration_minutes as a whole number above 0, sport as one of the allowed values, and the description in the
+workout syntax."""
+
 ATHLETE_WISHES = """What the athlete asked for, or agreed on with you, for this plan. Plan it like this, with the same days,
 durations and paces, unless it is clearly unsafe (then say why in the report):
 {wishes}"""

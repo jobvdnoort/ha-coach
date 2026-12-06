@@ -489,3 +489,43 @@ def test_monday_contact_without_a_plan(coach):  # noqa: F811
     asyncio.run(coach.check_week_planned(coach.bot))
     text, markup = coach.bot.sent[-1]
     assert markup and ("plan" in text.lower())
+
+
+def test_sloppy_plan_answers_are_repaired(coach):  # noqa: F811
+    """Models without a strict schema: a date with a time, '30 min' as duration, 'Running' as sport."""
+    dropped = []
+    ws = coach.staff._clean_workouts([
+        {"date": "2026-12-07T00:00:00", "sport": "Running", "name": "Rustig", "duration_minutes": "30 min"},
+        {"date": "2026-12-10", "sport": "run", "name": "3x1 km", "duration_minutes": 45.0, "description": "- 10m Z2"},
+        {"date": "2026-12-20", "sport": "Run", "name": "Te laat", "duration_minutes": 30},
+        "rest"], date(2026, 12, 7), date(2026, 12, 13), dropped)
+    assert [(w["date"], w["sport"], w["duration_minutes"]) for w in ws] == [("2026-12-07", "Run", 30),
+                                                                            ("2026-12-10", "Run", 45)]
+    assert len(dropped) == 2
+
+
+def test_an_empty_plan_is_asked_again(coach):  # noqa: F811
+    answers = [{"report": "Raceweek: ma 30 min...", "week_focus": "race", "workouts": [], "memory_notes": ""},
+               {"report": "Raceweek", "week_focus": "race", "memory_notes": "",
+                "workouts": [{"date": "2026-12-07", "sport": "Run", "name": "Rustig", "duration_minutes": 30,
+                              "purpose": "", "description": "- 30m Z2", "flexible_until": "", "optional": False,
+                              "optional_condition": ""}]}]
+    asked = []
+
+    async def plan(system, messages, schema, **kw):
+        asked.append(messages)
+        return answers[len(asked) - 1]
+    coach.staff.llm.json = plan
+    result, ws = asyncio.run(coach.staff._plan_answer([{"role": "user", "content": "plan"}],
+                                                      date(2026, 12, 7), date(2026, 12, 13)))
+    assert len(asked) == 2 and "workouts" in asked[1][-1]["content"]
+    assert result["report"] == "Raceweek: ma 30 min..." and [w["name"] for w in ws] == ["Rustig"]
+
+
+def test_a_plan_without_any_session_is_not_called_written(coach):  # noqa: F811
+    coach.today = coach.staff.today = lambda: TODAY
+    coach.iv = coach.staff.iv = FakeIntervals()
+    pid = coach.store.create_plan("2026-12-07", "2026-12-13", "Raceweek", "f", "{}", {}, [])
+    asyncio.run(coach.deliver_plan(coach.bot, pid))
+    assert coach.store.plan(pid)["status"] == "discarded"
+    assert "niets" in coach.bot.sent[-1][0] or "nothing" in coach.bot.sent[-1][0]
