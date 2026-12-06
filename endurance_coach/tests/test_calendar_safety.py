@@ -387,3 +387,39 @@ def test_no_missed_question_when_the_athlete_already_said_so(coach):  # noqa: F8
     assert len(coach.bot.sent) == sent and not coach.store.get("open_question")
     wed = [w for w in coach.store.workouts(pid) if w["date"] == "2026-12-02"][0]
     assert coach.store.workout(wed["id"])["missed_asked"]  # and it isn't asked later either
+
+
+def test_a_change_on_a_plan_that_ends_today_plans_the_coming_week(coach):  # noqa: F811
+    """1.4.6: on Sunday the plan ended that day, so 'put the race week in my calendar' only gave a new version
+    of Sunday ("nothing new to approve"). Now the staff plans the coming week with the athlete's wishes."""
+    sunday = date(2026, 12, 6)
+    coach.iv = coach.staff.iv = FakeIntervals()
+    coach.today = coach.staff.today = lambda: sunday
+    pid = coach.store.create_plan("2026-11-30", "2026-12-06", "r", "f", "{}", {},
+                                  [wk("2026-12-06", "Run", "Duurloop 90 min")])
+    seen = {}
+
+    async def hold_meeting(today, progress=None, initial=False, wishes=""):
+        seen["meeting"] = (today, wishes)
+        return coach.store.create_plan("2026-12-07", "2026-12-13", "r", "f", "{}", {},
+                                       [wk("2026-12-07", "Run", "30 min rustig")])
+
+    async def revise_plan(*a, **kw):
+        raise AssertionError("no new version of a plan that ends today")
+    coach.staff.hold_meeting, coach.staff.revise_plan = hold_meeting, revise_plan
+    asyncio.run(coach.revise_and_send(coach.bot, pid, "Race week: Mon 30 min easy, Tue 30 min, ..."))
+    assert seen["meeting"] == (sunday, "Race week: Mon 30 min easy, Tue 30 min, ...")
+    assert coach.store.latest_plan()["start_date"] == "2026-12-07"
+
+
+def test_no_monday_fallback_meeting_after_a_weekend_plan(coach):  # noqa: F811
+    monday = date(2026, 12, 7)
+    coach.today = coach.staff.today = lambda: monday
+    coach.store.create_plan("2026-12-07", "2026-12-13", "r", "f", "{}", {}, [])
+    called = []
+
+    async def run_meeting(*a, **kw):
+        called.append(1)
+    coach.run_meeting = run_meeting
+    asyncio.run(coach.fallback_meeting_job(type("C", (), {"bot": coach.bot})()))
+    assert not called

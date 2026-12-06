@@ -143,6 +143,10 @@ NL = {
         "Goed gedaan, die lange training! 💪 De staf vergadert nu, terugblik en plan volgen over een paar minuten.",
     "🗓️ Time for the weekly staff meeting. Review and plan follow in a few minutes.":
         "🗓️ Tijd voor de wekelijkse stafvergadering. Terugblik en plan volgen over een paar minuten.",
+    "🧑‍🤝‍🧑 Your current plan ends today, so the staff is planning the coming week now, with what you asked. "
+    "The plan follows in a few minutes.":
+        "🧑‍🤝‍🧑 Je huidige plan loopt vandaag af, dus de staf plant nu meteen de komende week, met wat je vroeg. "
+        "Het plan volgt over een paar minuten.",
     "🧑‍🤝‍🧑 Calling the staff together. The review and plan follow in a few minutes.":
         "🧑‍🤝‍🧑 Ik roep de staf bij elkaar. Terugblik en plan volgen over een paar minuten.",
     "🧑‍🤝‍🧑 The staff is reviewing your last two months and history. Your first assessment and plan follow in a few minutes.":

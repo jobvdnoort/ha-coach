@@ -396,6 +396,10 @@ Max 350 words.
 
 memory_notes: short notes (max 80 words) the staff should remember next week, e.g. agreements with the athlete, niggles to watch, fuelling experiments."""
 
+ATHLETE_WISHES = """What the athlete asked for, or agreed on with you, for this plan. Plan it like this, with the same days,
+durations and paces, unless it is clearly unsafe (then say why in the report):
+{wishes}"""
+
 GUEST_NOTE = """You join this weekly meeting as a guest (you're not on the fixed staff) because: {reason}.
 Focus on that; keep it short."""
 
@@ -701,6 +705,9 @@ agrees) to change the current plan, e.g. other targets, other days, fewer or oth
 precise instruction for the head coach in change_request (in English, include all numbers the athlete gave or you
 agreed on). The system then makes a new version and sends it with approve buttons; on approval it replaces the
 workouts in the calendar. In that case keep the reply to one or two sentences saying the new version is coming.
+This also works for next week when the current plan ends today or has already ended: the system then holds the staff
+meeting for next week straight away, with your change_request as the athlete's wishes, and sends that plan with
+approve buttons. So never say a week "can't be planned yet" or that they have to wait or ask again later.
 Never tell the athlete to edit workouts by hand. Leave change_request empty for questions and normal chat.
 
 Fixed sessions: the same every week, on the same day. They're always in the plan and in the calendar exactly as set:

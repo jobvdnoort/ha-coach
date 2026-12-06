@@ -1090,7 +1090,9 @@ class Staff:
         content.append({"type": "text", "text": f"{note}You are the {title}. {task}"})
         return await self.llm.text(self.system(), [{"role": "user", "content": content}], effort="medium", max_tokens=6000)
 
-    async def hold_meeting(self, today: date, progress=None, initial: bool = False) -> int:
+    async def hold_meeting(self, today: date, progress=None, initial: bool = False, wishes: str = "") -> int:
+        """The weekly meeting: a review and the plan for the next window. `wishes`: what the athlete asked or agreed
+        on for that week (e.g. a race week agreed in the chat); the head coach plans it as agreed."""
         if not initial:
             try:
                 await self.write_week_diary(today)
@@ -1132,6 +1134,8 @@ class Staff:
         )
         if initial:
             task = f"{prompts.FIRST_MEETING_NOTE}\n\n{task}\n\n{prompts.FIRST_REPORT_RULES}"
+        if wishes.strip():
+            task += "\n\n" + prompts.ATHLETE_WISHES.format(wishes=wishes.strip())
         result = await self.llm.json(
             self.system(),
             [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}],

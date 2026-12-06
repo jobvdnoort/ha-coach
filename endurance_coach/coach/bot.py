@@ -858,10 +858,14 @@ class CoachBot:
 
     # ---------------------------------------------------------------- meeting & plan
     async def fallback_meeting_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
-        if not self.store.meeting_held(week_key(self.today())):
+        today = self.today()
+        plan = self.store.latest_plan()
+        if plan and plan["end_date"] >= (today + timedelta(days=5)).isoformat():
+            return  # the weekend meeting (or a plan asked for in the chat) already covers this week
+        if not self.store.meeting_held(week_key(today)):
             await self.run_meeting(ctx.bot, "🗓️ Time for the weekly staff meeting. Review and plan follow in a few minutes.")
 
-    async def run_meeting(self, bot, intro: str, initial: bool = False) -> bool:
+    async def run_meeting(self, bot, intro: str, initial: bool = False, wishes: str = "") -> bool:
         """Returns True when the meeting produced a plan."""
         if self.meeting_lock.locked():
             await self.send(bot, self.t("The staff is already in a meeting, hang on…"))
@@ -869,7 +873,8 @@ class CoachBot:
         async with self.meeting_lock:
             await self.send(bot, self.t(intro))
             try:
-                plan_id = await self.staff.hold_meeting(self.today(), progress=lambda t: self.send(bot, t), initial=initial)
+                plan_id = await self.staff.hold_meeting(self.today(), progress=lambda t: self.send(bot, t), initial=initial,
+                                                        wishes=wishes)
             except LLMError as e:
                 await self.send(bot, self.t("⚠️ The meeting failed: {e}", e=e))
                 return False
@@ -1318,7 +1323,7 @@ class CoachBot:
             change = result["change_request"].strip()
             if change:
                 plan = self.store.latest_plan()
-                if plan and plan["end_date"] >= self.today().isoformat():
+                if plan:
                     await self.revise_and_send(bot, plan["id"], change)
                 else:
                     await self.send(bot, self.t("There's no current plan to change. Use /meeting to make one."))
@@ -1349,6 +1354,13 @@ class CoachBot:
         await self.send(bot, msg)
 
     async def revise_and_send(self, bot, plan_id: int, feedback: str) -> None:
+        plan = self.store.plan(plan_id)
+        if plan and plan["end_date"] <= self.today().isoformat():
+            # Nothing of this plan is left after today: a "new version" could only hold today. A change is then
+            # about the coming week, so the staff plans that week now, with the athlete's wishes.
+            await self.run_meeting(bot, "🧑‍🤝‍🧑 Your current plan ends today, so the staff is planning the coming week "
+                                        "now, with what you asked. The plan follows in a few minutes.", wishes=feedback)
+            return
         await self.send(bot, self.t("🧠 The head coach is making a new version of the plan…"))
         new_id, report = await self.staff.revise_plan(plan_id, feedback, self.today())
         if new_id is None:
@@ -1366,7 +1378,7 @@ class CoachBot:
     async def cmd_change(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         text = update.message.text.partition(" ")[2].strip()
         plan = self.store.latest_plan()
-        if not plan or plan["end_date"] < self.today().isoformat():
+        if not plan:
             await self.send(ctx.bot, self.t("There's no current plan to change. Use /meeting to make one."))
             return
         if not text:
