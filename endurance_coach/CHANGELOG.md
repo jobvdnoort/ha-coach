@@ -3,6 +3,10 @@
 ## 1.4.6
 - **Plan next week on Sunday, straight from the chat**: when your plan ended that day, a change like "put the race week in my calendar" only made a new version of that one day. You got "nothing new to approve", no buttons and nothing in intervals.icu, and the coach said to ask again on Monday. Now the staff plans the coming week right away, with what you agreed in the chat, and sends it with the approve buttons
 - The same for a plan that already ended: a change request no longer gets "there's no current plan", but a plan for the coming week
+- **Plan any week from the chat**: "plan next week", "the week after" or "plan 14 to 20 December" gives a separate plan for exactly those days (up to two weeks, up to eight weeks ahead), with approve buttons, also while this week's plan still runs. The coach no longer says it can't be done. `/plan` shows all coming plans
+- **The meeting without a long session is on Sunday again**: as the documentation said, it starts on the last meeting day at the meeting time (default Sunday 19:00), not on Monday evening. Monday evening is only a safety net when there's still no plan
+- **Sunday morning**: no plan for the coming week yet? The coach offers to plan it right away (📅 button), and you can first say what to take into account
+- **Monday morning**: still no plan for this week, or one waiting for your approval? The coach gets in touch instead of staying silent
 - No second staff meeting on Monday evening when the weekend already gave a plan for this week
 
 ## 1.4.5

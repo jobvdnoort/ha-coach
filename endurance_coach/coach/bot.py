@@ -332,8 +332,10 @@ class CoachBot:
             return run
 
         sch.repeating(job(self.poll_job), every_s=max(2, cfg.poll_minutes) * 60, first_s=20)
-        if cfg.meeting_weekdays:  # the fallback meeting: the day after the last meeting day
-            sch.daily(job(self.fallback_meeting_job), cfg.meeting_time, ((cfg.meeting_weekdays[-1] + 1) % 7,))
+        if cfg.meeting_weekdays:  # the meeting without a long session: on the last meeting day, and the day after
+            # as a safety net (it only runs when there's still no plan)
+            last = cfg.meeting_weekdays[-1]
+            sch.daily(job(self.fallback_meeting_job), cfg.meeting_time, (last, (last + 1) % 7))
         sch.daily(job(self.morning_job), cfg.morning_time)
         if cfg.missed_check_time:
             sch.daily(job(self.missed_job), cfg.missed_check_time)
@@ -457,6 +459,13 @@ class CoachBot:
             self.store.add_chat("assistant", text)  # so the head coach knows what he advised this morning
             await self.send(ctx.bot, text)
         await self.sync_goal_calendar()
+        try:
+            if self.cfg.meeting_weekdays and today.weekday() == self.cfg.meeting_weekdays[-1]:
+                await self.offer_weekend_plan(ctx.bot)
+            elif today.weekday() == self.fallback_weekday():
+                await self.check_week_planned(ctx.bot)
+        except Exception:
+            log.exception("Checking for the week's plan failed")
         try:  # a week without a staff meeting still gets its diary entry
             yesterday = today - timedelta(days=1)
             if today.weekday() == 0 and self.store.latest_plan():
@@ -828,7 +837,7 @@ class CoachBot:
         started = (row["start_local"] or "")[:10]
         if (today.weekday() in self.cfg.meeting_weekdays and started == today.isoformat()
                 and (row["moving_time"] or 0) >= await self.long_session_minutes(today) * 60
-                and not self.store.meeting_held(week_key(today))):
+                and not self.store.meeting_held(week_key(today)) and not self.coming_plan(today)):
             await self.run_meeting(bot, "Great work on the long session! 💪 The staff is meeting now, "
                                         "the review and plan follow in a few minutes.")
 
@@ -859,13 +868,60 @@ class CoachBot:
     # ---------------------------------------------------------------- meeting & plan
     async def fallback_meeting_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         today = self.today()
-        plan = self.store.latest_plan()
-        if plan and plan["end_date"] >= (today + timedelta(days=5)).isoformat():
-            return  # the weekend meeting (or a plan asked for in the chat) already covers this week
-        if not self.store.meeting_held(week_key(today)):
+        if self.coming_plan(today):
+            return  # the weekend meeting (or a plan asked for in the chat) already covers the coming days
+        if today.weekday() in self.cfg.meeting_weekdays or not self.store.meeting_held(week_key(today)):
             await self.run_meeting(ctx.bot, "🗓️ Time for the weekly staff meeting. Review and plan follow in a few minutes.")
 
-    async def run_meeting(self, bot, intro: str, initial: bool = False, wishes: str = "") -> bool:
+    def coming_plan(self, today: date):
+        """A plan (draft or written) for the coming days: from tomorrow at least five days on."""
+        plan = self.store.plan_covering((today + timedelta(days=1)).isoformat())
+        return plan if plan and plan["end_date"] >= (today + timedelta(days=5)).isoformat() else None
+
+    def fallback_weekday(self) -> int:
+        days = self.cfg.meeting_weekdays
+        return (days[-1] + 1) % 7 if days else 0
+
+    async def offer_weekend_plan(self, bot) -> None:
+        """The morning of the last meeting day: no plan for the coming week yet? Then the athlete can have it made now
+        (and say what to take into account), instead of waiting for a long session or the evening."""
+        today = self.today()
+        if self.meeting_lock.locked() or self.staff.intake_active() or self.store.get("first_meeting_pending") \
+                or not self.store.latest_plan() or self.reviewing() or self.coming_plan(today):
+            return
+        text = self.t("📅 Today the staff plans your coming week: after your long session, or otherwise at {time}. Want "
+                      "it now? Tap the button, or tell me first what to take into account (a race, busy days, a "
+                      "trip).", time=self.cfg.meeting_time)
+        self.store.add_chat("assistant", text)
+        await self.send(bot, text, InlineKeyboardMarkup([[InlineKeyboardButton(self.t("📅 Plan the coming week now"),
+                                                                                callback_data="pw:")]]))
+
+    async def check_week_planned(self, bot) -> None:
+        """The morning after the meeting days: is there a plan for this week? If not (the meeting didn't happen or
+        the plan wasn't approved), the coach gets in touch instead of waiting for the evening."""
+        today = self.today()
+        if self.meeting_lock.locked() or self.staff.intake_active() or self.store.get("first_meeting_pending") \
+                or not self.store.latest_plan() or self.reviewing():
+            return
+        plan = self.store.plan_covering(today.isoformat())
+        if plan and plan["status"] == "written" and plan["end_date"] >= (today + timedelta(days=5)).isoformat():
+            return
+        draft = plan if plan and plan["status"] == "draft" else None
+        if draft:
+            await self.send(bot, self.t("📅 Your plan for this week is still waiting for your approval, so nothing is in "
+                                        "your calendar yet. Have a look:"))
+            await self.send_plan(bot, draft["id"], with_report=False)
+            return
+        text = self.t("📅 There's no plan for this week yet: the staff meeting didn't happen this weekend. Shall I have "
+                      "the staff plan the week now? Tell me if there's anything to take into account. Otherwise it "
+                      "happens automatically at {time}.", time=self.cfg.meeting_time)
+        self.store.add_chat("assistant", text)  # so a reply ("yes, but…") is understood in the chat
+        await self.send(bot, text,
+                        InlineKeyboardMarkup([[InlineKeyboardButton(self.t("📅 Plan this week now"),
+                                                                    callback_data="pw:")]]))
+
+    async def run_meeting(self, bot, intro: str, initial: bool = False, wishes: str = "",
+                          period: tuple[date, date] | None = None) -> bool:
         """Returns True when the meeting produced a plan."""
         if self.meeting_lock.locked():
             await self.send(bot, self.t("The staff is already in a meeting, hang on…"))
@@ -874,7 +930,7 @@ class CoachBot:
             await self.send(bot, self.t(intro))
             try:
                 plan_id = await self.staff.hold_meeting(self.today(), progress=lambda t: self.send(bot, t), initial=initial,
-                                                        wishes=wishes)
+                                                        wishes=wishes, period=period)
             except LLMError as e:
                 await self.send(bot, self.t("⚠️ The meeting failed: {e}", e=e))
                 return False
@@ -1154,6 +1210,20 @@ class CoachBot:
             await self.send(bot, self.t("✏️ What should change? For example: \"I can't swim on Tuesday\", "
                                         "\"move the long ride to Saturday\" or \"make the week a bit lighter\"."))
 
+        elif kind == "pw":
+            await q.answer()
+            await self.set_markup(q, None)
+            today = self.today()
+            if self.coming_plan(today):
+                await self.send(bot, self.t("Your plan for the coming days is already there. /plan shows it."))
+                return
+            period = None
+            if today.weekday() not in self.cfg.meeting_weekdays:  # e.g. Monday: today included, up to Sunday
+                sunday = today + timedelta(days=6 - today.weekday())
+                period = (today, sunday if (sunday - today).days >= 3 else sunday + timedelta(days=7))
+            await self.run_meeting(bot, "🧑‍🤝‍🧑 Calling the staff together. The review and plan follow in a few minutes.",
+                                   period=period)
+
         elif kind == "d":
             self.store.set_plan_status(int(arg), "discarded")
             await q.answer(self.t("Plan discarded"))
@@ -1321,12 +1391,9 @@ class CoachBot:
             if (result.get("fixed_change") or "").strip():
                 await self.apply_fixed_change(bot, result["fixed_change"].strip())
             change = result["change_request"].strip()
-            if change:
-                plan = self.store.latest_plan()
-                if plan:
-                    await self.revise_and_send(bot, plan["id"], change)
-                else:
-                    await self.send(bot, self.t("There's no current plan to change. Use /meeting to make one."))
+            period = self.asked_period(result.get("plan_start", ""), result.get("plan_end", ""))
+            if change or period:
+                await self.change_plan(bot, change or "Plan these days as usual.", period)
         except LLMError as e:
             await self.send(bot, f"⚠️ {e}")
         except Exception as e:
@@ -1352,6 +1419,45 @@ class CoachBot:
         if errors:
             msg += "\n\n" + self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors)
         await self.send(bot, msg)
+
+    def asked_period(self, start: str, end: str) -> tuple[date, date] | None:
+        """The days the athlete asked to plan, made safe: from today, at most 14 days, at most 8 weeks ahead."""
+        today = self.today()
+        try:
+            first = date.fromisoformat((start or "").strip())
+        except ValueError:
+            return None
+        try:
+            last = date.fromisoformat((end or "").strip())
+        except ValueError:
+            last = first + timedelta(days=6 - first.weekday())
+        first = max(first, today)
+        if first > today + timedelta(days=56):
+            return None
+        last = min(max(last, first), first + timedelta(days=13))
+        return first, last
+
+    async def change_plan(self, bot, change: str, period: tuple[date, date] | None) -> None:
+        """A change from the chat: to the plan that covers the asked days, or a new plan for those days."""
+        today = self.today()
+        if period:
+            first, last = (d.isoformat() for d in period)
+            covering = [p for p in self.store.active_plans(today.isoformat())
+                        if max(p["start_date"], today.isoformat()) <= first and p["end_date"] >= last]
+            if covering:
+                await self.revise_and_send(bot, covering[-1]["id"], change)
+                return
+            await self.run_meeting(bot, self.t("🧑‍🤝‍🧑 The staff is planning {first} up to and including {last}, with "
+                                               "what you asked. The plan follows in a few minutes.",
+                                               first=self.t.day(first), last=self.t.day(last)),
+                                   wishes=change, period=period)
+            return
+        plan = self.store.plan_covering(today.isoformat()) or self.store.latest_plan()
+        if plan:
+            await self.revise_and_send(bot, plan["id"], change)
+        else:
+            await self.run_meeting(bot, "🧑‍🤝‍🧑 Calling the staff together. The review and plan follow in a few minutes.",
+                                   wishes=change)
 
     async def revise_and_send(self, bot, plan_id: int, feedback: str) -> None:
         plan = self.store.plan(plan_id)
@@ -1735,8 +1841,9 @@ class CoachBot:
 
     def running_plan(self):
         """The plan in your calendar that still has days to go (more than just tomorrow), if any."""
-        plan = self.store.latest_plan(("written",))
         today = self.today()
+        plan = self.store.plan_covering(today.isoformat())
+        plan = plan if plan and plan["status"] == "written" else None
         if plan and plan["end_date"] >= (today + timedelta(days=2)).isoformat() \
                 and today.weekday() not in self.cfg.meeting_weekdays:
             return plan
@@ -1774,10 +1881,10 @@ class CoachBot:
                                 InlineKeyboardButton(self.t("👍 Keep it as it is"), callback_data=f"k:{plan_id}")]]))
 
     async def cmd_plan(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
-        plan = self.store.latest_plan()
-        if not plan:
+        plans = self.store.active_plans(self.today().isoformat()) or [p for p in [self.store.latest_plan()] if p]
+        if not plans:
             await self.send(ctx.bot, self.t("No plan yet. Use /meeting to have the staff make one."))
-        else:
+        for plan in plans:
             await self.send_plan(ctx.bot, plan["id"], with_report=False)
 
     async def cmd_status(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:

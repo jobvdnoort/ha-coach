@@ -705,9 +705,14 @@ agrees) to change the current plan, e.g. other targets, other days, fewer or oth
 precise instruction for the head coach in change_request (in English, include all numbers the athlete gave or you
 agreed on). The system then makes a new version and sends it with approve buttons; on approval it replaces the
 workouts in the calendar. In that case keep the reply to one or two sentences saying the new version is coming.
-This also works for next week when the current plan ends today or has already ended: the system then holds the staff
-meeting for next week straight away, with your change_request as the athlete's wishes, and sends that plan with
-approve buttons. So never say a week "can't be planned yet" or that they have to wait or ask again later.
+Other days than the current plan: the athlete can have any period planned now, e.g. "next week", "the week after",
+"14 to 20 December", also while the current week is still running. Then set plan_start and plan_end (YYYY-MM-DD, at
+most 14 days, from today on; "next week" is the coming Monday to Sunday) and put what they want for those days in
+change_request (or "Plan these days as usual." when they just want a plan). The system changes the plan that already
+covers those days, or else holds the staff meeting for exactly those days, and sends the plan with approve buttons.
+Leave plan_start and plan_end empty for a change to the current plan. When the current plan ends today, a change is
+about the coming week: set plan_start/plan_end for it. So never say a week "can't be planned yet", "can't be put in the
+calendar" or that they have to wait or ask again later.
 Never tell the athlete to edit workouts by hand. Leave change_request empty for questions and normal chat.
 
 Fixed sessions: the same every week, on the same day. They're always in the plan and in the calendar exactly as set:
@@ -768,7 +773,7 @@ Leave consult.role empty otherwise.
 Current data:
 {pack}
 
-Current plan:
+Plans (current and coming):
 {plan}"""
 
 CHAT_SCHEMA = {
@@ -776,6 +781,8 @@ CHAT_SCHEMA = {
     "properties": {
         "reply": {"type": "string"},
         "change_request": {"type": "string"},
+        "plan_start": {"type": "string"},
+        "plan_end": {"type": "string"},
         "fixed_change": {"type": "string"},
         "restore_calendar": {"type": "boolean"},
         "team_note": {"type": "string"},
@@ -793,7 +800,7 @@ CHAT_SCHEMA = {
             "required": ["role", "reason"], "additionalProperties": False},
         "follow_up": FOLLOW_UP,
     },
-    "required": ["reply", "change_request", "fixed_change", "restore_calendar", "team_note", "profile_note", "diary_note", "goal_progress", "new_goal",
+    "required": ["reply", "change_request", "plan_start", "plan_end", "fixed_change", "restore_calendar", "team_note", "profile_note", "diary_note", "goal_progress", "new_goal",
                  "asked_about", "log", "consult", "follow_up"],
     "additionalProperties": False,
 }

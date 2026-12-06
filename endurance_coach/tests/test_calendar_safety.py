@@ -399,7 +399,7 @@ def test_a_change_on_a_plan_that_ends_today_plans_the_coming_week(coach):  # noq
                                   [wk("2026-12-06", "Run", "Duurloop 90 min")])
     seen = {}
 
-    async def hold_meeting(today, progress=None, initial=False, wishes=""):
+    async def hold_meeting(today, progress=None, initial=False, wishes="", period=None):
         seen["meeting"] = (today, wishes)
         return coach.store.create_plan("2026-12-07", "2026-12-13", "r", "f", "{}", {},
                                        [wk("2026-12-07", "Run", "30 min rustig")])
@@ -423,3 +423,69 @@ def test_no_monday_fallback_meeting_after_a_weekend_plan(coach):  # noqa: F811
     coach.run_meeting = run_meeting
     asyncio.run(coach.fallback_meeting_job(type("C", (), {"bot": coach.bot})()))
     assert not called
+
+
+def fake_meetings(coach):
+    seen = []
+
+    async def hold_meeting(today, progress=None, initial=False, wishes="", period=None):
+        seen.append((wishes, period))
+        start, end = (d.isoformat() for d in period) if period else ("2026-12-07", "2026-12-13")
+        return coach.store.create_plan(start, end, "r", "f", "{}", {}, [wk(start, "Run", "30 min rustig")])
+    coach.staff.hold_meeting = hold_meeting
+    return seen
+
+
+def test_a_later_week_can_be_planned_from_the_chat(coach):  # noqa: F811
+    """'Plan next week' or a date range while this week's plan still runs: a separate plan for those days."""
+    coach.iv = coach.staff.iv = FakeIntervals()
+    coach.today = coach.staff.today = lambda: TODAY  # Tuesday 1 December
+    this_week = coach.store.create_plan("2026-11-30", "2026-12-06", "r", "f", "{}", {},
+                                        [wk("2026-12-03", "Run", "3x1 km")])
+    coach.store.set_plan_status(this_week, "written")
+    seen = fake_meetings(coach)
+    period = coach.asked_period("2026-12-14", "2026-12-20")
+    asyncio.run(coach.change_plan(coach.bot, "Race week as agreed.", period))
+    assert seen == [("Race week as agreed.", (date(2026, 12, 14), date(2026, 12, 20)))]
+    assert coach.store.plan(this_week)["status"] == "written"  # this week stays as it is
+    assert [p["start_date"] for p in coach.store.active_plans(TODAY.isoformat())] == ["2026-11-30", "2026-12-14"]
+    assert coach.running_plan()["id"] == this_week
+    assert not coach.store.meeting_held("2026-W49")  # the weekend meeting still comes
+
+
+def test_asked_period_is_made_safe(coach):  # noqa: F811
+    coach.today = lambda: TODAY
+    assert coach.asked_period("", "") is None
+    assert coach.asked_period("2026-11-20", "2026-11-22") == (TODAY, TODAY)  # never in the past
+    assert coach.asked_period("2026-12-07", "") == (date(2026, 12, 7), date(2026, 12, 13))  # up to Sunday
+    assert coach.asked_period("2026-12-07", "2027-01-31")[1] == date(2026, 12, 20)  # at most two weeks
+    assert coach.asked_period("2027-06-01", "2027-06-07") is None
+
+
+def test_sunday_fallback_meeting_and_morning_offer(coach):  # noqa: F811
+    sunday = date(2026, 12, 6)
+    coach.iv = coach.staff.iv = FakeIntervals()
+    coach.today = coach.staff.today = lambda: sunday
+    old = coach.store.create_plan("2026-11-30", "2026-12-06", "r", "f", "{}", {}, [])
+    coach.store.set_plan_status(old, "written")
+    coach.store.record_meeting("2026-W49", old)  # e.g. last Monday's meeting: not this weekend's
+    asyncio.run(coach.offer_weekend_plan(coach.bot))
+    text, markup = coach.bot.sent[-1]
+    assert "19:00" in text and markup
+    seen = fake_meetings(coach)
+    asyncio.run(coach.fallback_meeting_job(type("C", (), {"bot": coach.bot})()))
+    assert len(seen) == 1
+    n = len(coach.bot.sent)
+    asyncio.run(coach.offer_weekend_plan(coach.bot))  # planned now: no offer
+    asyncio.run(coach.fallback_meeting_job(type("C", (), {"bot": coach.bot})()))
+    assert len(seen) == 1 and len(coach.bot.sent) == n
+
+
+def test_monday_contact_without_a_plan(coach):  # noqa: F811
+    monday = date(2026, 12, 7)
+    coach.today = coach.staff.today = lambda: monday
+    old = coach.store.create_plan("2026-11-30", "2026-12-06", "r", "f", "{}", {}, [])
+    coach.store.set_plan_status(old, "written")
+    asyncio.run(coach.check_week_planned(coach.bot))
+    text, markup = coach.bot.sent[-1]
+    assert markup and ("plan" in text.lower())
