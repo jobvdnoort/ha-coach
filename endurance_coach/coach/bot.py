@@ -964,6 +964,13 @@ class CoachBot:
                 except Exception:
                     log.exception("Writing fixed workout failed")
         n = len([w for w in self.store.workouts(plan_id) if not w["fixed"]])
+        if not self.store.workouts(plan_id):
+            # Not even a fixed session: the AI answer had nothing usable. Say so, instead of "it's in your calendar".
+            self.store.set_plan_status(plan_id, "discarded")
+            await self.send(bot, self.t("⚠️ The plan came back without any sessions, so nothing went into your calendar. "
+                                        "Please ask again (for example \"plan next week\"); if it keeps happening, "
+                                        "the app log shows why."))
+            return
         if not n:
             # Only fixed sessions: nothing to go through, and nothing of an earlier plan is offered for removal.
             self.store.set_plan_status(plan_id, "written")

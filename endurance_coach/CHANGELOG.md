@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.7
+- **Fix: a plan with the whole week in the review, but nothing in your calendar**: some models (Mistral in particular) now and then gave the sessions in a form the app couldn't use (a date with a time, "30 min" as duration, "Running" as sport) or no sessions at all, next to a review that described the whole week. Those sessions were dropped without a word, and you got "your plan is in your calendar; nothing new to approve". Now such answers are repaired where it's clear, and when no session is usable the head coach is asked once more for just the sessions
+- When a plan still comes back without any session, you're told so honestly (nothing went into your calendar, ask again) instead of "it's in your calendar"
+
 ## 1.4.6
 - **Plan next week on Sunday, straight from the chat**: when your plan ended that day, a change like "put the race week in my calendar" only made a new version of that one day. You got "nothing new to approve", no buttons and nothing in intervals.icu, and the coach said to ask again on Monday. Now the staff plans the coming week right away, with what you agreed in the chat, and sends it with the approve buttons
 - The same for a plan that already ended: a change request no longer gets "there's no current plan", but a plan for the coming week

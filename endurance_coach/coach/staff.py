@@ -1138,14 +1138,9 @@ class Staff:
             task = f"{prompts.FIRST_MEETING_NOTE}\n\n{task}\n\n{prompts.FIRST_REPORT_RULES}"
         if wishes.strip():
             task += "\n\n" + prompts.ATHLETE_WISHES.format(wishes=wishes.strip())
-        result = await self.llm.json(
-            self.system(),
+        result, workouts = await self._plan_answer(
             [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}],
-            prompts.PLAN_SCHEMA,
-            effort="high",
-            max_tokens=16000,
-        )
-        workouts = self._clean_workouts(result["workouts"], start, end)
+            start, end)
         workouts = self._with_fixed(workouts, start, end, pack.get("already_on_calendar_in_plan_window", []))
         plan_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
                                          pj, minutes, workouts)
@@ -1230,25 +1225,86 @@ class Staff:
         return (result.get("question") or "").strip()
 
     @staticmethod
-    def _clean_workouts(workouts: list[dict], start: date, end: date) -> list[dict]:
+    def _clean_workouts(workouts, start: date, end: date, dropped: list | None = None) -> list[dict]:
+        """The usable workouts of an AI answer, within start..end. Not every model holds to the schema (a date with a
+        time, "30" or "30 min" as duration, "Running" as sport, a missing field): that is repaired where it's clear.
+        What can't be used is dropped, with the reason in `dropped`."""
+        dropped = dropped if dropped is not None else []
+        types = roles.workout_types()
+        aliases = {"running": "Run", "run": "Run", "hardlopen": "Run", "cycling": "Ride", "bike": "Ride", "ride": "Ride",
+                   "fietsen": "Ride", "swimming": "Swim", "swim": "Swim", "zwemmen": "Swim", "strength": "WeightTraining",
+                   "kracht": "WeightTraining", "weighttraining": "WeightTraining", "virtualride": "VirtualRide"}
         ok = []
-        for w in workouts:
+        for w in workouts if isinstance(workouts, list) else []:
+            if not isinstance(w, dict):
+                dropped.append(f"not an object: {str(w)[:60]}")
+                continue
+            w = dict(w)
             try:
-                d = date.fromisoformat(w["date"])
+                d = date.fromisoformat(str(w.get("date") or "").strip()[:10])
             except ValueError:
                 log.warning("Dropping workout with bad date: %s", w)
+                dropped.append(f"bad date {w.get('date')!r}")
                 continue
-            if not (start <= d <= end and w.get("duration_minutes", 0) > 0):
+            w["date"] = d.isoformat()
+            try:
+                minutes = int(float(re.match(r"\s*([\d.]+)", str(w.get("duration_minutes", w.get("duration_min", 0))))
+                                    .group(1)))
+            except (AttributeError, ValueError):
+                minutes = 0
+            w["duration_minutes"] = minutes
+            sport = str(w.get("sport") or "").strip()
+            w["sport"] = sport if sport in types else next(
+                (t for t in types if t.lower() == sport.lower()), aliases.get(sport.lower().replace(" ", ""), "Workout"))
+            for key in ("name", "purpose", "description", "optional_condition", "flexible_until"):
+                w[key] = str(w.get(key) or "")
+            w["optional"] = bool(w.get("optional"))
+            if not w["name"]:
+                w["name"] = w["sport"]
+            if not start <= d <= end:
+                dropped.append(f"{w['date']} {w['name']}: outside {start}..{end}")
+                continue
+            if minutes <= 0:
+                dropped.append(f"{w['date']} {w['name']}: no duration")
                 continue
             try:
-                until = date.fromisoformat(w.get("flexible_until") or "")
+                until = date.fromisoformat(w["flexible_until"][:10])
                 w["flexible_until"] = min(until, end).isoformat() if until > d else ""
             except ValueError:
                 w["flexible_until"] = ""
-            if not w.get("optional"):
+            if not w["optional"]:
                 w["optional_condition"] = ""
             ok.append(w)
         return sorted(ok, key=lambda w: w["date"])
+
+    async def _plan_answer(self, messages: list[dict], start: date, end: date, effort: str = "high",
+                           max_tokens: int = 16000) -> tuple[dict, list[dict]]:
+        """Asks the head coach for a plan. When no session in it can be used (an empty list next to a report that
+        describes a whole week, or dates outside the window), he is asked once more for just the sessions."""
+        result = await self.llm.json(self.system(), messages, prompts.PLAN_SCHEMA, effort=effort, max_tokens=max_tokens)
+        for key in ("report", "week_focus", "memory_notes"):
+            if not isinstance(result.get(key), str):
+                result[key] = "" if not isinstance(result.get(key), list) else "\n".join(map(str, result[key]))
+        dropped: list = []
+        workouts = self._clean_workouts(result.get("workouts"), start, end, dropped)
+        if workouts:
+            return result, workouts
+        given = result.get("workouts")
+        log.warning("The plan came without usable sessions (%s given; %s); asking once more",
+                    len(given) if isinstance(given, list) else type(given).__name__, "; ".join(dropped) or "none")
+        retry = messages + [
+            {"role": "assistant", "content": json.dumps(result, ensure_ascii=False)},
+            {"role": "user", "content": prompts.EMPTY_PLAN_RETRY.format(
+                start=start.isoformat(), end=end.isoformat(), problems="; ".join(dropped) or "the workouts list is empty")}]
+        try:
+            again = await self.llm.json(self.system(), retry, prompts.PLAN_SCHEMA, effort=effort, max_tokens=max_tokens)
+        except Exception:
+            log.warning("Asking again for the sessions failed", exc_info=True)
+            return result, []
+        workouts = self._clean_workouts(again.get("workouts"), start, end)
+        if isinstance(again.get("report"), str) and again["report"].strip() and not result["report"].strip():
+            result["report"] = again["report"]
+        return result, workouts
 
     def window_label(self, w) -> str:
         """'Mon 30 Nov' or 'Mon 30 Nov – Tue 01 Dec' for a workout row or dict."""
@@ -1287,8 +1343,7 @@ class Staff:
             feedback=feedback,
         )
         content = [{"type": "text", "text": f"Data pack (JSON):\n{pj}"}, {"type": "text", "text": task}]
-        result = await self.llm.json(self.system(), [{"role": "user", "content": content}], prompts.PLAN_SCHEMA, effort="high")
-        workouts = self._clean_workouts(result["workouts"], start, end)
+        result, workouts = await self._plan_answer([{"role": "user", "content": content}], start, end)
         workouts = self._with_fixed(workouts, start, end, on_calendar)
         if not any(not w.get("fixed") for w in workouts) and any(not w["fixed"] for w in old_ws):
             log.warning("The revised plan has no sessions besides the fixed ones; keeping the current plan")
