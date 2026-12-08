@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.8
+- **Fix: tapping a notification showed "Unable to connect to Home Assistant"**: the notification pointed the app to `/hassio/ingress/<add-on>`, which Home Assistant no longer serves. It now opens the Coach panel in the sidebar
+
 ## 1.4.7
 - **Fix: a plan with the whole week in the review, but nothing in your calendar**: some models (Mistral in particular) now and then gave the sessions in a form the app couldn't use (a date with a time, "30 min" as duration, "Running" as sport) or no sessions at all, next to a review that described the whole week. Those sessions were dropped without a word, and you got "your plan is in your calendar; nothing new to approve". Now such answers are repaired where it's clear, and when no session is usable the head coach is asked once more for just the sessions
 - When a plan still comes back without any session, you're told so honestly (nothing went into your calendar, ask again) instead of "it's in your calendar"
