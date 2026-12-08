@@ -364,6 +364,7 @@ class CoachBot:
             self.spawn(self.seed_log_quietly())
             self.spawn(self.staff.tidy_fixed(self.today()))
             self.spawn(self.sync_goal_calendar())
+            self.spawn(self.redo_morning_advice())
         if not self.store.get("greeted"):
             self.store.set("greeted", True)
             await self.send(self.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
@@ -437,6 +438,36 @@ class CoachBot:
         except Exception:
             log.exception("Wellbeing check-in failed")
 
+    def notify_tip(self) -> str:
+        """No app notifications set up yet? Then a tip in the morning message, at most once a week and three times in all."""
+        if not self.home or self.cfg.notify_service:
+            return ""
+        shown = self.store.get("notify_tip") or {"count": 0, "last": 0}
+        if shown["count"] >= 3 or time.time() - shown["last"] < 7 * 86400:
+            return ""
+        self.store.set("notify_tip", {"count": shown["count"] + 1, "last": time.time()})
+        return self.t("💡 Tip: turn on notifications, so you see it on your phone when I write. In Home Assistant: open "
+                      "Coach in the sidebar → ⚙️ Settings → Notifications, pick your phone and tap \"Send a test\".")
+
+    async def redo_morning_advice(self) -> None:
+        """Once after the update to 1.4.9: today's go/skip advice again, now with the day's other sessions in view."""
+        if self.store.get("morning_advice_redone"):
+            return
+        self.store.set("morning_advice_redone", True)
+        now = datetime.now(self.tz)
+        h, m = (int(x) for x in self.cfg.morning_time.split(":")[:2])
+        if (now.hour, now.minute) < (h, m):
+            return  # the morning round still comes today
+        try:
+            messages = await self.staff.optional_advice(self.today(), again=True)
+        except Exception:
+            log.exception("Redoing the optional-session advice failed")
+            return
+        if messages:
+            text = "\n\n".join([self.t("🔁 This morning's advice again, now with all of today's sessions:")] + messages)
+            self.store.add_chat("assistant", text)
+            await self.send(self.bot, text)
+
     async def morning_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         """Moves unfinished flexible sessions forward and gives go/skip advice for optional sessions."""
         today = self.today()
@@ -454,8 +485,9 @@ class CoachBot:
             messages += await self.staff.optional_advice(today)
         except Exception:
             log.exception("Optional-session advice failed")
-        if messages:
-            text = self.t("☀️ Good morning!") + "\n\n" + "\n\n".join(messages)
+        tip = self.notify_tip()
+        if messages or tip:
+            text = "\n\n".join([self.t("☀️ Good morning!")] + messages + ([tip] if tip else []))
             self.store.add_chat("assistant", text)  # so the head coach knows what he advised this morning
             await self.send(ctx.bot, text)
         await self.sync_goal_calendar()

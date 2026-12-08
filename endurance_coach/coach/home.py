@@ -46,7 +46,9 @@ class Home:
         try:
             info = (await self._json("GET", "/addons/self/info")).get("data") or {}
             if info.get("slug"):
-                self.panel_path = f"/hassio/ingress/{info['slug']}"
+                # The add-on's sidebar panel lives at /<slug>; /hassio/ingress/<slug> is no longer a frontend
+                # route, and the companion app shows "Unable to connect" when a notification opens it.
+                self.panel_path = f"/{info['slug']}"
         except Exception as e:
             log.info("Could not read the add-on info from the Supervisor: %s", e)
 
