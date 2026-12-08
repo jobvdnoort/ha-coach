@@ -888,10 +888,16 @@ Training history overview:
 
 OPTIONAL_CHECK_TASK = """You are the recovery coach. Today the athlete has an OPTIONAL session planned. Decide go or skip
 based on the condition, today's wellness, form (TSB) and the last days of training and check-ins. When data is missing,
-judge from what is there and say so. Reply in {language}, max 60 words, plain text, start with ✅ for go or ⏸️ for skip.
+judge from what is there and say so. Today's other (planned, not optional) sessions count too: name them and say how
+the optional one fits around them (before or after, or skip it to keep them fresh). Never write as if the optional
+session is the only training of the day. Reply in {language}, max 70 words, plain text, start with ✅ for go or ⏸️ for
+skip.
 
 Optional session:
 {workout}
+
+Other sessions planned today:
+{others}
 
 Recent data:
 {data}"""

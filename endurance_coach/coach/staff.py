@@ -1623,11 +1623,21 @@ class Staff:
             notes.append(self.t("↪️ {name} ({min} min) moved to today{last}.", name=w["name"], min=w["duration_min"], last=last))
         return notes
 
-    async def optional_advice(self, today: date) -> list[str]:
+    def other_sessions_today(self, today: date) -> list[dict]:
+        """Today's planned sessions that aren't optional: the advice for an optional one has to fit around them."""
+        return [{"name": w["name"], "sport": w["sport"], "duration_min": w["duration_min"]}
+                for w in self.store.scheduled_on(today.isoformat()) if not w["optional"]]
+
+    async def optional_advice(self, today: date, again: bool = False) -> list[str]:
+        """Go/skip advice for today's optional sessions. again: only the ones already advised today, once more."""
         await self.sync_calendar(today, today)
         rows = self.store.optional_to_advise(today.isoformat())
+        if again:
+            rows = [w for w in self.store.scheduled_on(today.isoformat())
+                    if w["optional"] and w["advised_on"] == today.isoformat()]
         if not rows:
             return []
+        others = self.other_sessions_today(today)
         three = (today - timedelta(days=3)).isoformat()
         acts = await self.iv.activities(three, today.isoformat())
         checkins = self.store.checkins_since(three)
@@ -1640,11 +1650,16 @@ class Staff:
             workout = {"name": w["name"], "sport": w["sport"], "duration_min": w["duration_min"],
                        "purpose": w["purpose"], "condition": w["condition"]}
             task = prompts.OPTIONAL_CHECK_TASK.format(language=self.language, workout=json.dumps(workout, ensure_ascii=False),
+                                                      others=json.dumps(others, ensure_ascii=False) if others
+                                                      else self.t("none"),
                                                       data=json.dumps(data, ensure_ascii=False))
             result = await self.llm.json(self.system(), [{"role": "user", "content": task}],
                                          prompts.OPTIONAL_CHECK_SCHEMA, effort="low", max_tokens=3000)
             self.store.mark_advised(w["id"], today.isoformat())
             out.append(f"{self.t('Optional today')}: {w['name']} ({w['duration_min']} min)\n{result['message']}")
+        if out and others:  # the planned sessions first, so the optional one isn't read as the day's only training
+            plan = "\n".join(f"• {o['name']} ({o['duration_min']} min)" for o in others)
+            out.insert(0, f"{self.t('Planned today')}:\n{plan}")
         return out
 
     # --- check-ins -------------------------------------------------------------

@@ -133,6 +133,14 @@ NL = {
     "↪️ {name} ({min} min) moved to today{last}.": "↪️ {name} ({min} min) is doorgeschoven naar vandaag{last}.",
     " (last day of its window)": " (laatste mogelijke dag)",
     "Optional today": "Optioneel vandaag",
+    "Planned today": "Gepland vandaag",
+    "🔁 This morning's advice again, now with all of today's sessions:":
+        "🔁 Het advies van vanochtend nog een keer, nu met al je trainingen van vandaag erbij:",
+    "none": "geen",
+    "💡 Tip: turn on notifications, so you see it on your phone when I write. In Home Assistant: open Coach in the "
+    "sidebar → ⚙️ Settings → Notifications, pick your phone and tap \"Send a test\".":
+        "💡 Tip: zet meldingen aan, dan zie je het op je telefoon als ik je schrijf. In Home Assistant: open Coach in de "
+        "zijbalk → ⚙️ Instellingen → Meldingen, kies je telefoon en tik op \"Stuur een test\".",
     # meeting & plan flow
     "📊 The data analyst is going through your numbers…": "📊 De data-analist duikt in je cijfers…",
     "🧠 The head coach is putting the plan together…": "🧠 De hoofdcoach zet het plan in elkaar…",

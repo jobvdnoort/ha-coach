@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.9
+- **The morning advice no longer forgets your other training**: the go/skip advice for an optional session now sees the day's planned sessions, names them and says how the optional one fits around them. The morning message lists them first ("Planned today")
+- **Once after this update**: if the morning round already gave advice today, you get it again with all of today's sessions in view
+- **Tip about notifications**: when no phone is chosen for notifications yet, the morning message says where to turn them on (at most once a week, three times in all)
+
 ## 1.4.8
 - **Fix: tapping a notification showed "Unable to connect to Home Assistant"**: the notification pointed the app to `/hassio/ingress/<add-on>`, which Home Assistant no longer serves. It now opens the Coach panel in the sidebar
 
