@@ -130,7 +130,8 @@ def test_check_in_opens_with_a_view_against_the_plan_and_what_was_said(tmp_path,
     c.send = send
     run(CoachBot.ask_next(c, None))  # make_coach stubs ask_next out
     assert "35m 6:20/km" in seen[0] and "rustig houden" in seen[0] and "Slecht geslapen" in seen[0]
-    assert "47 in plaats van 35" in sent[0] and "7.7 km" in sent[0]
+    # the coach's own words, no title and stats line above it
+    assert sent[0] == "Dat werd 47 in plaats van 35 minuten, en na een slechte nacht. Hoe voel je je nu?"
     assert "Any niggles" not in sent[0] and "Pijntjes" not in sent[0]
 
 

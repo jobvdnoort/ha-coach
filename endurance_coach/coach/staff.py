@@ -26,6 +26,35 @@ GUIDANCE = {
     "close": {"wellbeing_days": ["mon", "wed", "fri"], "planning": {"reminder_hours": 2, "missed_check_time": "21:30"}},
 }
 
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[\W_]+", " ", text.lower()).strip()
+
+
+def dedupe_parts(text: str) -> str:
+    """'A; A' → 'A': a check-in field that got the same answer twice (the follow-up repeated it)."""
+    parts, seen = [], []
+    for part in (text or "").split("; "):
+        n = _norm(part)
+        if not n or any(n == s or n in s for s in seen):
+            continue
+        parts = [p for p, s in zip(parts, seen) if s not in n]  # a longer version replaces a shorter one
+        seen = [s for s in seen if s not in n]
+        parts.append(part.strip())
+        seen.append(n)
+    return "; ".join(parts)
+
+
+def merge_field(old, new):
+    """Adds what the follow-up added to a check-in field, without repeating what was already there."""
+    if new in (None, ""):
+        return old
+    if old in (None, "") or isinstance(new, (int, float)) or isinstance(old, (int, float)):
+        return new
+    return dedupe_parts(f"{old}; {new}")
+
+
 NOT_CONNECTED = ("(intervals.icu is not connected yet, so there is no training history. Ask whether they use intervals.icu "
                  "or another app/watch, and tell them once that they connect it in the Coach panel in Home Assistant: "
                  "⚙️ Settings → intervals.icu. Never ask for an API key in the chat.)")
@@ -1738,8 +1767,10 @@ class Staff:
         if is_followup and row["checkin_json"]:
             merged = json.loads(row["checkin_json"])
             for k, v in result.items():
-                if v not in (None, "") and k not in ("reply", "follow_up_question", "log", "comparison"):
-                    merged[k] = v if not merged.get(k) or k in ("carbs_g", "fluid_ml") else f"{merged[k]}; {v}"
+                if v in (None, "") or k in ("reply", "follow_up_question", "log", "comparison"):
+                    continue
+                # the coach's view is rewritten as a whole; the athlete's answers are added to
+                merged[k] = v if k in ("coach_view", "carbs_g", "fluid_ml") else merge_field(merged.get(k), v)
             result = {**merged, "reply": result["reply"], "follow_up_question": "", "log": result.get("log") or [],
                       "comparison": ""}
 
@@ -1750,8 +1781,9 @@ class Staff:
         logged = self.apply_log(result.pop("log", None) or [], self.today(), "check-in")
         if logged:
             result["reply"] += "\n\n" + self.log_confirmation(logged)
-        stored = {k: v for k, v in result.items() if k not in ("reply", "follow_up_question") and v not in (None, "")}
-        followup = "" if is_followup else result["follow_up_question"].strip()
+        stored = {k: dedupe_parts(v) if isinstance(v, str) else v for k, v in result.items()
+                  if k not in ("reply", "follow_up_question") and v not in (None, "")}
+        followup = "" if is_followup else (result.get("follow_up_question") or "").strip()
         done = not followup
         self.store.set_activity_state(act_id, "done" if done else "followup",
                                       checkin_json=json.dumps(stored, ensure_ascii=False), followup_question=followup)
@@ -1762,12 +1794,27 @@ class Staff:
             await self._write_note(a, stored)
         return result["reply"], done
 
+    async def close_checkin(self, row) -> None:
+        """A check-in nobody answered for a long time closes: after a follow-up question what the athlete already said
+        still goes into the coach log; otherwise it's skipped."""
+        if row["state"] != "followup" or not row["checkin_json"]:
+            self.store.set_activity_state(row["id"], "skipped")
+            return
+        self.store.set_activity_state(row["id"], "done")
+        try:
+            await self._write_note(await self.iv.activity(row["id"]), json.loads(row["checkin_json"]))
+        except Exception:
+            log.warning("Could not write the coach log of %s", row["id"], exc_info=True)
+
     async def _write_note(self, a: dict, checkin: dict) -> None:
         if not self.write_notes:
             return
         labels = {k: self.t(v) for k, v in {
             "how_it_went": "How it went", "pre_session_food": "Before", "fuel_during": "Fuel", "carbs_g": "Carbs (g)",
-            "fluid_ml": "Fluid (ml)", "body_issues": "Body", "context": "Context"}.items()}
+            "fluid_ml": "Fluid (ml)", "body_issues": "Body", "context": "Context", "coach_view": "Coach",
+            "comparison": "Compared with before"}.items()}
+        row = self.store.db.execute("SELECT text FROM diary WHERE key=?", (f"cmp:{a.get('id')}",)).fetchone()
+        checkin = {**checkin, "comparison": row["text"]} if row else checkin  # it lives in the diary
         lines = [f"{labels[k]}: {checkin[k]}" for k in labels if checkin.get(k) not in (None, "")]
         if not lines:
             return
@@ -1777,6 +1824,31 @@ class Staff:
             await self.iv.update_activity(str(a["id"]), {"description": desc})
         except Exception:
             log.exception("Could not write note to activity %s", a.get("id"))
+
+    async def repair_checkin_logs(self, days: int = 90) -> int:
+        """Once after the update to 1.4.10: check-in answers that were saved twice ("A; A") are saved once, and the
+        coach log in intervals.icu is written again. Returns how many sessions were repaired."""
+        since = (self.today() - timedelta(days=days)).isoformat()
+        rows = self.store.db.execute("SELECT id, checkin_json FROM activities WHERE checkin_json IS NOT NULL "
+                                     "AND start_local >= ?", (since,)).fetchall()
+        repaired = 0
+        for r in rows:
+            try:
+                old = json.loads(r["checkin_json"] or "{}")
+            except ValueError:
+                continue
+            new = {k: dedupe_parts(v) if isinstance(v, str) else v for k, v in old.items()}
+            if new == old:
+                continue
+            self.store.db.execute("UPDATE activities SET checkin_json=? WHERE id=?",
+                                  (json.dumps(new, ensure_ascii=False), r["id"]))
+            self.store.db.commit()
+            repaired += 1
+            try:
+                await self._write_note(await self.iv.activity(r["id"]), new)
+            except Exception:
+                log.warning("Could not write the repaired coach log of %s", r["id"], exc_info=True)
+        return repaired
 
     # --- intake ------------------------------------------------------------------
     def intake_active(self) -> bool:
