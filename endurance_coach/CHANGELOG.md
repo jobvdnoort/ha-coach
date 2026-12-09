@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.10
+- **Fix: answers twice in the coach log**: when your answer to the coach's follow-up question repeated what you'd already said, it was added to the log a second time ("Felt good; Felt good"). Now only what's new is added
+- **Once after this update**: check-ins of the last three months with a doubled answer are cleaned up, and their coach log in intervals.icu is written again
+- **Fix: "how did it go?" after you already told**: while a follow-up question was open, the reminder a few hours later asked "how did it go?" again. There's no reminder for a follow-up question any more; when you don't answer, what you said still goes into the coach log. The reminder for an unanswered check-in now says "your training of today" instead of the (often cut-off) title, and the coach knows it sent it
+- **A richer coach log**: next to your answers, the log in intervals.icu now holds the coach's view on the session (against the plan, pace per block, heart rate and why it drifted) and, after a key session, the comparison with an earlier one
+- **The check-in starts like a person**: no title and stats line any more, but "I see you've done your easy run in Drimmelen!", then the coach's view with only the numbers that matter, and its questions
+- **"Don't keep asking about X" is remembered**: the coach saves it as a lasting preference in your profile and doesn't bring it up after sessions; you say so yourself when something's wrong
+
 ## 1.4.9
 - **The morning advice no longer forgets your other training**: the go/skip advice for an optional session now sees the day's planned sessions, names them and says how the optional one fits around them. The morning message lists them first ("Planned today")
 - **Once after this update**: if the morning round already gave advice today, you get it again with all of today's sessions in view

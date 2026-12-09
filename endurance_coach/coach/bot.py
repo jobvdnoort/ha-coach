@@ -365,6 +365,7 @@ class CoachBot:
             self.spawn(self.staff.tidy_fixed(self.today()))
             self.spawn(self.sync_goal_calendar())
             self.spawn(self.redo_morning_advice())
+            self.spawn(self.repair_checkin_logs())
         if not self.store.get("greeted"):
             self.store.set("greeted", True)
             await self.send(self.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
@@ -467,6 +468,18 @@ class CoachBot:
             text = "\n\n".join([self.t("🔁 This morning's advice again, now with all of today's sessions:")] + messages)
             self.store.add_chat("assistant", text)
             await self.send(self.bot, text)
+
+    async def repair_checkin_logs(self) -> None:
+        """Once after the update to 1.4.10: check-in answers saved twice are saved once, also in intervals.icu."""
+        if self.store.get("checkin_logs_repaired"):
+            return
+        self.store.set("checkin_logs_repaired", True)
+        try:
+            n = await self.staff.repair_checkin_logs()
+            if n:
+                log.info("Repaired the coach log of %d session(s)", n)
+        except Exception:
+            log.exception("Repairing the coach logs failed")
 
     async def morning_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         """Moves unfinished flexible sessions forward and gives go/skip advice for optional sessions."""
@@ -714,7 +727,7 @@ class CoachBot:
 
         pending = self.store.pending_checkin()
         if pending and pending["asked_at"] and time.time() - pending["asked_at"] > CHECKIN_TIMEOUT_H * 3600:
-            self.store.set_activity_state(pending["id"], "skipped")
+            await self.staff.close_checkin(pending)
         await self.remind(ctx.bot)
         await self.ask_next(ctx.bot)
         # After the check-ins: a new session is asked about first, and the planned question can take it into account.
@@ -753,10 +766,19 @@ class CoachBot:
             return
         now = time.time()
         pending = self.store.pending_checkin()
+        if pending and pending["state"] == "followup":
+            # The athlete already told how it went; asking "how did it go?" again about a follow-up question looks like
+            # the coach forgot. It closes by itself.
+            pending = None
         if pending and pending["asked_at"] and not pending["reminded_at"] and now - pending["asked_at"] > hours * 3600:
             self.store.db.execute("UPDATE activities SET reminded_at=? WHERE id=?", (now, pending["id"]))
             self.store.db.commit()
-            await self.send(bot, self.t("Just checking in about your {name} 🙂 How did it go?", name=pending["name"] or pending["type"]),
+            day = (pending["start_local"] or "")[:10]
+            text = (self.t("Just checking in about your training of today 🙂 How did it go?")
+                    if day == self.today().isoformat() else
+                    self.t("Just checking in about your training of {day} 🙂 How did it go?", day=self.t.day(day)))
+            self.store.add_chat("assistant", text)  # so the coach knows what the answer is about
+            await self.send(bot, text,
                             InlineKeyboardMarkup([[InlineKeyboardButton(self.t("Skip"), callback_data=f"s:{pending['id']}")]]))
             return
         q = self.store.get("open_question")
@@ -855,12 +877,15 @@ class CoachBot:
             stats.append(f"HR {a['average_heartrate']}")
         if a.get("icu_training_load"):
             stats.append(f"load {a['icu_training_load']}")
-        lines = [f"{emoji} {a.get('name') or a.get('type')} · {self.t.day(a.get('start_date_local', ''))}", " · ".join(stats)]
+        if opener:  # the coach opens like a person, with the numbers that matter in his own words
+            return opener
+        lines = [f"{emoji} " + self.t("I see you've done your training of {day}!", day=self.t.day(a.get("start_date_local", ""))),
+                 " · ".join(stats)]
         feel, rpe = a.get("feel"), a.get("icu_rpe") or a.get("perceived_exertion")
         if feel or rpe:
             lines.append(" · ".join(x for x in [f"{self.t('Feel')}: {FEEL_LABELS.get(feel, feel)}" if feel else "",
                                                  f"RPE {rpe}" if rpe else ""] if x))
-        lines.append("\n" + (opener or self.t("How did it go? What did you eat and drink before and during? Any niggles?")))
+        lines.append("\n" + self.t("How did it go? What did you eat and drink before and during? Any niggles?"))
         return "\n".join(lines)
 
     async def after_checkin(self, bot, row) -> None:

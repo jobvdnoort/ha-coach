@@ -127,7 +127,9 @@ NL = {
     "Feel": "Gevoel",
     "📝 Saved to your training log.": "📝 Opgeslagen in je trainingslog.",
     "How it went": "Hoe ging het", "Before": "Vooraf", "Fuel": "Voeding", "Carbs (g)": "Koolhydraten (g)",
-    "Fluid (ml)": "Vocht (ml)", "Body": "Lichaam", "Context": "Context",
+    "Fluid (ml)": "Vocht (ml)", "Body": "Lichaam", "Context": "Context", "Coach": "Coach",
+    "Compared with before": "Vergeleken met eerder",
+    "I see you've done your training of {day}!": "Ik zie dat je je training van {day} gedaan hebt!",
     # morning
     "☀️ Good morning!": "☀️ Goedemorgen!",
     "↪️ {name} ({min} min) moved to today{last}.": "↪️ {name} ({min} min) is doorgeschoven naar vandaag{last}.",
@@ -224,7 +226,8 @@ NL = {
     "✅ The rest is fine too": "✅ De rest ook akkoord",
     "✅ Done: {n} sessions are in your calendar. Have a good training week!":
         "✅ Klaar: {n} trainingen staan in je kalender. Fijne trainingsweek!",
-    "Just checking in about your {name} 🙂 How did it go?": "Nog even over je {name} 🙂 Hoe ging het?",
+    "Just checking in about your training of today 🙂 How did it go?": "Nog even over je training van vandaag 🙂 Hoe ging het?",
+    "Just checking in about your training of {day} 🙂 How did it go?": "Nog even over je training van {day} 🙂 Hoe ging het?",
     "Still curious about the missed session. All good with you?": "Nog even over de gemiste training: alles goed met je?",
     "Curious how you're doing 🙂 Got a moment to let me know?": "Ben benieuwd hoe het met je gaat 🙂 Laat je even iets weten?",
     "I see {names} from today isn't done (or hasn't come in yet). Everything OK?":

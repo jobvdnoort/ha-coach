@@ -542,8 +542,16 @@ CHECKIN_TASK = """The athlete just finished the session below and is telling you
 the fields (use null or an empty string for anything they did not mention; never guess amounts).
 - carbs_g / fluid_ml: totals consumed DURING the session, estimate from products only when the athlete names them
   (e.g. a gel ≈ 25 g carbs, a 500 ml bottle of sports drink ≈ 30 g carbs).
+- When "Earlier in this check-in" already has answers (this is the answer to your follow-up question), fill the
+  fields only with what is NEW in this message; leave a field empty when it would repeat what's already there.
 - follow_up_question: ONE short question only if something important is missing or worrying (pain, no fuel on a long
-  session, unclear what they ate). Otherwise an empty string. {followup_rule}
+  session, unclear what they ate). Otherwise an empty string. Never a question the athlete already answered in this
+  check-in or the conversation, and never about a topic the athlete asked the coach not to keep bringing up (see the
+  profile and the conversation): they'll say so themselves. {followup_rule}
+- coach_view: for the coach log that goes with this session in intervals.icu, 1-3 factual sentences in {language}: how
+  the session went against the plan and what stands out in the data (pace or power per block, heart rate and how it
+  drifted, how even), with the reason when the athlete gave one (wind, heat, a bad night). The athlete reads it back
+  later, so write it to them ("you"), no questions.
 - reply: a warm, coach-like reply in {language}: 1-3 sentences, building on what you already said in your first
   message of this check-in (in the conversation below; don't repeat your view on the session against the plan, add
   to it with what the athlete told you), and when there are intervals, 2-5 sentences with your
@@ -572,8 +580,11 @@ e.g. what they ate or how their legs felt):
 {conversation}"""
 
 CHECKIN_OPENER_TASK = """The athlete just finished the session below. Write the first message of the check-in, in
-{language}, plain text, max 70 words. Not a template: react to THIS session like a coach who knows the plan and what
+{language}, plain text, max 80 words. Not a template: react to THIS session like a coach who knows the plan and what
 was said, then ask what you actually want to know.
+- Open like a person who just saw it come in, e.g. "I see you've done your easy run in Drimmelen!" or "Nice, the
+  intervals are done." Name the session in your own words (its kind, and the place when the name has one), never by
+  copying its title (titles are often cut off).
 - Hold the session against "planned" (name, duration, description, purpose): longer, faster, harder, a different
   session, or no plan that day? Give your honest view in one or two sentences: fine (a bit longer on an easy day,
   a social run that drifted, form is good), or not the idea (an easy day that became tempo, extra load before a key
@@ -587,7 +598,9 @@ was said, then ask what you actually want to know.
   body feels when something plays, fuel only for long or hard sessions (roughly over 75 minutes or a race), and never
   something the athlete already told today. Vary your wording; don't open with the same sentence as earlier
   check-ins in the conversation.
-- No greeting, no restating the stats line (the athlete sees it above your message), no emoji spam.
+- No list of stats: the athlete sees no stats line, so name only the one to three numbers that matter for your view.
+  No emoji spam.
+- Never ask about a topic the athlete asked the coach not to keep bringing up (see the profile and the conversation).
 
 Session (with "intervals" when intervals.icu has them, "planned" when something was on the plan that day):
 {session}
@@ -615,13 +628,14 @@ CHECKIN_SCHEMA = {
         "fluid_ml": {"type": ["integer", "null"]},
         "body_issues": {"type": "string"},
         "context": {"type": "string", "description": "sleep, stress, weather, equipment, etc."},
+        "coach_view": {"type": "string"},
         "follow_up_question": {"type": "string"},
         "reply": {"type": "string"},
         "comparison": {"type": "string"},
         "log": {"type": "array", "items": LOG_ITEM},
     },
     "required": ["how_it_went", "pre_session_food", "fuel_during", "carbs_g", "fluid_ml", "body_issues", "context",
-                 "follow_up_question", "reply", "comparison", "log"],
+                 "coach_view", "follow_up_question", "reply", "comparison", "log"],
     "additionalProperties": False,
 }
 
@@ -742,6 +756,9 @@ said them (several short sentences if needed, e.g. "PAR-Q: all no. No medication
 empty. When the athlete says something in their profile is wrong or no longer true, write it as a correction:
 "Correction: <what is true now> (replaces: <the old line>)". It is saved in their profile and the outdated line goes.
 Temporary things (an illness, a niggle, a trip) go in log, not here; when they're over, resolve them in log.
+When the athlete asks the coach to stop bringing something up ("you don't have to keep asking about X, I'll say so
+myself"), that is a lasting preference: put it in profile_note (e.g. "Don't ask about X after sessions; the athlete
+brings it up when something's wrong").
 
 Be honest about what you do: only say you saved, changed or removed something when you fill the matching field in this
 answer (profile_note, log, fixed_change, change_request…), and never add details the athlete didn't say.
