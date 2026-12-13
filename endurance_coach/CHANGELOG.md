@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.11
+- **Race day gets a race-day message**: on the morning of a race the coach no longer offers "plan the coming week?" (and asks if there's a race to take into account), but sends the plan for the day around the start time: meals and snack with times, warm-up, pacing for your goal and afterwards
+- **Asked once, only when needed**: the start time is taken from the race, the intervals.icu calendar or what you told the coach lately. Only when it's nowhere to be found the coach asks for it, and your answer brings the race-day plan. Races now keep a start time
+- **The coming week is planned in the evening**: on race day the staff doesn't meet right after your race check-in, but at the meeting time, and with a late race no sooner than three hours after the start
+- **Once after this update**: if this morning's message on race day was still "plan the coming week?", you get the race-day message instead
+
 ## 1.4.10
 - **Fix: answers twice in the coach log**: when your answer to the coach's follow-up question repeated what you'd already said, it was added to the log a second time ("Felt good; Felt good"). Now only what's new is added
 - **Once after this update**: check-ins of the last three months with a doubled answer are cleaned up, and their coach log in intervals.icu is written again

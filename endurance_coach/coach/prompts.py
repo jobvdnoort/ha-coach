@@ -243,9 +243,10 @@ RACE = {
         "distance_km": {"type": ["number", "null"]},
         "priority": {"type": "string", "enum": ["A", "B", "C"]},
         "goal": {"type": "string", "description": "target time or goal, or empty"},
+        "start_time": {"type": "string", "description": "start time HH:MM, or empty when not known"},
         "notes": {"type": "string"},
     },
-    "required": ["date", "name", "sport", "distance_km", "priority", "goal", "notes"],
+    "required": ["date", "name", "sport", "distance_km", "priority", "goal", "start_time", "notes"],
     "additionalProperties": False,
 }
 
@@ -352,7 +353,8 @@ GOAL_REVISE_SCHEMA = {"type": "object", "properties": {"goal": GOAL}, "required"
 RACES_TASK = """Extract the athlete's races from the text below as structured races. Only races with a known date
 (today is {today}; a date without a year is the next upcoming one). priority: A = the main goal of the season,
 B = important, C = training race or for fun; if the athlete didn't say, use A for the race they call their main goal
-and B for others. goal: target time or goal as they said it. name: the race name with distance, in {language}.
+and B for others. goal: target time or goal as they said it. start_time: the start time as HH:MM when they said it, otherwise
+empty. name: the race name with distance, in {language}.
 Return an empty list if there are none.
 
 Text:
@@ -918,6 +920,39 @@ Other sessions planned today:
 
 Recent data:
 {data}"""
+
+RACE_DAY_TASK = """You are the head coach. Today is race day for the athlete. Reply in {language}, plain text, max 160
+words, warm and calm, like a good coach on the morning of a race.
+
+First find the start time: in the race data, or in what the athlete said lately (the conversation below) or in the
+profile. Never ask for something the athlete already told: read the conversation first. Fill start_time (HH:MM) when
+you know it.
+- start_time known: write today's race-day plan, built around that start time: when to eat the last real meal and
+  a small snack (with times), drinking, when to leave/arrive, the warm-up (how long, what), the race plan (pacing
+  for their goal, how to start, when to push) and one line for afterwards (cool-down, eat). Use their goal, level,
+  the weather if you know it and what they said lately. End with a short line that the staff plans the coming week
+  this evening, after the race, so they don't have to think about it now.
+- start_time not known: ask only for the start time (one short question, with a word of good luck), nothing else.
+{answer}
+Race:
+{race}
+
+Planned today:
+{planned}
+
+Recent wellness:
+{wellness}
+
+Conversation lately:
+{conversation}"""
+
+RACE_DAY_SCHEMA = {
+    "type": "object",
+    "properties": {"start_time": {"type": "string", "description": "HH:MM, or empty when not known"},
+                   "message": {"type": "string"}},
+    "required": ["start_time", "message"],
+    "additionalProperties": False,
+}
 
 OPTIONAL_CHECK_SCHEMA = {
     "type": "object",

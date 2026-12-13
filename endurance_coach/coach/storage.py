@@ -285,6 +285,10 @@ class Store:
         return self.db.execute("SELECT * FROM activities ORDER BY start_local DESC LIMIT 1").fetchone()
 
     # --- chat history ----------------------------------------------------
+    def delete_last_chat(self, role: str) -> None:
+        self.db.execute("DELETE FROM chat WHERE id=(SELECT MAX(id) FROM chat WHERE role=?)", (role,))
+        self.db.commit()
+
     def add_chat(self, role: str, content: str) -> None:
         self.db.execute("INSERT INTO chat(role, content, ts) VALUES(?,?,?)", (role, content, time.time()))
         self.db.execute("DELETE FROM chat WHERE id NOT IN (SELECT id FROM chat ORDER BY id DESC LIMIT 200)")

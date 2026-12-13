@@ -188,6 +188,7 @@ Sporten zijn modules: nu zwemmen, fietsen, lopen en kracht; andere (bijv. Hyrox)
 - **Plan aanpassen**: kan altijd, ook als het al in je kalender staat. Zeg het gewoon ("deze week geen woensdag"), gebruik `/change <wat>`, of tik op **✏️ Plan aanpassen**. Bij akkoord worden de oude trainingen vanaf vandaag vervangen; voorbije dagen blijven staan.
 - **Een latere week plannen**: zeg "plan volgende week", "de week daarna" of "plan 14 t/m 20 december" (maximaal twee weken, tot acht weken vooruit). De staf maakt een apart plan voor die dagen, met goedkeurknoppen; je huidige week blijft zoals hij is.
 - **Nog geen plan?** Op de ochtend van de laatste meetingdag (standaard zondag) biedt de coach aan om de komende week meteen te plannen; je kunt dan ook zeggen waar hij rekening mee moet houden. Zonder lange training begint de vergadering die avond op de meetingtijd. Staat er maandagochtend nog steeds geen plan voor deze week (of wacht het nog op je akkoord), dan neemt de coach contact op.
+- **Wedstrijddag**: op de ochtend van een wedstrijd krijg je het dagplan in plaats van "komende week plannen?": eten en snack met tijden, warming-up, tempoplan voor je doel en wat daarna, rond je starttijd. De coach vraagt alleen naar de starttijd als die niet bij de wedstrijd staat en je hem ook niet onlangs al noemde, en vraagt het één keer. De komende week wordt 's avonds gepland, minstens drie uur na de start, niet meteen na je wedstrijd.
 
 <img src="images/nl/plan.png" alt="Het plan voor volgende week training voor training doornemen" width="360">
 
