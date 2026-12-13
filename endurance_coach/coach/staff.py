@@ -857,7 +857,8 @@ class Staff:
             days = (date.fromisoformat(r["date"]) - today).days
             dist = f", {r['distance_km']:g} km" if r.get("distance_km") else ""
             goal = f", goal: {r['goal']}" if r.get("goal") else ""
-            lines.append(f"- {r['date']} ({days} days to go): {r['name']} [{r['priority']}] {r['sport']}{dist}{goal}")
+            start = f", start {r['start_time']}" if r.get("start_time") else ""
+            lines.append(f"- {r['date']} ({days} days to go): {r['name']} [{r['priority']}] {r['sport']}{dist}{goal}{start}")
         return "\n".join(lines)
 
     def store_races(self, new: list[dict]) -> list[dict]:
@@ -871,6 +872,8 @@ class Staff:
             old = next((i for i in items if i["date"] == r["date"] and i["name"].lower() == r["name"].lower()), None)
             if old:
                 event_id = old.get("event_id")
+                if not (r.get("start_time") or "").strip() and old.get("start_time"):
+                    r = {**r, "start_time": old["start_time"]}  # a start time once told isn't forgotten
                 old.update(r)
                 old["event_id"] = event_id
                 old["dirty"] = bool(event_id)
@@ -879,6 +882,74 @@ class Staff:
         items.sort(key=lambda r: r["date"])
         self.store.set("races", items)
         return items
+
+    def race_today(self, today: date) -> dict | None:
+        """Today's race, if there is one (the most important one when there are more)."""
+        items = [r for r in self.races() if r["date"] == today.isoformat()]
+        return sorted(items, key=lambda r: r.get("priority", "B"))[0] if items else None
+
+    async def find_race_today(self, today: date) -> dict | None:
+        """Today's race: one of the races the staff knows, or else one in the intervals.icu calendar (which is then
+        remembered, start time included when the calendar has one)."""
+        race = self.race_today(today)
+        if race:
+            return race
+        try:
+            events = await self.iv.events(today.isoformat(), today.isoformat())
+        except Exception:
+            return None
+        ev = next((e for e in events if str(e.get("category", "")).startswith("RACE")), None)
+        if not ev:
+            return None
+        clock = str(ev.get("start_date_local") or "")[11:16]
+        sport = {v: k for k, v in self.RACE_TYPE.items() if k != "Other"}.get(ev.get("type"), "Other")
+        self.store_races([{"date": today.isoformat(), "name": str(ev.get("name") or "Race").lstrip("🏁 ").strip(),
+                           "sport": sport, "distance_km": None,
+                           "priority": str(ev.get("category"))[-1] if str(ev.get("category"))[-1] in "ABC" else "B",
+                           "goal": "", "start_time": "" if clock in ("", "00:00") else clock,
+                           "notes": ev.get("description") or ""}])
+        race = self.race_today(today)
+        if race:
+            race["event_id"], race["dirty"] = str(ev.get("id")), False
+            self.store.set("races", [race if (r["date"], r["name"]) == (race["date"], race["name"]) else r
+                                     for r in self.races()])
+        return race
+
+    def set_race_start(self, race: dict, start: str) -> None:
+        items = self.races()
+        for r in items:
+            if r["date"] == race["date"] and r["name"] == race["name"]:
+                r["start_time"] = race["start_time"] = start
+        self.store.set("races", items)
+
+    @staticmethod
+    def clock(text: str) -> str:
+        """'15:15', '15.15' or '9:30' as HH:MM; empty when it isn't a time."""
+        m = re.search(r"\b([01]?\d|2[0-3])[:.]([0-5]\d)\b", text or "")
+        return f"{int(m.group(1)):02d}:{m.group(2)}" if m else ""
+
+    async def race_day_message(self, today: date, race: dict, answer: str = "") -> tuple[str, str]:
+        """The race-day morning message: the day's plan around the start time, or (when the start time is nowhere to be
+        found, not even in what the athlete said lately) one question for it. Returns (start time or "", message)."""
+        try:
+            wellness = summarize_wellness(await self.iv.wellness((today - timedelta(days=3)).isoformat(),
+                                                                 today.isoformat()))
+        except Exception:
+            wellness = "(not available)"
+        planned = [{"name": w["name"], "sport": w["sport"], "duration_min": w["duration_min"]}
+                   for w in self.store.scheduled_on(today.isoformat())]
+        task = prompts.RACE_DAY_TASK.format(
+            language=self.language, race=json.dumps(race, ensure_ascii=False, default=str),
+            planned=json.dumps(planned, ensure_ascii=False) if planned else self.t("none"),
+            wellness=json.dumps(wellness, ensure_ascii=False, default=str),
+            conversation=self.transcript(hours=96, limit=40),
+            answer=f"\nThe athlete just answered your question about the start time: {answer}\n" if answer else "")
+        result = await self.llm.json(self.system(), [{"role": "user", "content": task}], prompts.RACE_DAY_SCHEMA,
+                                     effort="medium", max_tokens=3000)
+        start = self.clock(result.get("start_time", "")) or race.get("start_time") or ""
+        if start and start != race.get("start_time"):
+            self.set_race_start(race, start)
+        return start, (result.get("message") or "").strip()
 
     async def parse_races(self, text: str, today: date) -> list[dict]:
         task = prompts.RACES_TASK.format(today=today.isoformat(), language=self.language, text=text)

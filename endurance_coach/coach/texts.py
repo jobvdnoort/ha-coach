@@ -168,6 +168,10 @@ NL = {
         "📅 Vandaag plant de staf je komende week: na je lange training, of anders om {time}. Wil je het nu al? Tik op "
         "de knop, of vertel me eerst waar ik rekening mee moet houden (een wedstrijd, drukke dagen, een reis).",
     "📅 Plan the coming week now": "📅 Plan komende week nu",
+    "🔁 This morning's message again, now with your race in mind:":
+        "🔁 Het bericht van vanochtend nog een keer, nu met je wedstrijd in gedachten:",
+    "What time do you start today? Then I'll make your plan for the day around it 🏁":
+        "Hoe laat start je vandaag? Dan maak ik je dagplan daaromheen 🏁",
     "⚠️ The plan came back without any sessions, so nothing went into your calendar. Please ask again (for example "
     "\"plan next week\"); if it keeps happening, the app log shows why.":
         "⚠️ Het plan kwam terug zonder trainingen, dus er is niets in je kalender gezet. Vraag het nog een keer "

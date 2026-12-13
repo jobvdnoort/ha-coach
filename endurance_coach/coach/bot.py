@@ -52,6 +52,7 @@ MENU_COMMANDS = [("goals", "Your goals and progress: races, weight, getting fitt
                  ("help", "All commands explained")]
 CHECKIN_TIMEOUT_H = 24
 QUIET_HOURS = (22, 8)  # no reminders between 22:00 and 08:00
+RACE_DONE_H = 3  # on race day the coming week is planned no sooner than this many hours after the start
 # Home Assistant app notifications: not while the athlete is in the chat, and not one per message of a meeting.
 ACTIVE_S = 120  # wrote or tapped something this recently: they're in the conversation
 VIEWING_S = 20  # the panel was open in front of them this recently
@@ -366,6 +367,7 @@ class CoachBot:
             self.spawn(self.sync_goal_calendar())
             self.spawn(self.redo_morning_advice())
             self.spawn(self.repair_checkin_logs())
+            self.spawn(self.redo_race_day_morning())
         if not self.store.get("greeted"):
             self.store.set("greeted", True)
             await self.send(self.bot, self.t("👋 Your coaching staff is online.") + "\n\n" + self.t.help)
@@ -481,6 +483,65 @@ class CoachBot:
         except Exception:
             log.exception("Repairing the coach logs failed")
 
+    async def redo_race_day_morning(self) -> None:
+        """Once after the update to 1.4.11: on race day this morning's 'plan the coming week?' becomes the race-day
+        message (the plan for today, or one question for the start time)."""
+        if self.store.get("race_day_redone"):
+            return
+        self.store.set("race_day_redone", True)
+        today = self.today()
+        now = datetime.now(self.tz)
+        h, m = (int(x) for x in self.cfg.morning_time.split(":")[:2])
+        if (now.hour, now.minute) < (h, m) or self.store.get("race_day_briefed") == today.isoformat():
+            return  # the morning round still comes today, or already gave the race-day message
+        try:
+            race = await self.staff.find_race_today(today)
+            if not race or self.race_started(race):
+                return
+            await self.race_day_morning(self.bot, race, again=True)
+        except Exception:
+            log.exception("Redoing the race-day morning failed")
+
+    def race_started(self, race: dict, hours: float = 0) -> bool:
+        """True once the race's start time (plus some hours) has passed; False when the start time isn't known."""
+        start = race.get("start_time") or ""
+        if not start:
+            return False
+        h, m = (int(x) for x in start.split(":")[:2])
+        now = datetime.now(self.tz)
+        return now >= now.replace(hour=h, minute=m, second=0, microsecond=0) + timedelta(hours=hours)
+
+    async def race_day_morning(self, bot, race: dict, again: bool = False) -> None:
+        """Race day: no 'plan the coming week?' but the plan for today, built around the start time. Only when the
+        start time is nowhere to be found the coach asks for it, once. The coming week is planned in the evening."""
+        if self.staff.intake_active() or self.reviewing():
+            return
+        today = self.today()
+        self.store.set("race_day_briefed", today.isoformat())
+        start, message = await self.staff.race_day_message(today, race)
+        if not message:
+            return
+        if again:
+            message = self.t("🔁 This morning's message again, now with your race in mind:") + "\n\n" + message
+        self.store.add_chat("assistant", message)  # so the answer to it is understood
+        await self.send(bot, message)
+        if not start:
+            self.open_question("race_start", race=race["date"])
+
+    async def race_start_answer(self, bot, text: str) -> bool:
+        """The answer to 'what time do you start?': the race-day plan follows. False when it held no start time
+        (then it's an ordinary chat message)."""
+        today = self.today()
+        race = self.staff.race_today(today)
+        if not race:
+            return False
+        start, message = await self.staff.race_day_message(today, race, answer=text)
+        if not start or not message:
+            return False
+        self.store.add_chat("assistant", message)
+        await self.send(bot, message)
+        return True
+
     async def morning_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         """Moves unfinished flexible sessions forward and gives go/skip advice for optional sessions."""
         today = self.today()
@@ -505,12 +566,15 @@ class CoachBot:
             await self.send(ctx.bot, text)
         await self.sync_goal_calendar()
         try:
-            if self.cfg.meeting_weekdays and today.weekday() == self.cfg.meeting_weekdays[-1]:
+            race = await self.staff.find_race_today(today)
+            if race:  # race day: the plan for today first; the coming week is planned this evening
+                await self.race_day_morning(ctx.bot, race)
+            elif self.cfg.meeting_weekdays and today.weekday() == self.cfg.meeting_weekdays[-1]:
                 await self.offer_weekend_plan(ctx.bot)
             elif today.weekday() == self.fallback_weekday():
                 await self.check_week_planned(ctx.bot)
         except Exception:
-            log.exception("Checking for the week's plan failed")
+            log.exception("Checking for the week's plan (or race day) failed")
         try:  # a week without a staff meeting still gets its diary entry
             yesterday = today - timedelta(days=1)
             if today.weekday() == 0 and self.store.latest_plan():
@@ -788,6 +852,8 @@ class CoachBot:
             self.store.delete("open_question")
         elif not q["reminded"] and now - q["ts"] > hours * 3600:
             text = (self.t("Still curious about the missed session. All good with you?") if q["kind"] == "missed"
+                    else self.t("What time do you start today? Then I'll make your plan for the day around it 🏁")
+                    if q["kind"] == "race_start"
                     else self.t("Curious how you're doing 🙂 Got a moment to let me know?"))
             q["reminded"] = True
             self.store.set("open_question", q)
@@ -894,7 +960,8 @@ class CoachBot:
         started = (row["start_local"] or "")[:10]
         if (today.weekday() in self.cfg.meeting_weekdays and started == today.isoformat()
                 and (row["moving_time"] or 0) >= await self.long_session_minutes(today) * 60
-                and not self.store.meeting_held(week_key(today)) and not self.coming_plan(today)):
+                and not self.store.meeting_held(week_key(today)) and not self.coming_plan(today)
+                and not self.staff.race_today(today)):  # after a race: the coming week is planned in the evening
             await self.run_meeting(bot, "Great work on the long session! 💪 The staff is meeting now, "
                                         "the review and plan follow in a few minutes.")
 
@@ -927,8 +994,21 @@ class CoachBot:
         today = self.today()
         if self.coming_plan(today):
             return  # the weekend meeting (or a plan asked for in the chat) already covers the coming days
+        race = self.staff.race_today(today)
+        if race and race.get("start_time") and not self.race_started(race, hours=RACE_DONE_H):
+            # A late race: the coming week is planned a few hours after the start, not during the race.
+            h, m = (int(x) for x in race["start_time"].split(":")[:2])
+            now = datetime.now(self.tz)
+            ready = now.replace(hour=h, minute=m, second=0, microsecond=0) + timedelta(hours=RACE_DONE_H)
+            if ready.date() == now.date() and ready.hour < QUIET_HOURS[0]:
+                self.spawn(self._meeting_at(ready))
+            return  # otherwise the morning after takes care of it
         if today.weekday() in self.cfg.meeting_weekdays or not self.store.meeting_held(week_key(today)):
             await self.run_meeting(ctx.bot, "🗓️ Time for the weekly staff meeting. Review and plan follow in a few minutes.")
+
+    async def _meeting_at(self, when: datetime) -> None:
+        await asyncio.sleep(max(0.0, (when - datetime.now(self.tz)).total_seconds()))
+        await self.fallback_meeting_job(self.ctx())
 
     def coming_plan(self, today: date):
         """A plan (draft or written) for the coming days: from tomorrow at least five days on."""
@@ -1392,6 +1472,7 @@ class CoachBot:
 
     async def handle_text(self, text: str, ctx) -> None:
         bot = ctx.bot
+        question = self.store.get("open_question") or {}
         self.store.delete("open_question")  # the athlete answered
         await self.typing(bot)
         try:
@@ -1438,6 +1519,12 @@ class CoachBot:
                 if done:
                     await self.after_checkin(bot, pending)
                 return
+
+            if question.get("kind") == "race_start" and question.get("race") == self.today().isoformat():
+                self.store.add_chat("user", text)
+                if await self.race_start_answer(bot, text):
+                    return
+                self.store.delete_last_chat("user")  # staff.chat saves it itself
 
             result = await self.staff.chat(text, self.today())
             await self.send(bot, result["reply"])

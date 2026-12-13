@@ -186,6 +186,7 @@ Sports are modules: swim, bike, run and strength now; others (e.g. Hyrox) can be
 - **Changing a plan**: always possible, also when it's already in your calendar. Just say it ("no Wednesday this week"), use `/change <what>`, or tap **✏️ Change this plan**. On approval the old sessions from today on are replaced; past days stay.
 - **Planning a later week**: say "plan next week", "the week after" or "plan 14 to 20 December" (up to two weeks, at most eight weeks ahead). The staff makes a separate plan for those days, with approve buttons; your current week stays as it is.
 - **No plan yet?** On the morning of the last meeting day (Sunday by default) the coach offers to plan the coming week right away, so you can also say what to take into account. Without a long session the meeting starts that evening at the meeting time. Is there still no plan for this week on Monday morning (or is it waiting for your approval), the coach gets in touch.
+- **Race day**: on the morning of a race you get the plan for the day instead of "plan the coming week?": meals and snack with times, warm-up, pacing for your goal and afterwards, built around the start time. The coach only asks for the start time when it isn't in the race data or in what you told lately, and asks it once. The coming week is planned in the evening, at least three hours after the start, not right after your race.
 
 <img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/plan.png" alt="Going through next week's plan, session by session" width="360">
 
