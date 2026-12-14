@@ -339,3 +339,14 @@ def test_diary_texts_are_translated():
              and getattr(n.func, "attr", "") == "t" and n.args and isinstance(n.args[0], ast.Constant)}
     found |= set(staff_module.Staff.REFLECTION_TITLES.values())
     assert sorted(x for x in found if x not in texts.NL) == []
+
+
+def test_a_race_reflection_builds_on_what_was_already_said(c):
+    """The morning after the race the reflection asked again how it felt and why the gel was skipped, although the
+    athlete had told it in the chat the evening before. Now it gets that conversation."""
+    c.staff.store_races([race("2026-11-29", "Zevenheuvelenloop")])
+    c.store.add_chat("user", "Chiptijd 1:12:45! Niet gegeten of gedronken onderweg, km 15 op het tandvlees.")
+    c.staff.llm.answers[prompts.REFLECT_SCHEMA] = {"message": "m", "diary": "d", "lessons": []}
+    run(c.staff.reflect(TODAY, c.staff.due_reflection(TODAY)))
+    task = c.staff.llm.calls[-1][1]
+    assert "Niet gegeten of gedronken onderweg" in task and "never ask what they already answered" in task

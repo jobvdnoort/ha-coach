@@ -522,7 +522,10 @@ class Staff:
             "how_it_went": (checkins.get(str(a.get("id"))) or {}).get("how_it_went"),
         }.items() if v not in (None, "", 0)} for a in acts][-80:]
         diary = "\n".join(self._diary_line(e) for e in self.store.diary_entries(since=since)) or "(empty)"
-        task = prompts.REFLECT_TASK.format(
+        # The race (or whatever it is) was often already discussed: the check-in, the meeting. Build on that.
+        start = date.fromisoformat(due["day"]) if due.get("day") else today - timedelta(days=2)
+        talk_since = datetime.combine(start, datetime.min.time(), self.now().tzinfo).timestamp()
+        task = prompts.REFLECT_TASK.format(talk=self.transcript(since=talk_since, limit=40),
             today=today.isoformat(), what=prompts.REFLECTIONS[due["kind"]].format(topic=due["topic"]),
             rules=prompts.DIARY_RULES.format(language=self.language), language=self.language,
             data=json.dumps(data, ensure_ascii=False), diary=diary)

@@ -529,3 +529,20 @@ def test_a_plan_without_any_session_is_not_called_written(coach):  # noqa: F811
     asyncio.run(coach.deliver_plan(coach.bot, pid))
     assert coach.store.plan(pid)["status"] == "discarded"
     assert "niets" in coach.bot.sent[-1][0] or "nothing" in coach.bot.sent[-1][0]
+
+
+def test_the_end_of_the_review_names_what_is_in_the_calendar(coach):  # noqa: F811
+    """'3 sessions in your calendar' after discussing 4 was confusing: the fixed one was counted, the skipped ones
+    weren't named. Now the athlete sees what's in, with the fixed one marked, and what was left out."""
+    coach.cfg.plan_review = "one_by_one"
+    _, new = setup(coach)
+    asyncio.run(coach.deliver_plan(coach.bot, new))
+    assert any(m["content"] == "Report" for m in coach.store.recent_chat(10))  # the chat knows the meeting's review
+    asyncio.run(coach.approve_current(coach.bot))  # Easy 50 min
+    asyncio.run(coach.skip_current(coach.bot))  # Bike 60
+    asyncio.run(coach.approve_current(coach.bot))  # Next week run
+    done = next(m for m, _ in reversed(coach.bot.sent) if "Bike 60" in m).strip()
+    head, _, rest = done.partition("\n\n")
+    assert "Easy 50 min" in head and "Next week run" in head and "Colleague run" in head
+    assert "Bike 60" in rest and "Bike 60" not in head
+    assert done in [m["content"] for m in coach.store.recent_chat(5)]  # the coach knows what's in and what isn't

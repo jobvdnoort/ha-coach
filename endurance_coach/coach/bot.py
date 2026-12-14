@@ -1085,10 +1085,13 @@ class CoachBot:
         return bool(r) and time.time() - r.get("ts", 0) < 6 * 3600
 
     async def deliver_plan(self, bot, plan_id: int) -> None:
+        plan = self.store.plan(plan_id)
+        report = ((plan["report"] if plan else "") or "").strip()
+        if report:  # so the chat and the reflection know what the staff already said about the week (and the race)
+            self.store.add_chat("assistant", report)
         if self.cfg.plan_review != "one_by_one":
             await self.send_plan(bot, plan_id, with_report=True)
             return
-        plan = self.store.plan(plan_id)
         await self.send(bot, plan["report"], InlineKeyboardMarkup(
             [[InlineKeyboardButton(self.t("🗒️ Staff notes"), callback_data=f"n:{plan_id}")]]))
         # Fixed sessions don't need discussing: they go straight into the calendar.
@@ -1179,11 +1182,26 @@ class CoachBot:
         ws = self.store.workouts(r["plan_id"])
         n = len([w for w in ws if w["event_id"]])
         self.store.set_plan_status(r["plan_id"], "written" if n else "discarded")
-        await self.send(bot, self.t("✅ Done: {n} sessions are in your calendar. Have a good training week!", n=n),
-                        self.plan_markup(r["plan_id"]))
+        text = self.review_summary(ws) if n else self.t("✅ Done: nothing new went into your calendar.")
+        self.store.add_chat("assistant", text)  # so the coach knows what's in the calendar and what was skipped
+        await self.send(bot, text, self.plan_markup(r["plan_id"]))
         if any(w["event_id"] and not w["fixed"] for w in ws):
             # Only when new sessions went in: a plan that was skipped entirely replaces nothing.
             await self.offer_leftovers(bot, r["plan_id"])
+
+    def review_summary(self, ws) -> str:
+        """What's in the calendar after going through the plan, by name: the fixed sessions (never discussed) apart,
+        and what was left out. A bare count ('3 sessions') didn't match the 4 discussed ones."""
+        def line(w) -> str:
+            return f"• {self.t.day(w['date'])} {SPORT_EMOJI.get(w['sport'], '💪')} {w['name']} · {w['duration_min']} min"
+        lines = [self.t("✅ Done, this is in your calendar:")]
+        lines += [line(w) + (f" ({self.t('fixed')})" if w["fixed"] else "")
+                  for w in sorted((w for w in ws if w["event_id"]), key=lambda w: w["date"])]
+        skipped = [w for w in ws if not w["event_id"] and not w["fixed"]]
+        if skipped:
+            lines += ["", self.t("Not scheduled:")] + [line(w) for w in skipped]
+        lines += ["", self.t("Have a good training week!")]
+        return "\n".join(lines)
 
     async def offer_leftovers(self, bot, plan_id: int) -> None:
         """Sessions of an earlier plan that the new one didn't replace stay, unless the athlete says remove them."""

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.12
+- **Fix: the look back after a race asked again what you'd already told**: the reflection moment the morning after a race didn't see the chat, so it congratulated again, repeated the analysis and asked how it felt and why you skipped the gel, while you'd answered that the evening before. It now gets the conversation since the race day (your check-in, your answers and the staff meeting's review), builds on it and only asks what's still open
+- **The staff meeting's review is remembered in the chat**: what the head coach wrote about the week (and the race) is now part of the conversation, so later messages don't tell it again as news
+- **"Done: 3 sessions in your calendar" after discussing 4 was confusing**: the count included your fixed session (which isn't discussed) and didn't say what was left out. The end of the review now lists what's in your calendar by day, with the fixed session marked, and what wasn't scheduled. The coach remembers that list too
+
 ## 1.4.11
 - **Race day gets a race-day message**: on the morning of a race the coach no longer offers "plan the coming week?" (and asks if there's a race to take into account), but sends the plan for the day around the start time: meals and snack with times, warm-up, pacing for your goal and afterwards
 - **Asked once, only when needed**: the start time is taken from the race, the intervals.icu calendar or what you told the coach lately. Only when it's nowhere to be found the coach asks for it, and your answer brings the race-day plan. Races now keep a start time
