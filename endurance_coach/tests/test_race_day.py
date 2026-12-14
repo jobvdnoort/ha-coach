@@ -121,6 +121,7 @@ def test_start_time_is_kept_when_the_race_is_updated(c):
 
 def test_race_morning_once_more_after_the_update(c):
     c.cfg.morning_time = "00:00"
+    at(c, 9)
     run(c.redo_race_day_morning())
     run(c.redo_race_day_morning())
     assert sum("🔁" in t for t in texts(c)) == 1
@@ -135,3 +136,27 @@ def test_race_from_the_calendar_is_found(c):
     c.iv.events = events
     race = run(c.staff.find_race_today(TODAY))
     assert race["name"] == "Kerstcross" and race["start_time"] == "15:15" and race["event_id"] == "77"
+
+
+def at(c, hour):
+    from datetime import datetime
+    c.local_now = lambda: datetime(TODAY.year, TODAY.month, TODAY.day, hour, 0, tzinfo=c.tz)
+
+
+def test_no_race_day_message_again_in_the_evening_after_the_race(c):
+    """Updating in the evening sent 'this morning's message again… what time do you start?' for a race that was
+    already run. Not after the race hours, and not when today's run is already in."""
+    c.cfg.morning_time = "07:00"
+    at(c, 19)
+    run(c.redo_race_day_morning())
+    assert not any("🔁" in t for t in texts(c))
+
+
+def test_no_race_day_message_again_when_the_race_is_in(c):
+    async def ran(oldest, newest):
+        return [{"id": 1, "type": "Run", "start_date_local": f"{TODAY}T11:00:00"}]
+    c.cfg.morning_time = "07:00"
+    c.iv.activities = ran
+    at(c, 13)
+    run(c.redo_race_day_morning())
+    assert not any("🔁" in t for t in texts(c))

@@ -483,6 +483,11 @@ class CoachBot:
         except Exception:
             log.exception("Repairing the coach logs failed")
 
+    RACE_REDO_UNTIL = 15  # after this hour a race-day plan for today no longer helps
+
+    def local_now(self) -> datetime:
+        return datetime.now(self.tz)
+
     async def redo_race_day_morning(self) -> None:
         """Once after the update to 1.4.11: on race day this morning's 'plan the coming week?' becomes the race-day
         message (the plan for today, or one question for the start time)."""
@@ -490,14 +495,16 @@ class CoachBot:
             return
         self.store.set("race_day_redone", True)
         today = self.today()
-        now = datetime.now(self.tz)
+        now = self.local_now()
         h, m = (int(x) for x in self.cfg.morning_time.split(":")[:2])
         if (now.hour, now.minute) < (h, m) or self.store.get("race_day_briefed") == today.isoformat():
             return  # the morning round still comes today, or already gave the race-day message
         try:
             race = await self.staff.find_race_today(today)
-            if not race or self.race_started(race):
-                return
+            if not race or self.race_started(race) or now.hour >= self.RACE_REDO_UNTIL:
+                return  # the race is (likely) over: no plan for the day and no 'what time do you start?' any more
+            if SPORT_GROUP.get(race.get("sport") or "Run", race.get("sport")) in await self.staff.done_today(today):
+                return  # already run (the start time wasn't known)
             await self.race_day_morning(self.bot, race, again=True)
         except Exception:
             log.exception("Redoing the race-day morning failed")
@@ -1207,7 +1214,7 @@ class CoachBot:
         """Sessions of an earlier plan that the new one didn't replace stay, unless the athlete says remove them."""
         plan = self.store.plan(plan_id)
         await self.staff.sync_calendar(self.today(), date.fromisoformat(plan["end_date"]))
-        rows = self.staff.leftovers(plan_id, self.today())
+        rows = await self.staff.open_leftovers(plan_id, self.today())
         if not rows:
             return
         lines = [self.t("These sessions from your previous plan are still in your calendar:")]
@@ -1355,7 +1362,7 @@ class CoachBot:
             if kind == "y":
                 await self.send(bot, self.t("👍 They stay in your calendar."))
                 return
-            n = len(self.staff.leftovers(int(arg), self.today()))
+            n = len(await self.staff.open_leftovers(int(arg), self.today()))
             errors = await self.staff.remove_leftovers(int(arg), self.today())
             msg = self.t("🗑️ Removed. Changed your mind? /restore puts them back.") if n else self.t("Nothing left to remove.")
             if errors:

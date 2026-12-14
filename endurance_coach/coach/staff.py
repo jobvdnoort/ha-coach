@@ -1541,8 +1541,7 @@ class Staff:
         errors = []
         if not rows:
             return errors
-        done_today = {SPORT_GROUP.get(a.get("type", ""), a.get("type"))
-                      for a in await self.iv.activities(today.isoformat(), today.isoformat())}
+        done_today = await self.done_today(today)
         for w in rows:
             if w["date"] == today.isoformat() and SPORT_GROUP.get(w["sport"], w["sport"]) in done_today:
                 continue  # already trained today: keep it as the record
@@ -1566,6 +1565,20 @@ class Staff:
         leaves the calendar. Nothing else is ever removed without the athlete asking."""
         rows = [o for o in self._old_versions(plan_id, today, w["date"], w["sport"]) if not self._still_fixed(o)]
         return await self._remove(rows, plan_id, today)
+
+    async def done_today(self, today: date) -> set:
+        """The sport groups the athlete already trained today (from intervals.icu)."""
+        return {SPORT_GROUP.get(a.get("type", ""), a.get("type"))
+                for a in await self.iv.activities(today.isoformat(), today.isoformat())}
+
+    async def open_leftovers(self, plan_id: int, today: date) -> list:
+        """The leftovers worth asking about: not today's session that's already done (e.g. the race run this
+        afternoon). Removing those never happens anyway (see _remove), so offering them only confuses."""
+        rows = self.leftovers(plan_id, today)
+        if not any(w["date"] == today.isoformat() for w in rows):
+            return rows
+        done = await self.done_today(today)
+        return [w for w in rows if not (w["date"] == today.isoformat() and SPORT_GROUP.get(w["sport"], w["sport"]) in done)]
 
     async def remove_leftovers(self, plan_id: int, today: date) -> list[str]:
         """Only when the athlete taps 'remove': the remaining earlier-version workouts in this plan's days."""
