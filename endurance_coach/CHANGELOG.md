@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.13
+- **Fix: "this morning's message again… what time do you start?" in the evening after the race**: the once-after-the-update race-day message also came when the add-on was updated in the evening and the start time wasn't known. It no longer comes after 15:00, nor when today's run is already in
+- **Fix: today's race offered for removal**: after planning on race day, "these sessions from your previous plan are still in your calendar" listed the race you'd just run. A session of today that's already done isn't offered any more (removing it never happened anyway)
+- **The coach no longer promises a new plan it doesn't send**: it only says an adjusted version is coming when it actually asks for one, and it doesn't hand your own request back as its proposal ("I propose: max 15 min on run days…") but adds what it brings as a coach
+- **No questions about a planned session on a day that's over** in the reply after a check-in
+
 ## 1.4.12
 - **Fix: the look back after a race asked again what you'd already told**: the reflection moment the morning after a race didn't see the chat, so it congratulated again, repeated the analysis and asked how it felt and why you skipped the gel, while you'd answered that the evening before. It now gets the conversation since the race day (your check-in, your answers and the staff meeting's review), builds on it and only asks what's still open
 - **The staff meeting's review is remembered in the chat**: what the head coach wrote about the week (and the race) is now part of the conversation, so later messages don't tell it again as news

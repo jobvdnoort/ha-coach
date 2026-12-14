@@ -546,3 +546,19 @@ def test_the_end_of_the_review_names_what_is_in_the_calendar(coach):  # noqa: F8
     assert "Easy 50 min" in head and "Next week run" in head and "Colleague run" in head
     assert "Bike 60" in rest and "Bike 60" not in head
     assert done in [m["content"] for m in coach.store.recent_chat(5)]  # the coach knows what's in and what isn't
+
+
+def test_todays_session_that_is_already_done_is_not_offered_for_removal(coach):  # noqa: F811
+    """Planning in the evening after the race offered 'Bruggenloop (today) is still in your calendar, remove it?'."""
+    coach.iv = coach.staff.iv = FakeIntervals()
+    coach.today = coach.staff.today = lambda: TODAY
+    old = coach.store.create_plan("2026-11-25", "2026-12-01", "r", "f", "{}", {}, [wk("2026-12-01", "Run", "Race")])
+    asyncio.run(coach.staff.write_workout(coach.store.workouts(old)[0]))
+    new = coach.store.create_plan("2026-12-01", "2026-12-07", "r", "f", "{}", {}, [wk("2026-12-03", "Run", "Easy")])
+    assert [w["name"] for w in coach.staff.leftovers(new, TODAY)] == ["Race"]
+    assert [w["name"] for w in asyncio.run(coach.staff.open_leftovers(new, TODAY))] == ["Race"]  # not run yet
+
+    async def ran(oldest, newest):
+        return [{"type": "Run", "start_date_local": "2026-12-01T15:00:00"}]
+    coach.iv.activities = ran
+    assert asyncio.run(coach.staff.open_leftovers(new, TODAY)) == []
