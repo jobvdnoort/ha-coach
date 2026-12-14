@@ -1239,7 +1239,7 @@ WEEK_DIARY_SCHEMA = {
 REFLECTIONS = {
     "race": """The athlete raced {topic}. First a short debrief with the athlete: congratulate or support them in one
 sentence, give your own first look at the race from the data (pacing per km or block, how it ended), and ask 2-3 short
-questions: how it felt, pacing, fuelling, what they'd do differently. Then look back at the build-up to this race
+questions: how it felt, pacing, fuelling, what they'd do differently. Only what the chat below hasn't covered yet. Then look back at the build-up to this race
 (the diary since the previous race or the last 12 weeks): what worked and what didn't, against the goal.""",
     "goal": """The athlete's goal {topic} reached its date or was marked as reached. Look back: was it reached, how did
 the numbers move from the start measurement, what helped and what held it back. Ask what they think of it and what
@@ -1261,6 +1261,15 @@ REFLECT_TASK = """You are the head coach. Time for a reflection moment with the 
 {what}
 
 {rules}
+
+What was already said in the chat (with day and time; the check-in after the session, the staff meeting's review and
+the athlete's answers are in here):
+{talk}
+
+This moment builds on that conversation; it doesn't start it again. Don't congratulate again at length, don't repeat
+the analysis or numbers the athlete already got, and never ask what they already answered (how it felt, what they ate
+or drank, why they skipped something they explained). Ask only what is still open, and go deeper on what they said.
+When almost everything has been said, keep it to the look back on the build-up and one question.
 
 message: what you send the athlete now, in {language} in a messaging app: personal, warm and direct, short (4-8
 sentences), no headings; it may contain a few short lines with numbers. End with your question(s).

@@ -228,8 +228,10 @@ NL = {
     "✅ OK": "✅ Akkoord",
     "⏭️ Don't schedule": "⏭️ Niet inplannen",
     "✅ The rest is fine too": "✅ De rest ook akkoord",
-    "✅ Done: {n} sessions are in your calendar. Have a good training week!":
-        "✅ Klaar: {n} trainingen staan in je kalender. Fijne trainingsweek!",
+    "✅ Done: nothing new went into your calendar.": "✅ Klaar: er is niets nieuws in je kalender gezet.",
+    "✅ Done, this is in your calendar:": "✅ Klaar, dit staat in je kalender:",
+    "Not scheduled:": "Niet ingepland:",
+    "Have a good training week!": "Fijne trainingsweek!",
     "Just checking in about your training of today 🙂 How did it go?": "Nog even over je training van vandaag 🙂 Hoe ging het?",
     "Just checking in about your training of {day} 🙂 How did it go?": "Nog even over je training van {day} 🙂 Hoe ging het?",
     "Still curious about the missed session. All good with you?": "Nog even over de gemiste training: alles goed met je?",
