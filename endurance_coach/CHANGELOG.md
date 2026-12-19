@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1
+- **Fix: a coach's advice came in two versions**: some models (Mistral in particular) wrote a note for the head coach and a text for you in one message, in telegram style. A consulted coach now writes one message, to you, in normal sentences
+- **A stricter coach when you ask for it**: when you ask for a tougher coach (or your profile says so), the coach says plainly when a session was too hard or skipped, holds you to the plan and rest days, and names the consequence for your goal. Without that request nothing changes
+- **No more "let's look at your workout later"**: once a session has been checked in on, the coach gives its view right away instead of promising a review
+
 ## 1.5.0
 - **Plan several weeks at once** ⭐: "plan the coming four weeks" in the chat, the new **🗓️ Plan the next 4 weeks** button in the Sunday message (and in the Monday message when there's no plan yet), or `/meeting 4` (2 to 5 weeks works too). Up to now a plan was one week, at most two
 - **A block, not four weeks in a row**: the head coach first outlines the whole block, working back from your races and goals: what comes first (the biggest limiter or the base for what follows), which weeks build, where a lighter week or a taper belongs, how a race inside the period fits (taper before, recovery after). Then every week is written out from that outline, all weeks at the same time, so the answers stay as short and reliable as a one-week plan. The staff reports (sports scientist, sport coaches, nutrition…) are written for the whole block
