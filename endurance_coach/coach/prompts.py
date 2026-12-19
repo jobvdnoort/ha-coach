@@ -380,16 +380,18 @@ FIXED_SESSION = {
     "additionalProperties": False,
 }
 
-HEAD_COACH_TASK = """You are the head coach. Below are the data pack and the reports from your staff.
-Write the weekly review for the athlete and the training plan for {start} ({start_day}) up to and including {end} ({end_day}).
-
-Rules for the plan:
-- Respect the athlete's availability, fixed days and goals from the profile.
+PLAN_RULES = """- Respect the athlete's availability, fixed days and goals from the profile.
 - Do not duplicate anything that is already on the calendar in the plan window (see already_on_calendar_in_plan_window).
 - Resolve disagreements between coaches and say briefly how you resolved them.
 - Leave rest days out of the workouts list (mention them in the review).
 - sport must be one of: {sports}. A brick is two workouts on the same date.
-- Include fuelling advice from the nutrition coach in the purpose of long or hard sessions.
+- Include fuelling advice from the nutrition coach in the purpose of long or hard sessions."""
+
+HEAD_COACH_TASK = """You are the head coach. Below are the data pack and the reports from your staff.
+Write the weekly review for the athlete and the training plan for {start} ({start_day}) up to and including {end} ({end_day}).
+
+Rules for the plan:
+{plan_rules}
 
 {slots}
 
@@ -403,6 +405,96 @@ The review ("report") is plain text for a Telegram message (no markdown tables, 
 Max 350 words.
 
 memory_notes: short notes (max 80 words) the staff should remember next week, e.g. agreements with the athlete, niggles to watch, fuelling experiments."""
+
+MULTI_WEEK_NOTE = """This meeting plans {weeks} weeks in one go: {start} up to and including {end}, not one week. Give your
+input for the whole period: what to do first and why, how the weeks build on each other, and where a lighter week or
+other sessions belong (races, busy or festive days, trips). Say what changes from week to week instead of describing every
+week in full. You may use about 30% more words than usual."""
+
+OUTLINE_TASK = """You are the head coach. Below are the data pack and the reports from your staff. The athlete wants the next
+{weeks} weeks planned in one go: {start} ({start_day}) up to and including {end} ({end_day}). First make the outline of the whole
+block; the sessions of each week are written out in the next step, exactly as you outline them.
+
+The weeks of the block (give "weeks" in this order, one item per week, with these dates):
+{week_list}
+
+Plan the block like a coach:
+- Look at the upcoming races and goals (days to go, priority) and work back from them: what has to come first, which weeks
+  build, where a lighter week or a taper belongs, how a race inside the period fits (taper before it, recovery after it)
+  and where the block should leave the athlete. Say in the report why the weeks are in this order.
+- Train first what the goals need first: the biggest limiter or the base for what follows, as the reports and data show.
+  Keep what is working. Evolve gradually.
+- Start from what the athlete really did in the last weeks (weekly_totals_last_6_weeks), not from what was planned. Step the
+  load up in small, sensible steps (roughly 5-10% a week), and give a lighter week after two or three building weeks, or
+  sooner when the data or the logbook say so (fatigue, illness, a niggle, a dip).
+- Take the athlete's agenda into account: availability and fixed sessions from the profile, active items in the logbook
+  (injury, illness, absences with an end date, busy periods), what they told you recently, and what is already on the
+  calendar in this period (races, events, notes).
+- Public holidays and festive days in this period (for the athlete's country, judging by their language and profile, e.g.
+  Christmas, New Year's Eve and Day, Easter, King's Day) and the athlete's parties, trips and busy days with a date: plan
+  around them. Never put a key session on a day that is clearly taken; make that day lighter, shorter or a rest day and
+  move the key session. When the athlete named a date, use exactly that date. Don't invent events the athlete never mentioned.
+- Respect the athlete's availability and the fixed sessions:
+{slots}
+
+For each week: "focus" (one line), "load" (build, hold, recovery, taper or race), "considerations" (the days and events
+you planned around, or empty) and "days": the week day by day, with per session the sport, minutes and what it is for,
+the long session, the rest days and any flexible or optional session. That is what the next step writes out, so be concrete
+(durations, intensity, which day).
+
+report: plain text for a Telegram message in the athlete's language (no markdown tables, no # headers, emoji are fine), max 450 words:
+1. How the last weeks went, in 2-3 sentences, and where the athlete stands now.
+2. The block: what comes first and why, and what it works towards (races, goals).
+3. One line per week: its dates, focus and load.
+4. What you took into account (holidays, events, logbook, the calendar), and end with one short question: is there anything
+   else in these weeks (a party, a trip, busy days) that you should know? Then you adjust.
+5. One line per coach with their key point.
+week_focus: one line per week, separated by line breaks ("Week 1 (20-27 Dec): ...").
+memory_notes: short notes (max 80 words) the staff should remember, e.g. agreements with the athlete, niggles to watch, what the block builds towards."""
+
+OUTLINE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "report": {"type": "string"},
+        "week_focus": {"type": "string"},
+        "weeks": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "start": {"type": "string", "description": "YYYY-MM-DD"},
+                    "end": {"type": "string", "description": "YYYY-MM-DD"},
+                    "focus": {"type": "string"},
+                    "load": {"type": "string"},
+                    "considerations": {"type": "string"},
+                    "days": {"type": "string"},
+                },
+                "required": ["start", "end", "focus", "load", "considerations", "days"],
+                "additionalProperties": False,
+            },
+        },
+        "memory_notes": {"type": "string"},
+    },
+    "required": ["report", "week_focus", "weeks", "memory_notes"],
+    "additionalProperties": False,
+}
+
+WEEK_TASK = """You are the head coach. The athlete's next {weeks} weeks are planned as one block. This is the outline of the
+whole block, made by you:
+{outline}
+
+Now write out the sessions of week {number} of {weeks}: {start} ({start_day}) up to and including {end} ({end_day}).
+Follow the outline for this week: the same days, durations and intensity, and the progression across the weeks. Change
+only what is clearly wrong (for example a session on a day where something is already on the calendar).
+
+Rules for the plan:
+{plan_rules}
+
+{slots}
+
+{syntax}
+
+report: one or two sentences about this week. week_focus: the focus of this week on one line. memory_notes: empty."""
 
 EMPTY_PLAN_RETRY = """Your answer has no usable sessions in "workouts" ({problems}), so nothing can go into the athlete's
 calendar, while your report describes the plan. Answer again with the same report and put EVERY training session from
@@ -435,7 +527,9 @@ Recent conversation:
 Current data:
 {pack}"""
 
-HEAD_COACH_TASK = HEAD_COACH_TASK.replace("{sports}", ", ".join(roles.workout_types()))
+PLAN_RULES = PLAN_RULES.replace("{sports}", ", ".join(roles.workout_types()))
+HEAD_COACH_TASK = HEAD_COACH_TASK.replace("{plan_rules}", PLAN_RULES)
+WEEK_TASK = WEEK_TASK.replace("{plan_rules}", PLAN_RULES)
 
 CHECK_NOTE = """This is a MID-WEEK CHECK, not the weekly planning meeting. The current plan stays; nobody makes a new plan.
 Look at how this week is going so far (sessions done vs. planned, how they felt, recovery, anything the athlete shared)
@@ -743,9 +837,17 @@ words back as your proposal ("I propose: max 15 min on run days…"): confirm in
 bring to it (which exercises, when in the week, how it fits around the runs).
 Other days than the current plan: the athlete can have any period planned now, e.g. "next week", "the week after",
 "14 to 20 December", also while the current week is still running. Then set plan_start and plan_end (YYYY-MM-DD, at
-most 14 days, from today on; "next week" is the coming Monday to Sunday) and put what they want for those days in
+most 35 days, from today on; "next week" is the coming Monday to Sunday) and put what they want for those days in
 change_request (or "Plan these days as usual." when they just want a plan). The system changes the plan that already
 covers those days, or else holds the staff meeting for exactly those days, and sends the plan with approve buttons.
+Several weeks at once: "the coming four weeks", "next month", "the next three weeks" (up to five weeks) is planned as one
+block, with the weeks building on each other and the races and goals in view; the dates of "the coming four weeks" are
+under "Now". A block needs the athlete's agenda for those weeks: parties, birthdays, trips, work, days off, days they
+can't train. Look in the logbook, the profile and this conversation first. When that agenda is not known for those weeks
+and the athlete didn't say there's nothing special, ask ONE short question first ("Anything in these weeks I should
+know: parties, trips, busy days, days you can't train?"), and leave plan_start, plan_end and change_request empty. Plan as
+soon as they answer, say there's nothing, or just say to plan it: put everything they told you, with the dates, in
+change_request. Never ask this twice, and not for a single week.
 Leave plan_start and plan_end empty for a change to the current plan. When the current plan ends today, a change is
 about the coming week: set plan_start/plan_end for it. So never say a week "can't be planned yet", "can't be put in the
 calendar" or that they have to wait or ask again later.
