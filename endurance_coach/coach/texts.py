@@ -28,7 +28,7 @@ Commands
 /diary – your training diary: per week what went well and less well, comparisons with earlier sessions of the same kind, and reflections after a block, a race or a goal
 /goals – your goals and progress, or "/goals <goal>", e.g. "/goals lose 5 kg before summer" or "/goals get fitter"
 /races – your races, e.g. "/races Bruggenloop 15 km on 13 December, goal 1:15, main goal". Races and goals with a date go into your intervals.icu calendar by themselves
-/meeting – staff meeting now. Mid-week the head coach checks how your week is going (the plan stays); "/meeting new" makes a new plan anyway
+/meeting – staff meeting now. Mid-week the head coach checks how your week is going (the plan stays); "/meeting new" makes a new plan anyway; "/meeting 4" plans the next four weeks at once
 /plan – show the current plan
 /change – change the current plan, e.g. "/change easy runs a bit faster"
 /restore – put back sessions the coach removed from your calendar
@@ -60,7 +60,7 @@ Commando's
 /dagboek – je trainingsdagboek: per week wat goed ging en wat minder, vergelijkingen met eerdere trainingen van dezelfde soort, en terugblikken na een blok, een wedstrijd of een doel
 /goals – je doelen en voortgang, of "/goals <doel>", bijv. "/goals 5 kilo afvallen voor de zomer" of "/goals fitter worden"
 /races – je wedstrijden, bijv. "/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel". Wedstrijden en doelen met een datum komen vanzelf in je intervals.icu-kalender
-/meeting – de stafvergadering nu. Midden in de week checkt de hoofdcoach hoe je week gaat (je plan blijft); "/meeting nieuw" maakt toch een nieuw plan
+/meeting – de stafvergadering nu. Midden in de week checkt de hoofdcoach hoe je week gaat (je plan blijft); "/meeting nieuw" maakt toch een nieuw plan; "/meeting 4" plant de komende vier weken in één keer
 /plan – het huidige plan tonen
 /change – het huidige plan aanpassen, bijv. "/change rustige runs iets sneller"
 /restore (of /herstel) – trainingen terugzetten die de coach uit je kalender haalde
@@ -371,6 +371,20 @@ NL = {
     "Over: {title}": "Voorbij: {title}",
     "Block {title}": "Blok {title}",
     "Your reflection": "Jouw terugblik",
+    # 1.5: plan several weeks at once
+    "🗓️ The head coach is outlining your {n} weeks…": "🗓️ De hoofdcoach schetst je {n} weken…",
+    "✍️ Writing out the sessions week by week…": "✍️ De trainingen worden per week uitgewerkt…",
+    "🗓️ Plan the next 4 weeks": "🗓️ Plan de komende 4 weken",
+    "🧑‍🤝‍🧑 The staff is planning your next {n} weeks. That takes a few minutes more than a week; the plan follows.":
+        "🧑‍🤝‍🧑 De staf plant je komende {n} weken. Dat duurt een paar minuten langer dan een week; het plan volgt.",
+    "Once they're in your calendar you can move days yourself in intervals.icu: I follow along. The full workouts are in your calendar.":
+        "Staan ze eenmaal in je kalender, dan kun je zelf dagen verschuiven in intervals.icu: ik volg dat. De volledige trainingen staan in je kalender.",
+    "⚠️ The plan came back without any sessions, so nothing went into your calendar. Please ask again (for example \"plan the next four weeks\"); if it keeps happening, the app log shows why.":
+        "⚠️ Het plan kwam terug zonder trainingen, dus er ging niets in je kalender. Vraag het nog eens (bijvoorbeeld \"plan de komende vier weken\"); gebeurt het steeds weer, dan staat in het logboek van de app waarom.",
+    "🧑‍🤝‍🧑 Weekend check: your plan covers the coming weeks, so the staff doesn't plan again. The head coach looks back at your week and at whether next week still fits. Your plan stays as it is unless you agree to a change.":
+        "🧑‍🤝‍🧑 Weekendcheck: je plan loopt nog een aantal weken door, dus de staf plant niet opnieuw. De hoofdcoach kijkt terug op je week en of volgende week nog past. Je plan blijft zoals het is, tenzij je met een aanpassing akkoord gaat.",
+    "🧑‍🤝‍🧑 Mid-week check: the head coach looks at how your week is going. Your plan for the coming weeks stays as it is. (Want a new plan now anyway? Use /meeting new.)":
+        "🧑‍🤝‍🧑 Check halverwege de week: de hoofdcoach kijkt hoe je week gaat. Je plan voor de komende weken blijft zoals het is. (Toch nu een nieuw plan? Gebruik /meeting new.)",
     "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form & video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?":
         "Dank je! Foto's en video's bekijken (je squat, zwemslag of fietshouding) komt binnenkort: onze vorm- en videoanalist maakt zich er klaar voor. Kun je voor nu in woorden beschrijven waar ik naar moet kijken?",
 }

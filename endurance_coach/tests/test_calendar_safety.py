@@ -458,7 +458,8 @@ def test_asked_period_is_made_safe(coach):  # noqa: F811
     assert coach.asked_period("", "") is None
     assert coach.asked_period("2026-11-20", "2026-11-22") == (TODAY, TODAY)  # never in the past
     assert coach.asked_period("2026-12-07", "") == (date(2026, 12, 7), date(2026, 12, 13))  # up to Sunday
-    assert coach.asked_period("2026-12-07", "2027-01-31")[1] == date(2026, 12, 20)  # at most two weeks
+    assert coach.asked_period("2026-12-07", "2027-01-31")[1] == date(2027, 1, 10)  # at most five weeks (35 days)
+    assert coach.asked_period("2026-12-20", "2027-01-17") == (date(2026, 12, 20), date(2027, 1, 17))  # four weeks
     assert coach.asked_period("2027-06-01", "2027-06-07") is None
 
 
