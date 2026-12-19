@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.14
+- **Fix: a coach's advice came in two versions**: some models (Mistral in particular) wrote a note for the head coach and a text for you in one message, in telegram style. A consulted coach now writes one message, to you, in normal sentences
+- **A stricter coach when you ask for it**: when you ask for a tougher coach (or your profile says so), the coach says plainly when a session was too hard or skipped, holds you to the plan and rest days, and names the consequence for your goal. Without that request nothing changes
+- **No more "let's look at your workout later"**: once a session has been checked in on, the coach gives its view right away instead of promising a review
+
 ## 1.4.13
 - **Fix: "this morning's message again… what time do you start?" in the evening after the race**: the once-after-the-update race-day message also came when the add-on was updated in the evening and the start time wasn't known. It no longer comes after 15:00, nor when today's run is already in
 - **Fix: today's race offered for removal**: after planning on race day, "these sessions from your previous plan are still in your calendar" listed the race you'd just run. A session of today that's already done isn't offered any more (removing it never happened anyway)
