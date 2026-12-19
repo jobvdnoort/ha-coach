@@ -61,13 +61,40 @@ NOT_CONNECTED = ("(intervals.icu is not connected yet, so there is no training h
 NO_PROFILE = "(No profile yet. Ask the athlete for goals, races, availability and background when relevant.)"
 
 
-def plan_window(today: date) -> tuple[date, date]:
-    """From tomorrow up to and including the next Sunday that is at least 6 days away."""
+LONG_PLAN_DAYS = 15  # more than two weeks: planned as a block (an outline, then the weeks), not in one answer
+MAX_PLAN_DAYS = 35  # four weeks, plus the days up to the first Monday
+
+
+def plan_window(today: date, weeks: int = 1) -> tuple[date, date]:
+    """From tomorrow up to and including the next Sunday that is at least 6 days away; with `weeks` > 1 that many
+    weeks in all (the Sunday that ends the last of them)."""
     start = today + timedelta(days=1)
     end = start + timedelta(days=(6 - start.weekday()) % 7)
     if (end - start).days < 6:
         end += timedelta(days=7)
-    return start, end
+    return start, end + timedelta(days=7 * (max(1, weeks) - 1))
+
+
+def is_long_plan(start: date, end: date) -> bool:
+    return (end - start).days + 1 > LONG_PLAN_DAYS
+
+
+def split_weeks(start: date, end: date) -> list[tuple[date, date]]:
+    """The days of a plan cut into calendar weeks (Monday to Sunday). A piece shorter than three days at the start or
+    the end of the period joins its neighbour, so a plan that starts on a Sunday has no week of one day."""
+    pieces: list[tuple[date, date]] = []
+    first = start
+    while first <= end:
+        last = min(end, first + timedelta(days=6 - first.weekday()))
+        pieces.append((first, last))
+        first = last + timedelta(days=1)
+    if len(pieces) > 1 and (pieces[0][1] - pieces[0][0]).days < 2:
+        pieces[1] = (pieces[0][0], pieces[1][1])
+        del pieces[0]
+    if len(pieces) > 1 and (pieces[-1][1] - pieces[-1][0]).days < 2:
+        pieces[-2] = (pieces[-2][0], pieces[-1][1])
+        del pieces[-1]
+    return pieces
 
 
 def week_key(d: date) -> str:
@@ -123,10 +150,12 @@ class Staff:
         months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
                   "November", "December"]
         fmt = lambda d: f"{days[d.weekday()]} {d.day} {months[d.month - 1]}"
+        four = plan_window(today, 4)
         return (f"Now: {fmt(today)} {today.year}, around {self.now().hour:02d}:00 (the athlete's local time). "
                 f"This week runs from {fmt(monday)} to {fmt(monday + timedelta(days=6))}; next week starts "
                 f"{fmt(monday + timedelta(days=7))}. Use this for 'today', 'tomorrow', 'this week' and 'next week', "
-                f"and for the time of day: don't wish good night in the morning.")
+                f"and for the time of day: don't wish good night in the morning. 'The coming four weeks' (or 'next "
+                f"month') run from {fmt(four[0])} up to and including {fmt(four[1])}.")
 
     def on_call(self) -> list[str]:
         """Roles the head coach may bring in when there's a reason (not on the fixed staff)."""
@@ -1182,7 +1211,7 @@ class Staff:
 
     # --- weekly meeting --------------------------------------------------------
     async def _coach_report(self, role: str, pack_block: dict, analyst: str | None, initial: bool = False,
-                            check: bool = False, guest: str = "") -> str:
+                            check: bool = False, guest: str = "", block: str = "") -> str:
         title, task = roles.ROLES[role].title, roles.ROLES[role].task
         content = [pack_block]
         if analyst:
@@ -1190,6 +1219,8 @@ class Staff:
         note = f"{prompts.FIRST_MEETING_NOTE}\n\n" if initial else f"{prompts.CHECK_NOTE}\n\n" if check else ""
         if guest:
             note += prompts.GUEST_NOTE.format(reason=guest) + "\n\n"
+        if block:
+            note += block + "\n\n"
         content.append({"type": "text", "text": f"{note}You are the {title}. {task}"})
         return await self.llm.text(self.system(), [{"role": "user", "content": content}], effort="medium", max_tokens=6000)
 
@@ -1204,6 +1235,9 @@ class Staff:
             except Exception:
                 log.warning("Writing the week in the training diary failed", exc_info=True)
         start, end = period or plan_window(today)
+        long = is_long_plan(start, end)
+        weeks = split_weeks(start, end) if long else []
+        block = prompts.MULTI_WEEK_NOTE.format(weeks=len(weeks), start=start.isoformat(), end=end.isoformat()) if long else ""
         pack = await build_pack(self.iv, self.store, today, start, end, trend_days=63 if initial else 42)
         pj = pack_json(pack)
         # The data pack is identical for every coach, so cache it after the first call.
@@ -1214,7 +1248,7 @@ class Staff:
         if "analyst" in self.team:
             if progress:
                 await progress(self.t("📊 The sports scientist is going through your numbers…"))
-            analyst = await self._coach_report("analyst", pack_block, None, initial)
+            analyst = await self._coach_report("analyst", pack_block, None, initial, block=block)
             minutes["analyst"] = analyst
 
         others = [r for r in self.team if r != "analyst"]
@@ -1226,13 +1260,21 @@ class Staff:
                     await progress(f"{roles.ROLES[role].emoji} " + self.t("Joining as a guest: {title}",
                                                                           title=self.t(roles.ROLES[role].title)))
             asked = others + list(guests)
-            reports = await asyncio.gather(*(self._coach_report(r, pack_block, analyst, initial, guest=guests.get(r, ""))
-                                             for r in asked))
+            reports = await asyncio.gather(*(self._coach_report(r, pack_block, analyst, initial, guest=guests.get(r, ""),
+                                                                block=block) for r in asked))
             minutes.update(zip(asked, reports))
 
+        staff_txt = "\n\n".join(f"### {roles.ROLES[r].title}\n{t}" for r, t in minutes.items())
+        on_calendar = pack.get("already_on_calendar_in_plan_window", [])
+        if long:
+            result, workouts = await self._plan_block(weeks, pack_block, staff_txt, start, end, wishes, progress)
+            workouts = self._with_fixed(workouts, start, end, on_calendar)
+            plan_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
+                                             pj, minutes, workouts)
+            self._remember(result["memory_notes"], today)
+            return plan_id  # a plan for a block of weeks asked in the chat doesn't replace the weekend meeting either
         if progress:
             await progress(self.t("🧠 The head coach is putting the plan together…"))
-        staff_txt = "\n\n".join(f"### {roles.ROLES[r].title}\n{t}" for r, t in minutes.items())
         task = prompts.HEAD_COACH_TASK.format(
             start=start.isoformat(), start_day=start.strftime("%A"), end=end.isoformat(), end_day=end.strftime("%A"),
             syntax=self.syntax(), slots=self.slots(),
@@ -1244,7 +1286,7 @@ class Staff:
         result, workouts = await self._plan_answer(
             [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}],
             start, end)
-        workouts = self._with_fixed(workouts, start, end, pack.get("already_on_calendar_in_plan_window", []))
+        workouts = self._with_fixed(workouts, start, end, on_calendar)
         plan_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
                                          pj, minutes, workouts)
         self._remember(result["memory_notes"], today)
@@ -1252,10 +1294,53 @@ class Staff:
             self.store.record_meeting(week_key(today), plan_id)
         return plan_id
 
-    async def hold_check(self, today: date, plan_id: int, progress=None) -> dict:
-        """Mid-week check: the team looks at how the current plan is going. No new plan; at most a proposed change."""
+    async def _plan_block(self, weeks: list[tuple[date, date]], pack_block: dict, staff_txt: str, start: date, end: date,
+                          wishes: str, progress=None) -> tuple[dict, list[dict]]:
+        """A plan for several weeks: the head coach first outlines the whole block (what comes first, build-up and
+        lighter weeks, festive days and races), then each week is written out from that outline, all weeks at the
+        same time. One answer for the whole block would be too long to be reliable."""
+        if progress:
+            await progress(self.t("🗓️ The head coach is outlining your {n} weeks…", n=len(weeks)))
+        week_list = "\n".join(f"{i}. {a.isoformat()} ({a.strftime('%A')}) up to and including {b.isoformat()} "
+                              f"({b.strftime('%A')})" for i, (a, b) in enumerate(weeks, 1))
+        task = prompts.OUTLINE_TASK.format(
+            weeks=len(weeks), start=start.isoformat(), start_day=start.strftime("%A"), end=end.isoformat(),
+            end_day=end.strftime("%A"), week_list=week_list, slots=self.slots())
+        if wishes.strip():
+            task += "\n\n" + prompts.ATHLETE_WISHES.format(wishes=wishes.strip())
+        outline = await self.llm.json(
+            self.system(), [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}],
+            prompts.OUTLINE_SCHEMA, effort="high", max_tokens=12000)
+        for key in ("report", "week_focus", "memory_notes"):
+            if not isinstance(outline.get(key), str):
+                outline[key] = "\n".join(map(str, outline[key])) if isinstance(outline.get(key), list) else ""
+        listed = [w for w in outline.get("weeks") or [] if isinstance(w, dict)]
+        outline_txt = json.dumps({"weeks": [{"week": i, **w} for i, w in enumerate(listed, 1)]}, ensure_ascii=False)
+
+        if progress:
+            await progress(self.t("✍️ Writing out the sessions week by week…"))
+
+        async def one(number: int, a: date, b: date) -> tuple[dict, list[dict]]:
+            week_task = prompts.WEEK_TASK.format(
+                weeks=len(weeks), number=number, start=a.isoformat(), start_day=a.strftime("%A"), end=b.isoformat(),
+                end_day=b.strftime("%A"), outline=outline_txt, slots=self.slots(), syntax=self.syntax())
+            text = f"Staff reports:\n{staff_txt}\n\n{week_task}"
+            if wishes.strip():
+                text += "\n\n" + prompts.ATHLETE_WISHES.format(wishes=wishes.strip())
+            return await self._plan_answer([{"role": "user", "content": [pack_block, {"type": "text", "text": text}]}], a, b)
+
+        parts = await asyncio.gather(*(one(i, a, b) for i, (a, b) in enumerate(weeks, 1)))
+        workouts = [w for _, ws in parts for w in ws]
+        return outline, sorted(workouts, key=lambda w: w["date"])
+
+    async def hold_check(self, today: date, plan_id: int, progress=None, until: date | None = None) -> dict:
+        """Mid-week check: the team looks at how the current plan is going. No new plan; at most a proposed change.
+        `until`: with a plan for several weeks, the check looks at the days up to there (this week, or the coming one)."""
         plan = self.store.plan(plan_id)
         end = date.fromisoformat(plan["end_date"])
+        start = plan["start_date"]
+        if until and until < end:
+            end, start = until, today.isoformat()
         pack = await build_pack(self.iv, self.store, today, today, end)
         pack_block = {"type": "text", "text": f"Data pack (JSON):\n{pack_json(pack)}", "cache_control": {"type": "ephemeral"}}
         # 1.3: the head coach does the check; a coach on call only joins when there's a reason.
@@ -1270,9 +1355,9 @@ class Staff:
         minutes = dict(zip(guests, reports))
         remaining = "\n".join(f"- {w['date']} {w['sport']} {w['name']} {w['duration_min']} min"
                                for w in self.store.workouts(plan_id)
-                               if w["event_id"] and w["date"] >= today.isoformat()) or "(none)"
+                               if w["event_id"] and today.isoformat() <= w["date"] <= end.isoformat()) or "(none)"
         staff_txt = "\n\n".join(f"### {roles.ROLES[r].title}\n{t}" for r, t in minutes.items()) or "(none)"
-        task = prompts.CHECK_TASK.format(start=plan["start_date"], end=plan["end_date"], remaining=remaining,
+        task = prompts.CHECK_TASK.format(start=start, end=end.isoformat(), remaining=remaining,
                                          follow_up_rules=prompts.FOLLOW_UP_RULES)
         result = await self.llm.json(
             self.system(),
@@ -1446,7 +1531,9 @@ class Staff:
             feedback=feedback,
         )
         content = [{"type": "text", "text": f"Data pack (JSON):\n{pj}"}, {"type": "text", "text": task}]
-        result, workouts = await self._plan_answer([{"role": "user", "content": content}], start, end)
+        # A block of weeks has twice the sessions to write: more room (the API doesn't allow much more without streaming).
+        result, workouts = await self._plan_answer([{"role": "user", "content": content}], start, end,
+                                                   max_tokens=20000 if is_long_plan(start, end) else 16000)
         workouts = self._with_fixed(workouts, start, end, on_calendar)
         if not any(not w.get("fixed") for w in workouts) and any(not w["fixed"] for w in old_ws):
             log.warning("The revised plan has no sessions besides the fixed ones; keeping the current plan")
@@ -1456,21 +1543,36 @@ class Staff:
         self._remember(result["memory_notes"], today)
         return new_id, result["report"]
 
+    MOVE_LOOK_BACK, MOVE_LOOK_AHEAD = 7, 42  # days around the asked period in which a session moved by hand is found
+
     async def sync_calendar(self, first: date, last: date) -> None:
-        """Forgets workouts whose calendar event was removed by hand in intervals.icu, so the coach doesn't ask
-        about them, move them or put them back."""
-        rows = self.store.db.execute("SELECT event_id FROM workouts WHERE event_id IS NOT NULL AND date>=? AND date<=?",
-                                     (first.isoformat(), last.isoformat())).fetchall()
+        """Follows the calendar in intervals.icu: forgets workouts whose event was removed by hand (so the coach doesn't
+        ask about them, move them or put them back), and follows a session the athlete moved to another day (so it is
+        neither 'missed' on its old day nor unknown on its new one)."""
+        lo, hi = first - timedelta(days=self.MOVE_LOOK_BACK), last + timedelta(days=self.MOVE_LOOK_AHEAD)
+        rows = self.store.db.execute(
+            "SELECT id, event_id, date, flex_until FROM workouts WHERE event_id IS NOT NULL AND date>=? AND date<=?",
+            (lo.isoformat(), hi.isoformat())).fetchall()
         if not rows:
             return
         try:
-            present = {str(e.get("id")) for e in await self.iv.events(first.isoformat(), last.isoformat())}
+            events = await self.iv.events(lo.isoformat(), hi.isoformat())
         except Exception:
             log.warning("Could not read the calendar to check for removed sessions", exc_info=True)
             return
-        gone = [r["event_id"] for r in rows if r["event_id"] not in present]
+        day_of = {str(e.get("id")): (e.get("start_date_local") or "")[:10] for e in events}
+        gone = [r["event_id"] for r in rows if r["event_id"] not in day_of
+                and first.isoformat() <= r["date"] <= last.isoformat()]
         if gone:
             self.store.forget_events(gone)
+        for r in rows:
+            moved_to = day_of.get(r["event_id"])
+            if moved_to and moved_to != r["date"]:
+                log.info("A session was moved by hand from %s to %s; following it", r["date"], moved_to)
+                self.store.move_workout(r["id"], moved_to)
+                if r["flex_until"] and r["flex_until"] <= moved_to:
+                    self.store.db.execute("UPDATE workouts SET flex_until=NULL WHERE id=?", (r["id"],))
+                    self.store.db.commit()
 
     def _old_versions(self, plan_id: int, today: date, day: str | None = None, sport: str | None = None) -> list:
         """Calendar workouts of earlier plans in this plan's days (from today on), optionally one day and sport."""
