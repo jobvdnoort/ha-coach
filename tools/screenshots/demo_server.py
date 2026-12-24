@@ -193,6 +193,7 @@ async def build(lang: str, data_dir: str) -> Hub:
     opts["intervals"]["api_key"] = "demo"
     opts["ai"]["api_key"] = "demo"
     opts["coach"]["language"] = t["language"]
+    opts["planning"]["plan_review"] = "session by session"  # the screenshots show this way of working
     opts["notify"]["service"] = "mobile_app_pixel_8"
     opts["access"].update(owner="job", users=["anne", "plan"])
     hub = Hub(opts, data_dir, DemoHome())

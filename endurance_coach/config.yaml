@@ -1,5 +1,5 @@
 name: Endurance Coach
-version: "1.5.2"
+version: "1.6.0"
 slug: endurance_coach
 description: AI coaching staff for swim, bike, run and strength, powered by your intervals.icu data
 arch:
@@ -56,7 +56,7 @@ options:
     wellbeing_time: "08:00"
     missed_check_time: "21:30"
     reminder_hours: 3
-    plan_review: session by session
+    plan_review: the coach plans
     poll_minutes: 25
   targets:
     swim: pace zone
@@ -101,7 +101,7 @@ schema:
     wellbeing_time: match(^\d{2}:\d{2}$)
     missed_check_time: match(^(\d{2}:\d{2})?$)
     reminder_hours: int(0,12)
-    plan_review: list(session by session|all at once)
+    plan_review: list(the coach plans|session by session|all at once)
     poll_minutes: int(2,120)
   targets:
     swim: list(pace zone|pace range|heart rate zone|heart rate range)

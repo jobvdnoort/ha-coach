@@ -58,6 +58,10 @@ race: e.g. a weight goal gets nutrition and steady volume, a fitness goal a grad
 test after 6-8 weeks. When a start test is still to do, plan it in the coming week if it fits:
 {goals}
 
+The season plan: the road to the main goal, in phases, made by the head coach. Every plan and advice fits the phase the
+athlete is in now, and works towards its milestone:
+{season}
+
 Athlete profile and goals (written by the athlete):
 {profile}
 
@@ -406,6 +410,110 @@ Max 350 words.
 
 memory_notes: short notes (max 80 words) the staff should remember next week, e.g. agreements with the athlete, niggles to watch, fuelling experiments."""
 
+SEASON_TASK = """You are the head coach. Make the season plan: the road from today to the athlete's goal, so they know now
+what the coming months look like. No separate sessions yet; those are written out four weeks at a time, from this plan.
+
+Goal: {goal}
+Period: {start} up to and including {end} (about {weeks} weeks).
+Why a new season plan now: {reason}
+The previous season plan: {previous}
+
+Work back from the goal like a coach:
+- Phases that follow each other without gaps, from {start} to {end}: e.g. recovery, base, build, peak, taper. Use only what
+  fits the time there is: with a few weeks, one or two phases; with many months, several (a build may be split, with an easier
+  period in between). A phase usually takes 3 to 8 weeks, a taper 1 to 2.
+- Start from where the athlete is now (hours and sessions they really do, thresholds, illness or a niggle in the logbook), not
+  from the ideal athlete. When they're ill or just recovering, the first phase starts with getting well.
+- The other races and goals on the way have their place: a B race as a test in a build, a weight goal in the base with
+  enough energy for training, never a deficit close to a race.
+- Give each phase one measurable milestone near its end (a test, a race, a long session at a given effort, a weight), so it
+  shows whether the athlete is ahead or behind.
+- Be honest when the goal isn't realistic in this time: say so in the summary, with what is.
+
+Per phase: "name" (short, in {language}), "start" and "end" (YYYY-MM-DD), "focus" (one sentence: what and why), "load" (hours per
+week from-to, and how it builds, e.g. three weeks up, one easier), "key_sessions" (the two or three sessions that matter
+most), "milestone" (what they can do at the end). summary: 2-4 sentences to the athlete: the line of the plan and what matters
+most. Write everything in {language}, except the dates."""
+
+SEASON_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "summary": {"type": "string"},
+        "phases": {"type": "array", "items": {
+            "type": "object",
+            "properties": {k: {"type": "string"} for k in
+                           ("name", "start", "end", "focus", "load", "key_sessions", "milestone")},
+            "required": ["name", "start", "end", "focus", "load", "key_sessions", "milestone"],
+            "additionalProperties": False}},
+    },
+    "required": ["summary", "phases"],
+    "additionalProperties": False,
+}
+
+ADJUST_TASK = """You are the head coach. You own the athlete's plan; the sessions below are in their calendar. Look at them because
+of this:
+{reason}
+
+{asked}
+
+Change only what has to change, session by session; whatever isn't in "changes" stays exactly as it is.
+- Ill: fever, stomach trouble, or complaints below the neck = no training at all; only a light cold = at most something very easy
+  and short. Take out every session of the days they're likely ill, also fixed ones, and no intensity or tests until they've
+  been free of complaints for 48 hours. Then a few short easy days before the normal plan. Missed sessions are not caught up.
+- Over an illness or injury: build up again step by step; the longer it took, the more careful the first week.
+- An injury or niggle: take out or replace what provokes it (another sport, shorter, easier). Not everything.
+- A day that doesn't work: move the session to another day when that leaves enough rest around the hard sessions, else shorten
+  or drop it. Never two hard days in a row because of a move.
+- Away or busy: no sessions on days they're away; keep the week's most important session if it can go elsewhere.
+- Missed sessions or poor recovery: don't pile up. Find the cause in the data and the conversation, and ease off the coming days.
+- Ahead of or behind the season plan: adjust load or targets in small steps, not everything at once.
+- Often nothing needs to change (a bad night, a small thing): then "changes" is empty.
+
+changes, one item per session:
+- remove: id. The session goes.
+- move: id and date (YYYY-MM-DD). Only the day changes.
+- change: id and the fields that change (name, sport, duration_minutes, purpose, description, date); leave the others empty or
+  0. When the length or intensity changes, write a complete new description that fits.
+- add: id 0 and all fields. Only for something that replaces what was lost, or that the athlete asked for.
+Dates from today up to {until}. Races aren't in the list and can't be changed here.
+
+message: to the athlete in {language}, 1-3 sentences, plain text: what you're doing and why. The system puts the exact list of
+changes below it, so don't sum them up and don't name dates or sessions you don't really change. No question whether it's OK: it's done, and they can
+say so when something doesn't fit. Empty when nothing changes and the athlete didn't ask for anything.
+
+{syntax}
+
+The conversation of the last days, with day and time:
+{conversation}
+
+Sessions in the calendar:
+{sessions}"""
+
+ADJUST_ASKED = """The athlete asked for this, or you agreed on it with them. Carry it out. When it's unwise, do as much as is
+sensible and say why in the message; always write a message."""
+
+ADJUST_SIGNAL = """The athlete didn't ask for a change; you noticed this yourself. Decide whether the plan has to change."""
+
+ADJUST_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "message": {"type": "string"},
+        "changes": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "integer"},
+                "action": {"type": "string", "enum": ["remove", "move", "change", "add"]},
+                "date": {"type": "string"}, "sport": {"type": "string", "enum": [""] + roles.workout_types()},
+                "name": {"type": "string"}, "duration_minutes": {"type": "integer"},
+                "purpose": {"type": "string"}, "description": {"type": "string"},
+            },
+            "required": ["id", "action", "date", "sport", "name", "duration_minutes", "purpose", "description"],
+            "additionalProperties": False}},
+    },
+    "required": ["message", "changes"],
+    "additionalProperties": False,
+}
+
 MULTI_WEEK_NOTE = """This meeting plans {weeks} weeks in one go: {start} up to and including {end}, not one week. Give your
 input for the whole period: what to do first and why, how the weeks build on each other, and where a lighter week or
 other sessions belong (races, busy or festive days, trips). Say what changes from week to week instead of describing every
@@ -422,6 +530,8 @@ Plan the block like a coach:
 - Look at the upcoming races and goals (days to go, priority) and work back from them: what has to come first, which weeks
   build, where a lighter week or a taper belongs, how a race inside the period fits (taper before it, recovery after it)
   and where the block should leave the athlete. Say in the report why the weeks are in this order.
+- Follow the season plan: the phase (or phases) these weeks are in, its load, its key sessions and its milestone, with the
+  test or race that measures it. Deviate only when the data give a reason, and say so in the report.
 - Train first what the goals need first: the biggest limiter or the base for what follows, as the reports and data show.
   Keep what is working. Evolve gradually.
 - Start from what the athlete really did in the last weeks (weekly_totals_last_6_weeks), not from what was planned. Step the
@@ -953,6 +1063,29 @@ CHAT_SCHEMA = {
                  "asked_about", "log", "consult", "follow_up"],
     "additionalProperties": False,
 }
+
+CHAT_COACH_PLANS = """IMPORTANT, this replaces what is said above about approving: this athlete leaves the planning to you. You make the plan
+and the system puts it in the calendar right away; there are no approve buttons and you never ask whether a session is OK. The
+athlete says when something doesn't work or should be different.
+- When they do ("Friday doesn't work", "that's too long", "I'd rather ride tomorrow"), or when what they tell you means the
+  coming sessions must change: put the instruction in change_request. The system changes the calendar right after your
+  reply and shows exactly what changed. So keep the reply to one or two sentences and don't list the changes yourself.
+- When they're ill, injured, better again or away, put it in log. The system then looks at the coming sessions by itself: you don't
+  need change_request for that as well, and don't ask whether sessions should go.
+- plan_start and plan_end only when they ask to plan days that have no plan yet, or for an entirely new plan.
+- Think along: when a goal gets stuck (weight, speed, sleep and rest), say what you change about it, and do it with
+  change_request."""
+
+CHECK_COACH_PLANS = """This athlete leaves the planning to you. You look back at the week by yourself; the athlete didn't ask for it.
+- Hold the week and the trend against the season plan: is the athlete ahead, on schedule or behind, on the goal and on
+  the other goals (weight, pace, recovery and sleep)? Say it plainly, with the one or two numbers that show it.
+- What you put in change_request is carried out in the calendar right away, also in the weeks after it when that is
+  where it matters. So don't ask for approval. Only change what has a reason: ahead or behind, fatigue, a goal that is stuck.
+- season_change: only when the road itself no longer fits (weeks lost to illness, much faster or slower progress, the
+  goal isn't realistic any more): what should be different, in English. Empty otherwise, which is normal."""
+
+CHECK_PLANS_SCHEMA = {**CHECK_SCHEMA, "properties": {**CHECK_SCHEMA["properties"], "season_change": {"type": "string"}},
+                      "required": CHECK_SCHEMA["required"] + ["season_change"]}
 
 INTAKE_TASK = """You are the head coach, holding the intake conversation with a new athlete, like a good human
 coach in a first meeting. When you have their training history (below), refer to it and ask smart questions (e.g.

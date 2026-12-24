@@ -45,7 +45,7 @@ DEFAULTS: dict = {
         "wellbeing_time": "08:00",
         "missed_check_time": "21:30",
         "reminder_hours": 3,
-        "plan_review": "session by session",
+        "plan_review": "the coach plans",
         "poll_minutes": 25,
     },
     "targets": {"swim": "pace zone", "bike": "power range", "run": "pace range", "heart_rate_guidance": True},
@@ -62,7 +62,7 @@ ROLES = list(roles.FIXED_ROLES)  # who can be on the fixed staff
 # The team list in config.yaml also still accepts roles of earlier versions, so stored settings stay valid.
 TEAM_SCHEMA_ROLES = ROLES + list(roles.LEGACY_ROLES)
 TARGET_CHOICES = roles.target_choices()
-PLAN_REVIEW = ["session by session", "all at once"]
+PLAN_REVIEW = ["the coach plans", "session by session", "all at once"]
 
 LANGUAGES = ["English", "Nederlands", "Deutsch", "Français", "Español", "Italiano"]
 TIMEZONES = ["Europe/Amsterdam", "Europe/Brussels", "Europe/Luxembourg", "Europe/London", "Europe/Dublin",
@@ -116,12 +116,17 @@ class Config:
     on_demand: bool = True  # the head coach may bring in coaches who aren't on the fixed staff
     wellbeing_days: list[str] = field(default_factory=lambda: ["mon", "thu"])
     wellbeing_time: str = "08:00"
-    plan_review: str = "one_by_one"  # one_by_one | all_at_once
+    plan_review: str = "one_by_one"  # coach_plans | one_by_one | all_at_once
     reminder_hours: int = 3  # 0 = no reminders
     missed_check_time: str = "21:30"  # empty = off
     write_notes_to_intervals: bool = True
     ignore_types: list[str] = field(default_factory=lambda: ["Walk"])
     notify_service: str = ""  # e.g. mobile_app_pixel_8: Home Assistant companion app notifications
+
+    @property
+    def coach_plans(self) -> bool:
+        """The coach puts the plan in the calendar and changes it himself; the athlete says what doesn't fit."""
+        return self.plan_review == "coach_plans"
 
     @property
     def meeting_weekdays(self) -> list[int]:
@@ -324,7 +329,7 @@ def from_options(options: dict) -> Config:
         on_demand=bool(o["on_demand"]),
         wellbeing_days=list(o["wellbeing_days"] or []),
         wellbeing_time=pl["wellbeing_time"],
-        plan_review="all_at_once" if pl["plan_review"] == "all at once" else "one_by_one",
+        plan_review={"the coach plans": "coach_plans", "all at once": "all_at_once"}.get(pl["plan_review"], "one_by_one"),
         reminder_hours=int(pl["reminder_hours"]),
         missed_check_time=pl["missed_check_time"] or "",
         write_notes_to_intervals=bool(iv["write_notes"]),

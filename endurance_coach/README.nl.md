@@ -10,7 +10,7 @@
 
 - **Check-in na elke training.** Zodra een training in intervals.icu staat, vraagt de coach hoe het ging, wat je at en dronk en of er iets pijn doet. Je antwoord wordt bij de activiteit bewaard. De coach bekijkt je intervallen blok voor blok, niet alleen het gemiddelde.
 - **Elke week een teamvergadering.** Na je lange training bekijkt het team je week: belasting, vorm, herstel, voeding en elke sport. Je krijgt een korte terugblik en een plan voor de volgende week.
-- **Jij beslist.** De coach loopt het plan training voor training met je door. Akkoord, iets anders ("10 minuten korter", "kan dit op donderdag?") of overslaan. Alleen wat jij goedkeurt, komt in je intervals.icu-kalender, als gestructureerde training voor je horloge.
+- **De coach plant, jij stuurt bij.** De coach maakt de weg naar je doel en zet de trainingen weken vooruit in je intervals.icu-kalender, als gestructureerde training voor je horloge. Ben je ziek of druk, of gaat het sneller of langzamer dan gedacht, dan past de coach ze aan; past er iets niet, dan zeg je het gewoon. Liever eerst elke training goedkeuren? Dat is een instelling.
 - **Een gesprek, geen formulier.** Ochtendvragen, een avondcheck als een training ontbreekt, één herinnering als je niet antwoordde. Wat je vertelt (slaap, stress, een pijntje), hoort het hele team.
 - **Begint met een korte intake door de hoofdcoach.** Gezondheid eerst (met de standaard PAR-Q-vragen), dan je doel en sporten, je tijd, je data, aandachtspunten (slaap, blessures, voeding) en hoeveel begeleiding je wilt. Daarna stelt de hoofdcoach je team voor. Wat nog ontbreekt, vraagt de coach later.
 - **Je eigen doelen, niet alleen wedstrijden.** Afvallen, fitter worden, een snellere 5 km: de coach maakt het doel SMART, legt vast waar je begint en laat je vooruitgang zien.
@@ -21,9 +21,9 @@
 
 ![Een week met je coachingsteam](images/nl/week.png)
 
-## Jij bepaalt wat er in je kalender komt
+## Liever per training beslissen?
 
-De coach loopt het plan voor volgende week training voor training met je door. Tik op **✅ Akkoord** en hij staat in je intervals.icu-kalender als gestructureerde training voor je horloge, of zeg gewoon wat je anders wilt.
+Met *Plan doornemen* op *training voor training* komt er niets in je kalender zonder jouw akkoord. De coach loopt het plan voor volgende week training voor training met je door. Tik op **✅ Akkoord** en hij staat in je intervals.icu-kalender als gestructureerde training voor je horloge, of zeg gewoon wat je anders wilt.
 
 <img src="images/nl/plan.png" alt="Het plan voor volgende week doornemen" width="360">
 

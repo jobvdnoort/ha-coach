@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0
+- **The coach plans, you steer** ⭐: with *Plan review* on **the coach plans** the sessions go straight into your intervals.icu calendar. No more approving each session: look at your calendar and say what can't be done or should be different. **Already coached? Nothing changes until you say so**: the coach asks once, in a morning message. For new installations it's the default; *session by session* and *all at once* work as before
+- **The road to your goal** (`/season`, new button in the panel): the whole period up to your next race or goal in phases (e.g. base, build, peak, taper) with load, key sessions and a milestone per phase. All coaches plan from it, and each phase start is a note in your calendar. It's worked out again when your goal changes or progress asks for it
+- **Always weeks ahead**: the staff writes out the next four weeks in time, so your plan never runs out. What comes after a race is planned once it's run
+- **Ill? Into the calendar, sessions out**: an illness you tell about becomes a sick period in intervals.icu that grows until you're better, sessions that don't go ahead are taken out, and afterwards the coach builds up step by step. Also for injuries and days away the coming sessions are adjusted. Even when the AI can't be reached, today's and tomorrow's sessions come out when you're ill
+- **Changes only what has to change**: a change from the chat moves, shortens, removes or adds those sessions, instead of a new version of the whole plan to go through. You see exactly what changed, with **↩️ Undo**
+- **Adjusts to your progress**: at the weekend your week, pace, weight and recovery are held against the road to your goal, and what's ahead is adjusted. In between only with a reason: missed sessions, or poor recovery two days in a row
+- **One message in the morning**: changes, advice, race day, a look back and the question are always one message with at most one question, also when the two morning times differ (on question days at the *Morning check-in time*). Reminders about yesterday wait until noon
+
 ## 1.5.2
 - **Fix: "are you free of symptoms tomorrow morning (Thu 24/12)?" on the 24th itself**: a question the head coach planned for the next day was sent exactly as written the day before. It's now always put in the words of the moment it's asked, also when you said nothing in between
 - **Fix: three messages in one morning**: the morning advice, a planned question and the morning question came one after the other. A planned question now goes into the morning question (or under the morning advice on other days), and as long as a question of today is unanswered no second one is added

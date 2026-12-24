@@ -13,6 +13,7 @@ from .datapack import (GOAL_METRICS, SPORT_GROUP, build_pack, metrics_snapshot, 
                        summarize_activity, summarize_wellness, weekly_totals)
 from .intervals import Intervals
 from .llm import CACHE_SPLIT, LLM, LLMError
+from .season import SeasonMixin
 from .storage import Store
 from .texts import Texts
 
@@ -102,7 +103,7 @@ def week_key(d: date) -> str:
     return f"{y}-W{w:02d}"
 
 
-class Staff:
+class Staff(SeasonMixin):
     def __init__(self, llm: LLM, iv: Intervals, store: Store, language: str, write_notes: bool = True,
                  targets: dict | None = None, heart_rate_guidance: bool = True, team: list[str] | None = None,
                  on_demand: bool = True):
@@ -139,6 +140,7 @@ class Staff:
             diary=self.diary_text(self.today()),
             races=self.races_text(self.today()),
             goals=self.goals_text(self.today()),
+            season=self.season_text(self.today()),
             hr_rule=prompts.HR_RULES[bool(self.heart_rate_guidance)],
         )
 
@@ -268,6 +270,9 @@ class Staff:
                 if item.get("major") and not entry.get("major"):
                     self.store.set_log_major(entry["id"])
                 saved.append({"action": action, "title": entry["title"]})
+                if entry["kind"] in self.ADAPT_KINDS and entry["status"] == "active":
+                    self.queue_adapt(f"News in the logbook ({entry['kind']}, "
+                                     f"{'over now' if action == 'resolve' else 'still active'}): {entry['title']}. {details}")
                 if action == "resolve":
                     self.store.set("profile_review_due", True)  # the profile may still mention it
             elif action == "new" and title:
@@ -284,6 +289,9 @@ class Staff:
                 if not past and status == "active" and source != "start" and kind in self.CONSULT_ON_LOG:
                     self.queue_consult(self.CONSULT_ON_LOG[kind], f"New in the logbook ({kind}): {title}. {details}",
                                        f"log:{new_id}")
+                if not past and status == "active" and source != "start" and kind in self.ADAPT_KINDS:
+                    until = self._iso_day(item.get("until"))
+                    self.queue_adapt(f"New in the logbook ({kind}{', until ' + until if until else ''}): {title}. {details}")
         return saved
 
     @staticmethod
@@ -1288,6 +1296,13 @@ class Staff:
         weeks = split_weeks(start, end) if long else []
         block = prompts.MULTI_WEEK_NOTE.format(weeks=len(weeks), start=start.isoformat(), end=end.isoformat()) if long else ""
         pack = await build_pack(self.iv, self.store, today, start, end, trend_days=63 if initial else 42)
+        on_calendar = pack.get("already_on_calendar_in_plan_window", [])
+        if self.coach_plans:
+            # The coach's own earlier sessions for these days make way for the new plan: nothing to plan around.
+            own = {w["event_id"] for w in self.store.db.execute(
+                "SELECT * FROM workouts WHERE event_id IS NOT NULL AND date>=? AND date<=?",
+                (start.isoformat(), end.isoformat())) if not self._still_fixed(w)}
+            pack["already_on_calendar_in_plan_window"] = [e for e in on_calendar if str(e.get("id")) not in own]
         pj = pack_json(pack)
         # The data pack is identical for every coach, so cache it after the first call.
         pack_block = {"type": "text", "text": f"Data pack (JSON):\n{pj}", "cache_control": {"type": "ephemeral"}}
@@ -1314,7 +1329,6 @@ class Staff:
             minutes.update(zip(asked, reports))
 
         staff_txt = "\n\n".join(f"### {roles.ROLES[r].title}\n{t}" for r, t in minutes.items())
-        on_calendar = pack.get("already_on_calendar_in_plan_window", [])
         if long:
             result, workouts = await self._plan_block(weeks, pack_block, staff_txt, start, end, wishes, progress)
             workouts = self._with_fixed(workouts, start, end, on_calendar)
@@ -1408,10 +1422,12 @@ class Staff:
         staff_txt = "\n\n".join(f"### {roles.ROLES[r].title}\n{t}" for r, t in minutes.items()) or "(none)"
         task = prompts.CHECK_TASK.format(start=start, end=end.isoformat(), remaining=remaining,
                                          follow_up_rules=prompts.FOLLOW_UP_RULES)
+        if self.coach_plans:
+            task += "\n\n" + prompts.CHECK_COACH_PLANS
         result = await self.llm.json(
             self.system(),
             [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}],
-            prompts.CHECK_SCHEMA, effort="high", max_tokens=6000)
+            prompts.CHECK_PLANS_SCHEMA if self.coach_plans else prompts.CHECK_SCHEMA, effort="high", max_tokens=6000)
         self._remember(result.get("memory_notes", ""), today)
         self.plan_follow_up(result.get("follow_up"))
         return {**result, "minutes": minutes}
@@ -1793,7 +1809,8 @@ class Staff:
                 self.store.set_plan_status(pid, "discarded")
         return restored, errors
 
-    async def write_workout(self, w) -> None:
+    def event_text(self, w) -> tuple[str, str]:
+        """The name and the text of a session in the calendar."""
         head, name = [], w["name"]
         if w["flex_until"]:
             head.append(self.t("Flexible: any day {window}. If you don't do it that day, the coach moves it to the next day "
@@ -1802,7 +1819,10 @@ class Staff:
             name = f"{self.t('(optional)')} {name}"
             head.append(self.t("Optional: {cond}. You get a go/skip advice that morning.",
                                cond=w["condition"] or self.t("only if recovery allows")))
-        desc = "\n".join(head + [w["purpose"], "", w["description"]])
+        return name, "\n".join(head + [w["purpose"], "", w["description"]])
+
+    async def write_workout(self, w) -> None:
+        name, desc = self.event_text(w)
         ev = await self.iv.create_workout_event(w["date"], w["sport"], name, desc, w["duration_min"])
         self.store.set_event_id(w["id"], str(ev.get("id", "?")))
 
@@ -2223,6 +2243,8 @@ class Staff:
                                                                     log_rules=prompts.LOG_RULES,
                                                                     consult_roles=consult_roles,
                                                                     follow_up_rules=prompts.FOLLOW_UP_RULES)
+        if self.coach_plans:
+            system += "\n\n" + prompts.CHAT_COACH_PLANS
         stamp = self._when(self.now().timestamp())
         messages = self._conversation(self.dated_chat() + [{"role": "user", "content": f"[{stamp}] {message}"}])
         result = await self.llm.json(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=4000)
@@ -2278,7 +2300,7 @@ class Staff:
         status = {"draft": "waiting for the athlete's approval", "written": "in the calendar"}.get(plan["status"],
                                                                                                     plan["status"])
         ws = [f"{self.day_label(w['date'])} {w['sport']} {w['name']} {w['duration_min']}min{' (fixed)' if w['fixed'] else ''}: "
-              f"{' | '.join(w['description'].split(chr(10)))}" for w in self.store.workouts(plan["id"])]
+              f"{' | '.join(w['description'].split(chr(10)))}" for w in self.store.plan_sessions(plan)]
         return f"Plan {plan['start_date']}..{plan['end_date']} ({status}), focus: {plan['week_focus']}\n" + "\n".join(ws)
 
     async def wellbeing_opener(self, today: date, below: str = "") -> str:
@@ -2288,7 +2310,7 @@ class Staff:
         data = {k: pack.get(k) for k in ("today", "weekday", "activities_last_14_days", "wellness_last_14_days",
                                          "already_on_calendar_in_plan_window")}
         plan = self.store.plan_covering(today.isoformat()) or self.store.latest_plan()
-        plan_txt = "\n".join(f"{self.day_label(w['date'])} {w['name']} {w['duration_min']}min" for w in self.store.workouts(plan["id"])) \
+        plan_txt = "\n".join(f"{self.day_label(w['date'])} {w['name']} {w['duration_min']}min" for w in self.store.plan_sessions(plan)) \
             if plan else "(no plan)"
         await self.refresh_gaps()
         gap, topic, profile_question = "", None, None

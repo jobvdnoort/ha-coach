@@ -1,0 +1,270 @@
+"""1.6: the coach plans, on the athlete's side: what he does by himself and how he tells it. The plan goes straight into
+the calendar, the athlete says what doesn't fit, and every change can be undone with one tap."""
+
+import asyncio
+import logging
+from datetime import date, timedelta
+
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+
+from .staff import week_key
+
+log = logging.getLogger(__name__)
+
+
+class CoachingMixin:
+    """Part of CoachBot."""
+
+    AHEAD_DAYS = 14  # there are always at least this many days of written-out sessions ahead
+    BLOCK_WEEKS = 4
+
+    # --- the road to the goal ---------------------------------------------------------------
+    async def refresh_season(self, bot, reason: str = "") -> bool:
+        """Makes the season plan when it's needed (none yet, another goal, over) or for `reason`. True when it's new."""
+        today = self.today()
+        reason = reason or self.staff.season_due(today)
+        if not reason or not self.connected():
+            return False
+        await self.send(bot, self.t("🧭 I'm working out the road to your goal…"))
+        await self.typing(bot)
+        try:
+            await self.staff.make_season(today, reason)
+        except Exception:
+            log.exception("Making the season plan failed")
+            await self.tell(bot, self.t("⚠️ That didn't work right now. I'll try again at the next meeting, or use /season."))
+            return False
+        if self.cfg.coach_plans:
+            await self.staff.write_season(today)
+        await self.tell(bot, self.staff.season_message(today))
+        return True
+
+    async def goal_changed(self, bot) -> None:
+        """After a new race or goal: the road is worked out again, and the sessions ahead are held against it."""
+        if not self.cfg.coach_plans or self.staff.intake_active() or self.store.get("first_meeting_pending") \
+                or not self.staff.season_due(self.today()):
+            return
+        if await self.refresh_season(bot):
+            self.staff.queue_adapt("The goal changed, so there is a new season plan. Do the sessions ahead still fit it?")
+            await self.run_adapt(bot)
+
+    async def cmd_season(self, update, ctx) -> None:
+        arg = (update.message.text.partition(" ")[2] if update.message else "").strip()
+        if arg or self.staff.season_due(self.today()):
+            asked = "" if arg.lower() in ("new", "nieuw") else arg
+            await self.refresh_season(ctx.bot, f"The athlete asked for a new season plan. {asked}".strip())
+            return
+        await self.tell(ctx.bot, self.staff.season_message(self.today()))
+
+    # --- planning ahead ---------------------------------------------------------------------
+    def next_block(self, today: date) -> tuple[date, date] | None:
+        """The days to write out now, or None while there's enough ahead. Never past the race: what comes after it is
+        planned when it's run."""
+        until = self.staff.planned_until(today)
+        if until > today + timedelta(days=self.AHEAD_DAYS):
+            return None
+        start = max(today, until) + timedelta(days=1)
+        sunday = start + timedelta(days=6 - start.weekday())
+        if (sunday - start).days < 3:
+            sunday += timedelta(days=7)
+        end = sunday + timedelta(days=7 * (self.BLOCK_WEEKS - 1))
+        season = self.staff.season()
+        if season and season["goal"]["kind"] == "race" and season["goal"]["date"] == season["end"]:
+            race = date.fromisoformat(season["end"])
+            if today <= race < start:
+                return None
+            if race >= start:
+                end = min(end, race)
+        return start, end
+
+    async def plan_ahead(self, bot, check: bool = True) -> None:
+        """The coach's weekly round: the road to the goal, a look back at the week, and the next weeks when the plan
+        gets short. Nothing waits for approval."""
+        if self.ahead_lock.locked() or self.meeting_lock.locked():
+            return
+        async with self.ahead_lock:
+            today = self.today()
+            plan = self.coming_plan(today)
+            if check and plan and plan["status"] == "written":
+                await self.run_check(bot, plan["id"], coming=True)
+            await self.refresh_season(bot)
+            block = self.next_block(today)
+            if block:
+                await self.run_meeting(bot, self.t("🧑‍🤝‍🧑 The staff is writing out {first} up to and including {last}. That "
+                                                   "takes a few minutes.", first=self.t.day(block[0].isoformat()),
+                                                   last=self.t.day(block[1].isoformat())), period=block)
+
+    async def weekly_round(self, bot) -> None:
+        """Once per week, on a meeting day (after the long session or at the meeting time). The day after is only a
+        safety net, for when nothing was planned."""
+        today = self.today()
+        if self.staff.intake_active() or self.store.get("first_meeting_pending"):
+            return
+        key = week_key(today)
+        if today.weekday() in self.cfg.meeting_weekdays:
+            if self.store.get("coach_week") == key:
+                return
+        elif self.staff.planned_until(today) >= today + timedelta(days=5):
+            return
+        self.store.set("coach_week", key)
+        await self.plan_ahead(bot)
+
+    def week_done(self) -> bool:
+        return self.store.get("coach_week") == week_key(self.today())
+
+    # --- a plan straight into the calendar -----------------------------------------------------
+    async def put_in_calendar(self, bot, plan_id: int, report: bool = True) -> bool:
+        """Writes the whole plan and takes the coach's own earlier sessions for those days out (remembered, so /restore
+        can put them back). What the athlete put in the calendar and what's done already isn't touched."""
+        today, plan = self.today(), self.store.plan(plan_id)
+        if report and (plan["report"] or "").strip():
+            await self.send(bot, plan["report"], InlineKeyboardMarkup(
+                [[InlineKeyboardButton(self.t("🗒️ Staff notes"), callback_data=f"n:{plan_id}")]]))
+        await self.staff.sync_calendar(today, date.fromisoformat(plan["end_date"]))
+        await self.staff.tidy_fixed(today)
+        _, errors = await self.staff.write_plan(plan_id, today)
+        if errors:  # the earlier sessions stay until the new ones are all in
+            await self.tell(bot, self.t("⚠️ Not everything went into your calendar:") + "\n" + "\n".join(errors),
+                            InlineKeyboardMarkup([[InlineKeyboardButton(self.t("🔁 Try again"), callback_data=f"a:{plan_id}")]]))
+            return False
+        gone = await self.staff.open_leftovers(plan_id, today)
+        errors = await self.staff.remove_leftovers(plan_id, today)
+        await self.send_plan(bot, plan_id, with_report=False)
+        n = len(gone) - len(errors)
+        note = [self.t("🔄 {n} session(s) of the previous plan went out of your calendar. /restore puts them back.", n=n)] \
+            if n > 0 else []
+        if note or errors:
+            await self.tell(bot, "\n".join(note + errors))
+        plan = self.store.plan(plan_id)
+        self.store.add_chat("assistant", self.t("📅 The plan for {first} – {last} is in your calendar.",
+                                                first=self.t.day(plan["start_date"]), last=self.t.day(plan["end_date"])))
+        return True
+
+    # --- changing what's in the calendar --------------------------------------------------------
+    def adjustment(self, result: dict, asked: bool) -> tuple[str, list]:
+        """The message about an adjustment, and its buttons."""
+        text = result["message"]
+        if result["errors"]:
+            failed = self.t("⚠️ This didn't work in your calendar:") + "\n" + "\n".join(result["errors"])
+            if not result["lines"]:
+                return failed, []
+            result = {**result, "lines": result["lines"] + ["", failed]}
+        if not result["lines"]:
+            # Without a real change only an answer to the athlete is worth a message.
+            return (text or self.t("Your plan stays as it is; nothing changes in your calendar.")) if asked else "", []
+        text = "\n\n".join(x for x in (text, self.t("📅 Changed in your calendar:") + "\n" + "\n".join(result["lines"])) if x)
+        rows = [[InlineKeyboardButton(self.t("↩️ Undo"), callback_data=f"u:{result['id']}")]] if result["id"] else []
+        return text, rows
+
+    async def _adapt(self, asked: str = "", signal: str = "") -> tuple[str, list]:
+        """Handles everything that may change the sessions ahead in one go. Returns the message and its buttons."""
+        async with self.adapt_lock:
+            today = self.today()
+            queue = self.store.get("adapt_queue", [])
+            self.store.delete("adapt_queue")
+            await self.staff.sync_sick(today)
+            reasons = [q["reason"] for q in queue] + [x for x in (signal, asked) if x]
+            if not reasons or (not asked and self.staff.planned_until(today) < today):
+                return "", []
+            try:
+                result = await self.staff.adapt(today, "\n".join(reasons), bool(asked))
+            except Exception:
+                again = [{**q, "tries": q["tries"] + 1} for q in queue if q["tries"] + 1 < self.staff.ADAPT_TRIES]
+                if again:
+                    self.store.set("adapt_queue", again + self.store.get("adapt_queue", []))
+                raise
+            return self.adjustment(result, bool(asked))
+
+    async def run_adapt(self, bot, asked: str = "") -> None:
+        """Right after a message: changes the sessions ahead when what was said asks for it, and says what changed."""
+        if not self.cfg.coach_plans or not (asked or self.store.get("adapt_queue")):
+            return
+        await self.typing(bot)
+        try:
+            text, rows = await self._adapt(asked)
+        except Exception as e:
+            log.exception("Adjusting the plan failed")
+            if asked:
+                await self.tell(bot, self.t("⚠️ Changing your plan didn't work: {e}\nNothing changed in your calendar. Ask me "
+                                            "again in a moment.", e=e))
+            return
+        if text:
+            await self.tell(bot, text, InlineKeyboardMarkup(rows) if rows else None)
+
+    async def change_sessions(self, bot, request: str) -> None:
+        """The athlete wants something different: straight into the calendar. Without a plan, the staff makes one."""
+        if self.staff.planned_until(self.today()) < self.today():
+            await self.run_meeting(bot, "🧑‍🤝‍🧑 Calling the staff together. The review and plan follow in a few minutes.",
+                                   wishes=request)
+            return
+        await self.run_adapt(bot, asked=request)
+
+    async def undo_adjustment(self, bot, adjustment_id: int) -> None:
+        async with self.adapt_lock:
+            n, errors = await self.staff.undo_adjustment(adjustment_id, self.today())
+        msg = self.t("↩️ Undone: {n} session(s) are as they were before.", n=n) if n else \
+            self.t("There's nothing left to undo here.")
+        if errors:
+            msg += "\n\n" + self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors)
+        await self.tell(bot, msg)
+
+    async def morning_adapt(self) -> tuple[str, list]:
+        """This morning's look at the coming sessions, only when there's a reason. For the morning message."""
+        if not self.cfg.coach_plans:
+            return "", []
+        today = self.today()
+        try:
+            signal = await self.staff.adapt_signal(today)
+            text, rows = await self._adapt(signal=signal)
+            if signal:
+                self.staff.looked(today, signal)
+            return text, rows
+        except Exception:
+            log.exception("Looking at the coming sessions failed")
+            return "", []
+
+    # --- going over to this way of working --------------------------------------------------------
+    async def adopt_coach_plans(self) -> None:
+        """Once, when the coach starts planning by himself: what was still waiting for approval goes in, and the plan is
+        made up to the goal. Marked only when done, so a restart halfway doesn't leave the athlete without a plan."""
+        self.store.delete("review")
+        self.store.delete("awaiting_feedback")
+        self.store.delete("check_change")
+        try:
+            for plan in self.store.active_plans(self.today().isoformat()):
+                if plan["status"] == "draft":
+                    await self.put_in_calendar(self.bot, plan["id"], report=False)
+            await self.plan_ahead(self.bot, check=False)
+        except Exception:
+            log.exception("Starting to plan ahead failed")
+            return
+        self.store.set("coach_plans_adopted", True)
+
+    def save_review(self, choice: str) -> None:
+        # Not in self.tasks: saving restarts this coach, which cancels those.
+        asyncio.get_running_loop().create_task(self.on_settings({"planning": {"plan_review": choice}}))
+
+    def coach_plans_offer(self) -> tuple[str, list]:
+        """Existing athletes keep going through the plan session by session, until they say the coach may plan. Asked
+        once, in a morning message."""
+        if self.cfg.coach_plans or self.store.get("coach_plans_offered") or not self.store.latest_plan():
+            return "", []
+        self.store.set("coach_plans_offered", True)
+        return (self.t("🆕 I can also do the planning for you from now on: the whole road to your goal, with the sessions "
+                       "straight in your calendar. I adjust them when you're ill, busy, or progressing faster or slower. "
+                       "You no longer approve sessions; you just tell me what doesn't fit. Shall I?"),
+                [[InlineKeyboardButton(self.t("✅ Yes, you plan"), callback_data="pv:yes"),
+                  InlineKeyboardButton(self.t("Keep it as it is"), callback_data="pv:no")]])
+
+    async def answer_offer(self, bot, yes: bool) -> None:
+        if not yes:
+            await self.tell(bot, self.t("👍 We keep going through the plan together. You can change it any time: ⚙️ Settings → "
+                                        "Plan review."))
+            if self.on_settings:
+                self.save_review("session by session")
+            return
+        await self.tell(bot, self.t("👍 Deal: I plan, you tell me what doesn't fit. I'll start with the road to your goal."))
+        if self.on_settings:  # saving restarts this coach; the new one starts planning (see start)
+            self.save_review("the coach plans")
+            return
+        self.cfg.plan_review, self.staff.coach_plans = "coach_plans", True
+        await self.adopt_coach_plans()

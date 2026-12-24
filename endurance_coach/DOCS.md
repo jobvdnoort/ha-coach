@@ -175,7 +175,7 @@ Sports are modules: swim, bike, run and strength now; others (e.g. Hyrox) can be
 ![A week with your coaching staff](https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/week.png)
 
 - **After every training** the coach gets in touch ("I see you've done your easy run!"), gives its view on the session and asks what it wants to know: how it went, and when it matters what you ate and drank or whether anything hurts. Just answer in your own words. Your answer goes to the team and is saved with the activity in intervals.icu (under "— Coach log —"), with the coach's view on the session and, after a key session, the comparison with an earlier one. The coach also looks at the blocks of the session (the intervals intervals.icu found or your watch recorded: pace, heart rate, power per block) and holds them against the planned targets, so you don't have to report your splits. The coaches see these blocks, with the planned workout, for the sessions of the last week too: just ask "how did my training go?" and the coach looks at the data itself.
-- **Morning check-in**: on the set days the head coach starts a short conversation ("how do the legs feel after Sunday?"). Everything you share (bad sleep, a busy week, a niggle) reaches the whole team. When you've already talked with the coach that day, it isn't sent: you've had your contact, and the coach doesn't ask again what you just told. Is the *Morning check-in time* the same as the *Morning time*, then the go/skip advice and the question come as one message; with different times you get the advice first and the question later.
+- **Morning check-in**: on the set days the head coach starts a short conversation ("how do the legs feel after Sunday?"). Everything you share (bad sleep, a busy week, a niggle) reaches the whole team. When you've already talked with the coach that day, it isn't sent: you've had your contact, and the coach doesn't ask again what you just told. You get one message per morning: on these days with the question in it, at the *Morning check-in time*.
 - **Evening check**: in the evening the coach looks whether today's sessions were done. If not, it asks if everything is OK. Say e.g. "move it to tomorrow" and it makes an adjusted plan for you.
 - **Reminder**: no answer to a check-in? The coach asks once more a few hours later. Never at night.
 - **Weekly meeting**: after your long session on a meeting day the fixed staff meets (plus a coach on call as a guest when there's a reason). No long session? Then on the last meeting day at the meeting time. You get a review and a plan for next week.
@@ -190,6 +190,17 @@ Sports are modules: swim, bike, run and strength now; others (e.g. Hyrox) can be
 - **Race day**: on the morning of a race you get the plan for the day instead of "plan the coming week?": meals and snack with times, warm-up, pacing for your goal and afterwards, built around the start time. The coach only asks for the start time when it isn't in the race data or in what you told lately, and asks it once. The coming week is planned in the evening, at least three hours after the start, not right after your race.
 
 <img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/plan.png" alt="Going through next week's plan, session by session" width="360">
+
+### The coach plans
+With **Plan review** on *the coach plans* (the default for a new installation) you don't approve sessions. The coach owns the plan; you say what doesn't fit.
+
+- **The road to your goal** (`/season`): from today to your next A race (else a B race, a goal with a date, or twelve weeks), in phases with a focus, the load, the key sessions and a milestone per phase. The start of each phase is a note in your intervals.icu calendar. A new race or goal, or progress that differs a lot from what was expected? Then the coach works the road out again and tells you.
+- **Always about two weeks or more of written-out sessions ahead.** The staff writes them out in blocks of four weeks, from that road, and puts them straight in your calendar. What comes after a race is planned once you've run it. Earlier sessions of the coach for the same days go out (`/restore` puts them back); what you put in the calendar yourself, your fixed sessions and what's already done stay.
+- **Something can't be done or should be different?** Just say it ("Friday doesn't work", "a bit shorter"). The coach changes only those sessions in your calendar and lists what changed, with an **↩️ Undo** button.
+- **Ill, injured or away?** Tell the coach. An illness goes into your calendar as a sick period that grows until you're better; sessions that don't go ahead come out. When you're better the coach builds up again step by step. When nobody has said anything about the illness for a week, the period stops growing.
+- **The coach keeps watch**: every weekend it holds your week and your progress (pace, weight, recovery) against the road to your goal and adjusts what's ahead. In the morning it also looks when there's a reason: still ill, two missed sessions in a week, or two days in a row with a clearly higher resting heart rate and lower HRV.
+
+Were you already coached before 1.6? Then nothing changes until you say so: the coach asks once in a morning message whether it may plan from now on. You can also choose it under ⚙️ Settings → Plan review. With *session by session* or *all at once* everything above about approving still applies.
 
 ### Fixed, flexible and optional sessions
 Tell the coach your weekly template in the intake or later with `/profile`, for example:
@@ -290,11 +301,11 @@ Every setting also has a short explanation on the Configuration tab itself. Ever
 | **Morning check-in days** | | Mornings on which the head coach asks how you're doing (default Mon and Thu). Empty = off. |
 | **Planning** | Meeting time without a long session | No long session came in? Then the meeting starts on the last meeting day at this time (default 19:00). |
 | | Long session (minutes) | `0` (default) = automatic: 80% of your usual longest session per week over the last 8 weeks. Or a fixed number of minutes. |
-| | Morning time | When flexible sessions move forward and optional sessions get their advice (default 08:00). |
-| | Morning check-in time | Default 08:00. The same as the morning time = one message with the advice and the question. |
+| | Morning time | The time of the one morning message: changes, moved sessions and the advice for optional ones (default 08:00). |
+| | Morning check-in time | On the morning check-in days that same message comes at this time, with the question in it (default 08:00). From 12:00 on it's a separate question later in the day. |
 | | Evening check | When the coach checks whether today's sessions were done (default 21:30). Empty = off. |
 | | Reminder after (hours) | After this many hours without an answer the coach asks once more (default 3; never between 22:00 and 08:00). `0` = off. |
-| | Plan review | `session by session` (default): the sessions one at a time. `all at once`: the whole plan with tick boxes. |
+| | Plan review | `the coach plans` (default): straight into your calendar, you say what doesn't fit. `session by session`: the sessions one at a time. `all at once`: the whole plan with tick boxes. |
 | | Check for new activities every (minutes) | Default 25. |
 | **Training targets** | Swim, Bike, Run | How workout steps are set: pace (swim per 100 m, run per km), power (bike, % of FTP) or heart rate, as a **zone** (e.g. `Z2 Pace`) or a **range** (e.g. `4:45-5:00/km Pace`). Defaults: swim pace zone, bike power range, run pace range. |
 | | Heart-rate advice | Off = no heart-rate targets, caps or advice. The coaches still use heart rate and HRV quietly as a sign of fatigue or illness. |
@@ -307,6 +318,7 @@ Commands work in the sidebar (the buttons above the text box, or type them) and 
 
 | Command | What it does |
 |---|---|
+| `/season` | The road to your goal, in phases; `/season new` works it out again. |
 | `/plan` | Show the current plan. |
 | `/change <what>` | Change the plan, e.g. `/change easy runs a bit faster`. |
 | `/goals` | Your goals and progress; `/goals <goal>` adds one. |

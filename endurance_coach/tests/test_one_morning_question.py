@@ -71,23 +71,61 @@ def at(c, hour, minute=0):
     c.clock = c.clock.replace(hour=hour, minute=minute)
 
 
-def test_the_planned_question_goes_into_the_morning_question(c):
-    run(c.morning_job(c.ctx()))
+def test_one_message_with_the_advice_and_the_planned_question(c):
+    """1.6: always one message, on a question day at the time of the question (09:00), whatever the two times are."""
+    run(c.ask_follow_up(c.bot))
     at(c, 8, 16)
-    run(c.ask_follow_up(c.bot))  # the message of 08:16 no longer comes
-    assert len(texts(c)) == 1 and "FTP-test" in texts(c)[0]
+    run(c.ask_follow_up(c.bot))
+    assert texts(c) == []  # nothing at 08:00 or 08:16
     at(c, 9)
-    run(c.wellbeing_job(c.ctx()))
-    assert QUESTION in c.staff.llm.tasks[-1] and "THE question of this message" in c.staff.llm.tasks[-1]
+    run(c.morning_job(c.ctx()))
     at(c, 9, 40)
     run(c.ask_follow_up(c.bot))
-    assert len(texts(c)) == 2 and texts(c)[1] == "Ben je vanochtend klachtenvrij?"
+    assert QUESTION in c.staff.llm.tasks[-1] and "THE question of this message" in c.staff.llm.tasks[-1]
+    assert len(texts(c)) == 1 and "FTP-test" in texts(c)[0] and texts(c)[0].endswith("Ben je vanochtend klachtenvrij?")
     assert c.store.get("follow_up") is None
+
+
+def test_the_clock_has_one_morning_message_per_day(c):
+    jobs = []
+
+    class Clock:
+        def __init__(self, *a):
+            pass
+
+        def repeating(self, *a, **k):
+            pass
+
+        def daily(self, fn, at, days=None):
+            jobs.append((fn.__name__, at, days))
+    from coach import bot as bot_module
+    schedule = bot_module.CoachBot.schedule.__get__(c)
+    today = c.today().weekday()
+    original, bot_module.Scheduler = bot_module.Scheduler, Clock
+    try:
+        schedule()
+        morning = [(at, days) for name, at, days in jobs if name in ("morning_job", "wellbeing_job")]
+        assert morning == [("09:00", (today,)), ("08:00", tuple(d for d in range(7) if d != today))]
+        jobs.clear()
+        c.cfg.wellbeing_time = "20:00"  # a question in the evening stays a message of its own
+        schedule()
+        assert [(n, at) for n, at, d in jobs if d != () and n in ("morning_job", "wellbeing_job")] == [
+            ("morning_job", "08:00"), ("wellbeing_job", "20:00")]
+    finally:
+        bot_module.Scheduler = original
+
+
+def test_no_reminder_of_yesterday_next_to_the_morning_message(c):
+    asked = (c.clock - timedelta(hours=11)).timestamp()
+    c.store.set("open_question", {"kind": "missed", "ts": asked, "reminded": False})
+    c.cfg.reminder_hours = 3
+    c.store.db.execute("DELETE FROM kv WHERE key='follow_up'")
+    run(c.remind(c.bot))
+    assert texts(c) == []
 
 
 def test_same_time_is_one_message(c):
     c.cfg.wellbeing_time = "08:00"
-    assert c.one_morning_message()
     run(c.morning_job(c.ctx()))
     assert len(texts(c)) == 1
     assert "FTP-test" in texts(c)[0] and texts(c)[0].endswith("Ben je vanochtend klachtenvrij?")

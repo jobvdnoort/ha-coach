@@ -10,7 +10,7 @@ An AI coaching staff for swim, bike, run and strength in Home Assistant, optiona
 - Coaches on call: the head coach brings in a specialist when there's a reason (a niggle, a dip, a race coming up)
 - A check-in after every training: how it went, food and drink, niggles
 - A weekend staff meeting with a review and a proposed plan for next week
-- Nothing goes on your intervals.icu calendar until you approve it
+- The coach plans up to your goal, puts the sessions in your intervals.icu calendar and adjusts them; or choose to approve each session first
 - Notifications through the Home Assistant app when your coach asks something
 - Several people in a household can each have their own coach, with their own conversation and settings
 

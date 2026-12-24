@@ -10,7 +10,7 @@
 
 - **Check-in after every training.** As soon as a session lands in intervals.icu, the coach asks how it went, what you ate and drank and whether anything hurts. Your answer is saved with the activity. The coach looks at your intervals block by block, not only at the average.
 - **A weekly staff meeting.** After your long session the team reviews your week: load, form, recovery, nutrition and each sport. You get a short review and a plan for the next week.
-- **You decide.** The coach goes through the plan with you session by session. Agree, ask for a change ("10 minutes shorter", "can this be on Thursday?") or skip it. Only what you approve goes into your intervals.icu calendar, as structured workouts for your watch.
+- **The coach plans, you steer.** The coach makes the road to your goal and puts the sessions in your intervals.icu calendar, weeks ahead, as structured workouts for your watch. When you're ill, busy, or ahead or behind, the coach adjusts them; when something doesn't fit, you just say so. Would you rather approve each session first? That's a setting.
 - **A conversation, not a form.** Morning check-ins, an evening check when a session is missing, one reminder when you didn't answer. What you share (sleep, stress, a niggle) reaches the whole team.
 - **Starts with a short intake by the head coach.** Health first (with the standard PAR-Q questions), then your goal and sports, your time, your data, points of attention (sleep, injuries, nutrition) and how much guidance you want. Then the head coach proposes your team. What's still missing, the coach asks later.
 - **Your goals, not just races.** Losing weight, getting fitter, a faster 5 km: the coach makes the goal SMART, records where you start and shows your progress.
@@ -21,9 +21,9 @@
 
 ![A week with your coaching staff](https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/week.png)
 
-## You decide what goes in your calendar
+## Rather decide per session?
 
-The coach goes through next week's plan with you, session by session. Tap **✅ OK** and it's in your intervals.icu calendar as a structured workout for your watch, or just say what you'd like different.
+With *Plan review* on *session by session* nothing goes into your calendar without your OK. The coach goes through next week's plan with you, session by session. Tap **✅ OK** and it's in your intervals.icu calendar as a structured workout for your watch, or just say what you'd like different.
 
 <img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/plan.png" alt="Going through next week's plan" width="360">
 

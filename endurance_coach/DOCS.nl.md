@@ -177,7 +177,7 @@ Sporten zijn modules: nu zwemmen, fietsen, lopen en kracht; andere (bijv. Hyrox)
 ![Een week met je coachingsteam](images/nl/week.png)
 
 - **Na elke training** meldt de coach zich ("Ik zie dat je je rustige run gedaan hebt!"), geeft zijn kijk op de training en vraagt wat hij wil weten: hoe het ging, en als het ertoe doet wat je at en dronk of of er iets pijn doet. Antwoord gewoon in je eigen woorden. Je antwoord gaat naar het team en wordt bewaard bij de activiteit in intervals.icu (onder "— Coach log —"), met de kijk van de coach op de training en, na een kerntraining, de vergelijking met een eerdere. De coach kijkt ook naar de blokken van de training (de intervallen die intervals.icu vond of je horloge vastlegde: tempo, hartslag, vermogen per blok) en legt ze naast de geplande doelen, dus je hoeft je splits niet door te geven. Ook bij de trainingen van de afgelopen week zien de coaches die blokken, met de geplande training ernaast: vraag gewoon "hoe vond je dat mijn training ging?" en de coach kijkt zelf naar de data.
-- **Ochtendvraag**: op de ingestelde dagen begint de hoofdcoach een kort gesprekje ("hoe voelen de benen na zondag?"). Alles wat je vertelt (slecht geslapen, drukte, een pijntje) hoort het hele team. Heb je die dag al met de coach gepraat, dan komt hij niet: je hebt je contact al gehad, en de coach vraagt niet opnieuw wat je net vertelde. Staat de *Tijd ochtendvraag* gelijk aan de *Ochtendtijd*, dan komen het doen/overslaan-advies en de vraag in één bericht; bij verschillende tijden krijg je eerst het advies en later de vraag.
+- **Ochtendvraag**: op de ingestelde dagen begint de hoofdcoach een kort gesprekje ("hoe voelen de benen na zondag?"). Alles wat je vertelt (slecht geslapen, drukte, een pijntje) hoort het hele team. Heb je die dag al met de coach gepraat, dan komt hij niet: je hebt je contact al gehad, en de coach vraagt niet opnieuw wat je net vertelde. Je krijgt één bericht per ochtend: op deze dagen met de vraag erin, op de *Tijd ochtendvraag*.
 - **Avondcheck**: 's avonds kijkt de coach of de trainingen van vandaag gedaan zijn. Zo niet, dan vraagt hij of alles goed is. Zeg je bijvoorbeeld "schuif hem naar morgen", dan maakt hij een aangepast plan voor je.
 - **Herinnering**: geef je geen antwoord op een check-in, dan vraagt de coach het een paar uur later nog één keer. Nooit 's nachts.
 - **Weekvergadering**: na je lange training op een meetingdag vergadert de vaste staf (plus een coach op afroep als gast als daar een reden voor is). Was er geen lange training, dan op de laatste meetingdag op de meetingtijd. Je krijgt een terugblik en een plan voor de volgende week.
@@ -192,6 +192,17 @@ Sporten zijn modules: nu zwemmen, fietsen, lopen en kracht; andere (bijv. Hyrox)
 - **Wedstrijddag**: op de ochtend van een wedstrijd krijg je het dagplan in plaats van "komende week plannen?": eten en snack met tijden, warming-up, tempoplan voor je doel en wat daarna, rond je starttijd. De coach vraagt alleen naar de starttijd als die niet bij de wedstrijd staat en je hem ook niet onlangs al noemde, en vraagt het één keer. De komende week wordt 's avonds gepland, minstens drie uur na de start, niet meteen na je wedstrijd.
 
 <img src="images/nl/plan.png" alt="Het plan voor volgende week training voor training doornemen" width="360">
+
+### De coach plant
+Staat **Planbespreking** op *the coach plans* (in het paneel: *de coach plant*; de standaard bij een nieuwe installatie), dan keur je geen trainingen goed. De coach heeft het plan in handen; jij zegt wat niet past.
+
+- **De weg naar je doel** (`/seizoen`): van vandaag tot je volgende A-wedstrijd (anders een B-wedstrijd, een doel met een datum, of twaalf weken), in fases met per fase de focus, de belasting, de belangrijkste trainingen en een mijlpaal. Het begin van elke fase staat als notitie in je intervals.icu-kalender. Komt er een nieuwe wedstrijd of een nieuw doel, of gaat het heel anders dan verwacht? Dan werkt de coach de weg opnieuw uit en laat hij het je weten.
+- **Altijd zo'n twee weken of meer aan uitgewerkte trainingen vooruit.** De staf werkt ze uit in blokken van vier weken, vanuit die weg, en zet ze direct in je kalender. Wat na een wedstrijd komt, wordt gepland als je hem gelopen hebt. Eerdere trainingen van de coach op dezelfde dagen gaan eruit (`/herstel` zet ze terug); wat je zelf in de kalender zette, je vaste trainingen en wat al gedaan is, blijven staan.
+- **Kan iets niet of moet het anders?** Zeg het gewoon ("vrijdag lukt niet", "iets korter"). De coach past alleen die trainingen aan in je kalender en laat zien wat er veranderd is, met een knop **↩️ Terugdraaien**.
+- **Ziek, geblesseerd of weg?** Vertel het de coach. Ziekte komt als ziekteperiode in je kalender en groeit mee tot je beter bent; trainingen die niet doorgaan, gaan eruit. Ben je beter, dan bouwt de coach stap voor stap weer op. Heeft niemand een week lang iets over de ziekte gezegd, dan groeit de periode niet verder.
+- **De coach houdt het in de gaten**: elk weekend legt hij je week en je vooruitgang (tempo, gewicht, herstel) naast de weg naar je doel en stelt hij bij wat er nog komt. 's Ochtends kijkt hij ook als er een reden is: nog ziek, twee gemiste trainingen in een week, of twee dagen achter elkaar een duidelijk hogere rusthartslag en lagere HRV.
+
+Werd je al gecoacht vóór 1.6? Dan verandert er niets tot jij het zegt: de coach vraagt één keer in een ochtendbericht of hij voortaan mag plannen. Je kunt het ook zelf kiezen bij ⚙️ Instellingen → Plan doornemen. Met *session by session* of *all at once* blijft alles hierboven over goedkeuren gelden.
 
 ### Vaste, flexibele en optionele trainingen
 Vertel de coach je weekschema in de intake of later met `/profile`, bijvoorbeeld:
@@ -292,11 +303,11 @@ Elke instelling heeft ook een korte uitleg op de tab Configuratie zelf (in het E
 | **Dagen voor de ochtendvraag** | | Ochtenden waarop de hoofdcoach vraagt hoe het gaat (standaard ma en do). Leeg = uit. |
 | **Planning** | Meetingtijd zonder lange training | Kwam er geen lange training binnen, dan begint de vergadering op de laatste meetingdag op deze tijd (standaard 19:00). |
 | | Lange training (minuten) | `0` (standaard) = automatisch: 80% van je gebruikelijke langste training per week over de laatste 8 weken. Of een vast aantal minuten. |
-| | Ochtendtijd | Dan schuiven flexibele trainingen door en krijgen optionele trainingen hun advies (standaard 08:00). |
-| | Tijd ochtendvraag | Standaard 08:00. Gelijk aan de ochtendtijd = één bericht met het advies en de vraag. |
+| | Ochtendtijd | Het tijdstip van het ene ochtendbericht: aanpassingen, doorgeschoven trainingen en het advies voor optionele trainingen (standaard 08:00). |
+| | Tijd ochtendvraag | Op de dagen met een ochtendvraag komt datzelfde bericht op dit tijdstip, met de vraag erin (standaard 08:00). Vanaf 12:00 is het een aparte vraag later op de dag. |
 | | Avondcheck | Tijd waarop de coach kijkt of de trainingen van vandaag gedaan zijn (standaard 21:30). Leeg = uit. |
 | | Herinnering na (uren) | Na zoveel uur zonder antwoord vraagt de coach het nog één keer (standaard 3; nooit tussen 22:00 en 08:00). `0` = uit. |
-| | Planbespreking | `session by session` (standaard): de trainingen één voor één. `all at once`: het hele plan met vinkjes. |
+| | Planbespreking | `the coach plans` (standaard): direct in je kalender, jij zegt wat niet past. `session by session`: de trainingen één voor één. `all at once`: het hele plan met vinkjes. |
 | | Nieuwe activiteiten checken elke (minuten) | Standaard 25. |
 | **Trainingsdoelen** | Zwemmen, Fietsen, Hardlopen | Hoe trainingsstappen worden ingesteld: tempo (zwemmen per 100 m, lopen per km), vermogen (fietsen, % van FTP) of hartslag, als **zone** (bijv. `Z2 Pace`) of **bereik** (bijv. `4:45-5:00/km Pace`). Standaard: zwemmen tempozone, fietsen vermogensbereik, lopen tempobereik. |
 | | Hartslagadvies | Uit = geen hartslagdoelen, -grenzen of -advies. De coaches gebruiken hartslag en HRV wel stil als signaal van vermoeidheid of ziekte. |
@@ -309,6 +320,7 @@ Commando's werken in het zijmenu (de knoppen boven het tekstvak, of typ ze) en i
 
 | Commando | Wat het doet |
 |---|---|
+| `/seizoen` of `/season` | De weg naar je doel, in fases; `/seizoen nieuw` werkt hem opnieuw uit. |
 | `/plan` | Het huidige plan tonen. |
 | `/change <wat>` | Het plan aanpassen, bijv. `/change rustige runs iets sneller`. |
 | `/goals` of `/doelen` | Je doelen en voortgang; `/goals <doel>` voegt er een toe. |

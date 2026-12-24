@@ -298,4 +298,4 @@ configuratiescherm niet per aanbieder hoeft te veranderen. Een eigen model-ID ka
 
 - ✅ 1.1: Telegram optioneel, meerdere gebruikers met elk een eigen coach, instellingen in het paneel, meldingen via de Home Assistant-app.
 - Later: een dashboard-kaart met het plan van vandaag en de laatste berichten.
-- Idee: actieve blessures en vakanties ook als notitie in de intervals.icu-kalender zetten.
+- Idee: actieve blessures en vakanties ook in de intervals.icu-kalender zetten (ziekte staat er sinds 1.6.0 in).

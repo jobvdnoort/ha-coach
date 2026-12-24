@@ -361,6 +361,13 @@ class Store:
     def workouts(self, plan_id: int) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM workouts WHERE plan_id=? ORDER BY date, id", (plan_id,)).fetchall()
 
+    def plan_sessions(self, plan) -> list[sqlite3.Row]:
+        """What a plan holds now: once it's in the calendar without the sessions that were left out or taken out."""
+        rows = self.workouts(plan["id"])
+        if plan["status"] != "written":
+            return rows
+        return [w for w in rows if w["event_id"] or (w["approved"] and w["review_state"] != "skipped" and not w["removed_by"])]
+
     def workout(self, workout_id: int) -> sqlite3.Row | None:
         return self.db.execute("SELECT * FROM workouts WHERE id=?", (workout_id,)).fetchone()
 
@@ -368,6 +375,14 @@ class Store:
         sets = ", ".join(f"{k}=?" for k in fields)
         self.db.execute(f"UPDATE workouts SET {sets} WHERE id=?", (*fields.values(), workout_id))
         self.db.commit()
+
+    def add_workout(self, plan_id: int, w: dict) -> int:
+        """One more session in an existing plan."""
+        cur = self.db.execute(
+            "INSERT INTO workouts(plan_id, date, sport, name, duration_min, description, purpose) VALUES(?,?,?,?,?,?,?)",
+            (plan_id, w["date"], w["sport"], w["name"], w["duration_minutes"], w["description"], w["purpose"]))
+        self.db.commit()
+        return cur.lastrowid
 
     def toggle_workout(self, workout_id: int) -> None:
         self.db.execute("UPDATE workouts SET approved = 1 - approved WHERE id=? AND event_id IS NULL", (workout_id,))

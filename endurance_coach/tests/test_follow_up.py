@@ -26,6 +26,7 @@ def test_check_is_done_by_the_head_coach(tmp_path, monkeypatch):
     from coach import staff as staff_module
     c = make_coach(tmp_path, intervals_key="iv", team=["analyst", "recovery", "run", "nutrition"])
     c.staff.llm = CheckLLM()
+    c.staff.coach_plans = False  # the athlete approves; the other way is in test_coach_plans.py
 
     async def pack(*a, **k):
         return {}

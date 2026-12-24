@@ -15,7 +15,7 @@ First time: the head coach starts with a short intake (health, goal and sports, 
 
 Busy weeks: sessions can be fixed (/fixed), flexible within a group of days (e.g. Mon or Tue) or optional. If you skip a flexible session, I move it to the next day of its window in the morning. For optional sessions you get a go/skip advice that morning.
 
-Weekend: after your long session the team meets and sends a review. Then we go through next week's sessions one by one: say OK and it goes into your calendar, or tell me what you'd like different. Nothing goes on or comes off your calendar without your approval; /restore puts back what was replaced. You can change a plan at any time: just ask, or use /change.
+The plan: I make the road to your goal (/season) and put the sessions in your calendar, always a few weeks ahead. You don't approve them one by one; tell me when something can't be done or should be different and I change it. In the weekend, after your long session, I look back at your week and adjust what's ahead. When you're ill I take sessions out, and I build up again afterwards. Every change can be undone, also with /restore. Would you rather approve each session first? Choose that under ⚙️ Settings → Plan review.
 
 A few mornings a week I'll ask how you're doing. What you tell me reaches the whole team. The fixed staff joins every weekly meeting; the other coaches are on call: the head coach brings them in when there's a reason (a niggle, a dip, a race coming up). You choose the fixed staff under ⚙️ Settings in the Coach panel in Home Assistant, or ask for a proposal with /team.
 
@@ -29,6 +29,7 @@ Commands
 /goals – your goals and progress, or "/goals <goal>", e.g. "/goals lose 5 kg before summer" or "/goals get fitter"
 /races – your races, e.g. "/races Bruggenloop 15 km on 13 December, goal 1:15, main goal". Races and goals with a date go into your intervals.icu calendar by themselves
 /meeting – staff meeting now. Mid-week the head coach checks how your week is going (the plan stays); "/meeting new" makes a new plan anyway; "/meeting 4" plans the next four weeks at once
+/season – the road to your goal in phases; "/season new" works it out again
 /plan – show the current plan
 /change – change the current plan, e.g. "/change easy runs a bit faster"
 /restore – put back sessions the coach removed from your calendar
@@ -47,7 +48,7 @@ De eerste keer begint de hoofdcoach met een korte intake (gezondheid, doel en sp
 
 Drukke weken: trainingen kunnen vast zijn (/fixed), flexibel binnen een groep dagen (bijv. ma of di) of optioneel. Sla je een flexibele training over, dan schuif ik hem 's ochtends door naar de volgende dag. Voor optionele trainingen krijg je die ochtend een go/skip-advies.
 
-Weekend: na je lange training vergadert het team en krijg je een terugblik. Daarna lopen we de trainingen van volgende week één voor één door: zeg OK en hij staat in je kalender, of zeg wat je anders wilt. Zonder jouw akkoord komt er niets in of uit je kalender; /herstel zet terug wat vervangen is. Je kunt een plan altijd aanpassen: vraag het gewoon, of gebruik /change.
+Het plan: ik maak de weg naar je doel (/seizoen) en zet de trainingen in je kalender, altijd een paar weken vooruit. Je hoeft ze niet één voor één goed te keuren; zeg het als iets niet kan of anders moet, dan pas ik het aan. In het weekend, na je lange training, kijk ik terug op je week en stel ik bij wat er nog komt. Ben je ziek, dan haal ik trainingen eruit en daarna bouwen we weer op. Elke aanpassing kun je terugdraaien, ook met /herstel. Wil je liever eerst elke training goedkeuren? Kies dat bij ⚙️ Instellingen → Plan doornemen.
 
 Een paar ochtenden per week vraag ik hoe het met je gaat. Wat je vertelt, hoort het hele team. De vaste staf zit bij elke weekmeeting; de andere coaches zijn op afroep: de hoofdcoach schakelt ze in als er een reden is (een pijntje, een dip, een wedstrijd in zicht). De vaste staf kies je bij ⚙️ Instellingen in het Coach-paneel in Home Assistant, of vraag een voorstel met /team.
 
@@ -61,6 +62,7 @@ Commando's
 /goals – je doelen en voortgang, of "/goals <doel>", bijv. "/goals 5 kilo afvallen voor de zomer" of "/goals fitter worden"
 /races – je wedstrijden, bijv. "/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel". Wedstrijden en doelen met een datum komen vanzelf in je intervals.icu-kalender
 /meeting – de stafvergadering nu. Midden in de week checkt de hoofdcoach hoe je week gaat (je plan blijft); "/meeting nieuw" maakt toch een nieuw plan; "/meeting 4" plant de komende vier weken in één keer
+/seizoen – de weg naar je doel in fases; "/seizoen nieuw" werkt hem opnieuw uit
 /plan – het huidige plan tonen
 /change – het huidige plan aanpassen, bijv. "/change rustige runs iets sneller"
 /restore (of /herstel) – trainingen terugzetten die de coach uit je kalender haalde
@@ -387,6 +389,79 @@ NL = {
         "🧑‍🤝‍🧑 Check halverwege de week: de hoofdcoach kijkt hoe je week gaat. Je plan voor de komende weken blijft zoals het is. (Toch nu een nieuw plan? Gebruik /meeting new.)",
     "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form & video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?":
         "Dank je! Foto's en video's bekijken (je squat, zwemslag of fietshouding) komt binnenkort: onze vorm- en videoanalist maakt zich er klaar voor. Kun je voor nu in woorden beschrijven waar ik naar moet kijken?",
+    # 1.6: the coach plans
+    "📅 The plan for {first} – {last} is in your calendar.":
+        "📅 Het plan voor {first} – {last} staat in je kalender.",
+    "↩️ Undone: {n} session(s) are as they were before.":
+        "↩️ Teruggedraaid: {n} training(en) staan weer zoals ze stonden.",
+    "There's nothing left to undo here.":
+        "Hier valt niets meer terug te draaien.",
+    "🆕 I can also do the planning for you from now on: the whole road to your goal, with the sessions straight in your calendar. I adjust them when you're ill, busy, or progressing faster or slower. You no longer approve sessions; you just tell me what doesn't fit. Shall I?":
+        "🆕 Ik kan het plannen voortaan ook helemaal voor je doen: de hele weg naar je doel, met de trainingen direct in je kalender. Ik pas ze aan als je ziek of druk bent, of als het sneller of langzamer gaat dan gedacht. Je hoeft geen trainingen meer goed te keuren; je zegt alleen wat niet past. Zal ik dat doen?",
+    "🧭 I'm working out the road to your goal…":
+        "🧭 Ik werk de weg naar je doel uit…",
+    "🔄 {n} session(s) of the previous plan went out of your calendar. /restore puts them back.":
+        "🔄 {n} training(en) van het vorige plan zijn uit je kalender gehaald. /herstel zet ze terug.",
+    "👍 Deal: I plan, you tell me what doesn't fit. I'll start with the road to your goal.":
+        "👍 Afgesproken: ik plan, jij zegt wat niet past. Ik begin met de weg naar je doel.",
+    "👍 We keep going through the plan together. You can change it any time: ⚙️ Settings → Plan review.":
+        "👍 We blijven het plan samen doornemen. Je kunt het altijd aanpassen: ⚙️ Instellingen → Plan doornemen.",
+    "⚠️ That didn't work right now. I'll try again at the next meeting, or use /season.":
+        "⚠️ Dat lukte nu niet. Ik probeer het opnieuw bij de volgende vergadering, of gebruik /seizoen.",
+    "🧑‍🤝‍🧑 The staff is writing out {first} up to and including {last}. That takes a few minutes.":
+        "🧑‍🤝‍🧑 De staf werkt {first} t/m {last} uit. Dat duurt een paar minuten.",
+    "↩️ Undo":
+        "↩️ Terugdraaien",
+    "✅ Yes, you plan":
+        "✅ Ja, plan jij maar",
+    "Keep it as it is":
+        "Laat zoals het is",
+    "⚠️ Not everything went into your calendar:":
+        "⚠️ Niet alles is in je kalender gekomen:",
+    "⚠️ Changing your plan didn't work: {e}\nNothing changed in your calendar. Ask me again in a moment.":
+        "⚠️ Je plan aanpassen lukte niet: {e}\nEr is niets veranderd in je kalender. Vraag het me zo nog eens.",
+    "⚠️ This didn't work in your calendar:":
+        "⚠️ Dit lukte niet in je kalender:",
+    "📅 Changed in your calendar:":
+        "📅 Aangepast in je kalender:",
+    "🔁 Try again":
+        "🔁 Opnieuw proberen",
+    "Getting fitter":
+        "Fitter worden",
+    "Base":
+        "Basis",
+    "Easy volume, regularity, strength":
+        "Rustige omvang, regelmaat, kracht",
+    "Build":
+        "Opbouw",
+    "Longer sessions and threshold work":
+        "Langere trainingen en werk rond je drempel",
+    "Peak":
+        "Piek",
+    "Goal-specific sessions at goal intensity":
+        "Trainingen gericht op je doel, op doelintensiteit",
+    "Taper":
+        "Taper",
+    "Less volume, stay sharp, rest":
+        "Minder omvang, scherp blijven, rusten",
+    "{n} weeks to go":
+        "Nog {n} weken",
+    "You're ill, so first rest. I'll look at the days after that later.":
+        "Je bent ziek, dus eerst rust. Naar de dagen daarna kijk ik later.",
+    "content changed":
+        "inhoud aangepast",
+    "Your road to":
+        "Jouw weg naar",
+    "📅 Your plan for this week is still waiting for your approval, so nothing is in your calendar yet.":
+        "📅 Je plan voor deze week wacht nog op je akkoord, dus er staat nog niets in je kalender.",
+    "It's in your calendar, with the full workouts. Does something not fit, or would you like it different? Just tell me and I'll change it.":
+        "Het staat in je kalender, met de volledige trainingen. Past er iets niet of wil je iets anders? Zeg het gewoon, dan pas ik het aan.",
+    "🧑‍🤝‍🧑 The head coach is looking back at your week and at whether what's ahead still fits you and your goal.":
+        "🧑‍🤝‍🧑 De hoofdcoach kijkt terug op je week en of wat er nog komt bij jou en je doel past.",
+    "📅 Show the plan":
+        "📅 Toon het plan",
+    "The road to your goal, in phases":
+        "De weg naar je doel, in fases",
 }
 
 
