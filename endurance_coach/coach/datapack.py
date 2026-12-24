@@ -220,11 +220,19 @@ def summarize_thresholds(profile: dict) -> list[dict]:
     return out
 
 
+def _weekday(day: str | None) -> str | None:
+    try:
+        return date.fromisoformat((day or "")[:10]).strftime("%a")
+    except ValueError:
+        return None
+
+
 def summarize_events(events: list[dict]) -> list[dict]:
     return [
         {
             "id": e.get("id"),
             "date": (e.get("start_date_local") or "")[:10],
+            "weekday": _weekday(e.get("start_date_local")),
             "category": e.get("category"),
             "type": e.get("type"),
             "name": e.get("name"),

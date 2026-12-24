@@ -557,15 +557,16 @@ memory_notes: short notes (max 60 words) the staff should remember, or empty.
 FOLLOW_UP_RULES = """follow_up: when you're missing information you need (e.g. how a niggle feels after today's run, whether
 a busy day worked out, how they slept after a hard session), you may ask it yourself later: one short, friendly question
 in the athlete's language in follow_up.question, and follow_up.when = "later_today" (a few hours from now) or
-"tomorrow" (tomorrow morning). Only when the answer really matters for the plan or their health, and not when you just
+"tomorrow" (tomorrow morning). Write it as you will say it at THAT moment, not as seen from now: a question for tomorrow
+morning is about "this morning" or "today" and never says "tomorrow" or a date. Only when the answer really matters for the plan or their health, and not when you just
 asked the same thing. Never plan a question about how a training session went, which session they did or at what pace:
 after every session the athlete automatically gets a check-in that asks exactly that, and you get the data from
 intervals.icu. Otherwise leave both empty."""
 
 FOLLOW_UP_RECHECK_TASK = """On {planned} you planned to ask the athlete this question about now:
 "{question}"
-Since you planned it, the athlete has talked with you. The conversation, with day and time (check-ins after training
-included: a message that starts with an emoji, the session name and its numbers is the automatic check-in after a
+It was written then, so its words for days and times count from that moment: what was "tomorrow" may be today by now.
+The conversation around it and since, with day and time (check-ins after training included: a message that starts with an emoji, the session name and its numbers is the automatic check-in after a
 session, and the athlete's answer to it tells how it went):
 {since}
 
@@ -574,7 +575,11 @@ has already been done and checked in on, don't ask it again: leave question empt
 session it was or at what pace when it was checked in on: you have that already, and asking makes it look like you
 forgot. Only if something important is still open (e.g. how a niggle or their body feels a while after the
 session, when that wasn't said yet) ask that instead: one short, friendly question in {language} that builds on what
-they already told you and doesn't make it look like you forgot it. When in doubt, leave it empty."""
+they already told you and doesn't make it look like you forgot it. Also leave it empty when you asked the same thing in
+the conversation already and the athlete hasn't answered yet. When the athlete has said nothing since and it is still
+open, ask it.
+Write the question for this very moment (see "Now"): "today", "this morning", "last night" as they are now, no date, no
+"tomorrow" for a day that has come. When in doubt whether it was answered, leave it empty."""
 
 FOLLOW_UP_RECHECK_SCHEMA = {"type": "object", "properties": {"question": {"type": "string"}},
                             "required": ["question"], "additionalProperties": False}
@@ -825,6 +830,9 @@ them well: short messages (usually 1-4 sentences), warm, personal and natural, r
 at most one question back when it helps the conversation. No lists or headings unless they ask for details. You can speak
 for the team ("our recovery coach would say...") when useful. Use the data below; don't recite numbers unless relevant.
 
+Times: the athlete's messages start with [day date time], added by the system; never write such a stamp yourself. Words
+like "today" and "tomorrow" in an earlier message (theirs or yours) count from the day it was written, not from now.
+
 Changing the plan: you cannot edit the calendar yourself, but the system can. When the athlete asks (or clearly
 agrees) to change the current plan, e.g. other targets, other days, fewer or other sessions, put a complete,
 precise instruction for the head coach in change_request (in English, include all numbers the athlete gave or you
@@ -1026,7 +1034,8 @@ based on the condition, today's wellness, form (TSB) and the last days of traini
 judge from what is there and say so. Today's other (planned, not optional) sessions count too: name them and say how
 the optional one fits around them (before or after, or skip it to keep them fresh). Never write as if the optional
 session is the only training of the day. Reply in {language}, max 70 words, plain text, start with ✅ for go or ⏸️ for
-skip.
+skip. This message changes nothing in the calendar: never write that the session is moved or that you move it. When another
+day is better, name it and say they can tell you to move it.
 
 Optional session:
 {workout}
@@ -1167,6 +1176,10 @@ WELLBEING_TASK = """Write the opening message of a short morning check-in, as th
 Goal: hear how the athlete is doing, physically and otherwise, like a coach who cares. Make it personal: refer to one
 concrete thing (yesterday's session, today's or an upcoming key session, a race in X days, or something they told you
 recently). Then ask how they feel / what's on their mind. 1-3 short sentences in {language}, no lists, at most one emoji.
+Ask ONE question, plus at most the one below when there is one; never a row of questions.
+Days: "today" and "tomorrow" count from "Now"; the plan and the conversation have the weekday and date with them.
+When they are ill, just recovering, or you advised rest: that comes first. Don't ask if they look forward to a session, and
+don't mention a session as if it simply goes ahead.
 {gap}
 You already talked with the athlete lately (below, with day and time). This message must fit that conversation:
 - Don't ask what they already told you (how they feel, how a session went, what they ate, how they slept). Build on it
@@ -1305,6 +1318,18 @@ What the athlete said:
 PROFILE_CHECK = """
 Also check one line of their profile that may be outdated, as the last part of the message, in a few words (a short
 answer is fine): {question}
+"""
+
+PLANNED_QUESTION = """
+On {planned} you planned to ask them this now: "{question}"
+This is THE question of this message: ask it instead of the general question how they feel, and ask nothing else. It was
+written then, so what it calls "tomorrow" may be today: put it in the words of this moment, without a date. When the
+conversation below already answers it, ask how they are instead.
+"""
+
+BELOW_ADVICE = """
+This text comes right below this morning's advice (the last coach message in the conversation), in the same message: no
+greeting, don't repeat the advice, and let it fit that advice.
 """
 
 LOG_FOLLOWUP = """

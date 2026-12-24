@@ -157,6 +157,15 @@ class Staff:
                 f"and for the time of day: don't wish good night in the morning. 'The coming four weeks' (or 'next "
                 f"month') run from {fmt(four[0])} up to and including {fmt(four[1])}.")
 
+    def day_label(self, iso: str) -> str:
+        """'2026-12-24 Thu (today)': the weekday written out, because a model that has to work it out gets it wrong."""
+        try:
+            d = date.fromisoformat((iso or "")[:10])
+        except ValueError:
+            return iso or ""
+        near = {-1: " (yesterday)", 0: " (today)", 1: " (tomorrow)"}.get((d - self.today()).days, "")
+        return f"{d.isoformat()} {self.SHORT_DAYS[d.weekday()]}{near}"
+
     def on_call(self) -> list[str]:
         """Roles the head coach may bring in when there's a reason (not on the fixed staff)."""
         return [r for r in roles.ROLES if r not in self.team] if self.on_demand else []
@@ -178,6 +187,8 @@ class Staff:
         if not note.strip():
             return
         notes = self.store.get("team_notes", [])
+        if any(n["date"] == today.isoformat() and n["note"].lower() == note.strip().lower() for n in notes):
+            return  # noted already today
         notes.append({"date": today.isoformat(), "note": note.strip()})
         keep_from = (today - timedelta(days=self.TEAM_NOTE_KEEP_DAYS)).isoformat()
         self.store.set("team_notes", [n for n in notes if n["date"] >= keep_from][-self.TEAM_NOTE_KEEP:])
@@ -233,10 +244,20 @@ class Staff:
         for item in items or []:
             if not isinstance(item, dict):
                 continue
-            title, details = (item.get("title") or "").strip(), (item.get("details") or "").strip()
-            action, entry_id = item.get("action"), item.get("entry") or 0
+            title, details = str(item.get("title") or "").strip(), str(item.get("details") or "").strip()
+            action, entry_id = item.get("action"), self._entry_id(item.get("entry"))
+            kind = item.get("kind") if item.get("kind") in prompts.LOG_KINDS else "life"
             if action == "new" and title.lower() in open_entries:  # already in the logbook: it's news about it
                 action, entry_id = "update", open_entries[title.lower()]["id"]
+            elif action in ("update", "resolve") and not (entry_id and self.store.log_entry(entry_id)):
+                # No (or a wrong) number: find the entry by its title. News about something that isn't in the logbook
+                # is a new entry, so what the athlete said isn't lost.
+                if title.lower() in open_entries:
+                    entry_id = open_entries[title.lower()]["id"]
+                elif action == "update" and title and details:
+                    action = "new"
+                else:
+                    log.warning("Logbook item without a matching entry: %s", item)
             if action in ("update", "resolve"):
                 entry = self.store.log_entry(entry_id) if entry_id else None
                 if not entry or entry["status"] == "resolved":
@@ -254,17 +275,30 @@ class Staff:
                 past = title.lower().startswith("(past)")
                 if past:
                     title = title[6:].strip()
-                new_id = self.store.add_log(today.isoformat(), item.get("kind") or "life", status, title, details,
-                                            item.get("until") or "", source, bool(item.get("major")))
+                new_id = self.store.add_log(today.isoformat(), kind, status, title, details,
+                                            self._iso_day(item.get("until")), source, bool(item.get("major")))
                 if past:
                     self.store.update_log(new_id, "", resolve=True)
                 open_entries[title.lower()] = {"id": new_id}
                 saved.append({"action": "new", "title": title, "status": status})
-                kind = item.get("kind") or "life"
                 if not past and status == "active" and source != "start" and kind in self.CONSULT_ON_LOG:
                     self.queue_consult(self.CONSULT_ON_LOG[kind], f"New in the logbook ({kind}): {title}. {details}",
                                        f"log:{new_id}")
         return saved
+
+    @staticmethod
+    def _entry_id(value) -> int:
+        """The number of a logbook entry; not every model gives a bare integer ("3", "#3")."""
+        m = re.search(r"\d+", str(value or ""))
+        return int(m.group()) if m else 0
+
+    @staticmethod
+    def _iso_day(value) -> str:
+        """YYYY-MM-DD, or empty when it isn't a date (then an absence would never, or at once, be over)."""
+        try:
+            return date.fromisoformat(str(value or "").strip()[:10]).isoformat()
+        except ValueError:
+            return ""
 
     @staticmethod
     def _is_news(entry: dict, details: str) -> bool:
@@ -1186,8 +1220,23 @@ class Staff:
         return "\n".join(lines) or "(nothing)"
 
     def recent_chat_text(self) -> str:
-        return "\n".join(f"{m['role']}: {m['content']}" for m in self.store.recent_chat(6)
+        return "\n".join(f"[{self._when(m['ts'])}] {m['role']}: {m['content']}" for m in self.store.chat_since(0, 6)
                          if isinstance(m.get("content"), str)) or "(none)"
+
+    def dated_chat(self, limit: int = 16) -> list[dict]:
+        """The last messages as turns for the chat, with day and time on the athlete's side only (a stamp on the
+        coach's own messages gets imitated). Without them 'tomorrow' in yesterday's message is read as from today."""
+        out, day = [], ""
+        for m in self.store.chat_since(0, limit):
+            stamp = self._when(m["ts"])
+            if m["role"] == "user":
+                out.append({"role": "user", "content": f"[{stamp}] {m['content']}"})
+            else:
+                if stamp[:9] != day:
+                    out.append({"role": "user", "content": f"[{stamp}] (the athlete said nothing; you wrote first)"})
+                out.append({"role": m["role"], "content": m["content"]})
+            day = stamp[:9]
+        return out
 
     def guests(self, today: date) -> list[tuple[str, str]]:
         """Coaches on call who join this weekly meeting, with the reason. Fixed rules, no AI cost."""
@@ -1353,7 +1402,7 @@ class Staff:
         reports = await asyncio.gather(*(self._coach_report(r, pack_block, None, check=True, guest=reason)
                                          for r, reason in guests.items()))
         minutes = dict(zip(guests, reports))
-        remaining = "\n".join(f"- {w['date']} {w['sport']} {w['name']} {w['duration_min']} min"
+        remaining = "\n".join(f"- {self.day_label(w['date'])} {w['sport']} {w['name']} {w['duration_min']} min"
                                for w in self.store.workouts(plan_id)
                                if w["event_id"] and today.isoformat() <= w["date"] <= end.isoformat()) or "(none)"
         staff_txt = "\n\n".join(f"### {roles.ROLES[r].title}\n{t}" for r, t in minutes.items()) or "(none)"
@@ -1396,11 +1445,18 @@ class Staff:
             return None
         return f["question"]
 
-    async def recheck_follow_up(self, question: str, asked: float) -> str:
-        """A planned question can be overtaken by what the athlete said since (e.g. the check-in after the session
-        already told how it went). Then it's dropped or turned into what is really still open."""
-        if not self.store.athlete_spoke_since(asked):
-            return question
+    def drop_follow_up(self, follow_up: dict) -> bool:
+        """Forgets a planned question; False when a newer one took its place meanwhile (that one stays)."""
+        if (self.store.get("follow_up") or {}).get("asked") != follow_up["asked"]:
+            return False
+        self.store.delete("follow_up")
+        return True
+
+    async def recheck_follow_up(self, question: str, asked: float) -> str | None:
+        """A planned question can be overtaken by what was said since (e.g. the check-in after the session already
+        told how it went): then it's dropped or turned into what is really still open. And it was written hours or a
+        day earlier, so it is always put in the words of now ("tomorrow morning" has become this morning).
+        Empty: don't ask it. None: the AI couldn't be reached."""
         task = prompts.FOLLOW_UP_RECHECK_TASK.format(
             question=question, language=self.language, planned=self._when(asked),
             since=self.transcript(since=asked - 6 * 3600, limit=30))
@@ -1408,8 +1464,8 @@ class Staff:
             result = await self.llm.json(self.system(), [{"role": "user", "content": task}],
                                          prompts.FOLLOW_UP_RECHECK_SCHEMA, effort="medium", max_tokens=2000)
         except Exception:
-            log.warning("Re-checking the follow-up question failed; not asking it", exc_info=True)
-            return ""
+            log.warning("Re-checking the follow-up question failed", exc_info=True)
+            return None
         return (result.get("question") or "").strip()
 
     @staticmethod
@@ -1967,21 +2023,29 @@ class Staff:
         if comparison and not self.store.diary_has(f"cmp:{act_id}"):
             self.store.add_diary((a.get("start_date_local") or self.today().isoformat())[:10], "comparison",
                                  a.get("name") or a.get("type") or "", comparison, f"cmp:{act_id}", "check-in")
+        followup = "" if is_followup else (result.get("follow_up_question") or "").strip()
+        if followup and not self._asks(result["reply"], followup):
+            result["reply"] = f"{result['reply'].rstrip()}\n\n{followup}"  # otherwise we'd wait for an answer to nothing
         logged = self.apply_log(result.pop("log", None) or [], self.today(), "check-in")
         if logged:
             result["reply"] += "\n\n" + self.log_confirmation(logged)
         stored = {k: dedupe_parts(v) if isinstance(v, str) else v for k, v in result.items()
                   if k not in ("reply", "follow_up_question") and v not in (None, "")}
-        followup = "" if is_followup else (result.get("follow_up_question") or "").strip()
         done = not followup
         self.store.set_activity_state(act_id, "done" if done else "followup",
                                       checkin_json=json.dumps(stored, ensure_ascii=False), followup_question=followup)
         # The head coach should know what was said in the check-in (and not ask "how did it go?" later).
         self.store.add_chat("user", message)
-        self.store.add_chat("assistant", result["reply"] + (f"\n\n{followup}" if followup else ""))
+        self.store.add_chat("assistant", result["reply"])
         if done:
             await self._write_note(a, stored)
         return result["reply"], done
+
+    @staticmethod
+    def _asks(reply: str, question: str) -> bool:
+        """Whether the reply already holds the follow-up question (literally, or it ends with a question)."""
+        norm = lambda t: " ".join(re.findall(r"\w+", (t or "").lower()))  # noqa: E731
+        return norm(question) in norm(reply) or "?" in reply.strip()[-15:]
 
     async def close_checkin(self, row) -> None:
         """A check-in nobody answered for a long time closes: after a follow-up question what the athlete already said
@@ -2159,7 +2223,8 @@ class Staff:
                                                                     log_rules=prompts.LOG_RULES,
                                                                     consult_roles=consult_roles,
                                                                     follow_up_rules=prompts.FOLLOW_UP_RULES)
-        messages = self._conversation(self.store.recent_chat(16) + [{"role": "user", "content": message}])
+        stamp = self._when(self.now().timestamp())
+        messages = self._conversation(self.dated_chat() + [{"role": "user", "content": f"[{stamp}] {message}"}])
         result = await self.llm.json(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=4000)
         # Not every provider holds to the schema strictly: fill in what's missing so nothing below trips over it.
         for key, default in (("reply", ""), ("change_request", ""), ("plan_start", ""), ("plan_end", ""),
@@ -2172,6 +2237,7 @@ class Staff:
                 result[key] = []
         if not isinstance(result.get("consult"), dict):
             result["consult"] = {}
+        result["reply"] = re.sub(r"^\s*\[\w{2,3} \d\d-\d\d \d\d:\d\d\]\s*", "", result["reply"])
         if not result["reply"].strip():
             raise LLMError("The coach returned an incomplete answer, please try again.")
         self.store.add_chat("user", message)
@@ -2211,37 +2277,51 @@ class Staff:
     def plan_text(self, plan) -> str:
         status = {"draft": "waiting for the athlete's approval", "written": "in the calendar"}.get(plan["status"],
                                                                                                     plan["status"])
-        ws = [f"{w['date']} {w['sport']} {w['name']} {w['duration_min']}min{' (fixed)' if w['fixed'] else ''}: "
+        ws = [f"{self.day_label(w['date'])} {w['sport']} {w['name']} {w['duration_min']}min{' (fixed)' if w['fixed'] else ''}: "
               f"{' | '.join(w['description'].split(chr(10)))}" for w in self.store.workouts(plan["id"])]
         return f"Plan {plan['start_date']}..{plan['end_date']} ({status}), focus: {plan['week_focus']}\n" + "\n".join(ws)
 
-    async def wellbeing_opener(self, today: date) -> str:
+    async def wellbeing_opener(self, today: date, below: str = "") -> str:
+        """The morning question. A question the head coach planned earlier for now is asked in it, instead of in a
+        message of its own. `below`: the morning advice this comes right under, in the same message."""
         pack = await build_pack(self.iv, self.store, today, detail_days=4, trend_days=14)
         data = {k: pack.get(k) for k in ("today", "weekday", "activities_last_14_days", "wellness_last_14_days",
                                          "already_on_calendar_in_plan_window")}
         plan = self.store.plan_covering(today.isoformat()) or self.store.latest_plan()
-        plan_txt = "\n".join(f"{w['date']} {w['name']} {w['duration_min']}min" for w in self.store.workouts(plan["id"])) \
+        plan_txt = "\n".join(f"{self.day_label(w['date'])} {w['name']} {w['duration_min']}min" for w in self.store.workouts(plan["id"])) \
             if plan else "(no plan)"
         await self.refresh_gaps()
-        gap, topic = "", None
-        entry = self.log_followup_due(today)
-        if entry:
+        gap, topic, profile_question = "", None, None
+        planned = self.store.get("follow_up") if self.follow_up_due(self.now()) else None
+        entry = None if planned else self.log_followup_due(today)
+        if planned:
+            gap = prompts.PLANNED_QUESTION.format(question=planned["question"], planned=self._when(planned["asked"]))
+        elif entry:
             gap = prompts.LOG_FOLLOWUP.format(title=entry["title"], details=entry["details"],
                                               since=entry.get("last_news") or entry["start_date"])
-            self.store.set("log_followup", {**(self.store.get("log_followup") or {}), str(entry["id"]): today.isoformat()})
         elif self.store.get("profile_question"):
-            gap = prompts.PROFILE_CHECK.format(question=self.store.get("profile_question"))
-            self.store.delete("profile_question")
+            profile_question = self.store.get("profile_question")
+            gap = prompts.PROFILE_CHECK.format(question=profile_question)
         else:
             topic = self.gap_due(today)
         if topic:
             gap = prompts.GAP_QUESTION_PARQ if topic == "parq" else \
                 prompts.GAP_QUESTION.format(topic=prompts.PROFILE_TOPICS[topic])
-            self.mark_gap_asked(topic, today)
+        if below:
+            gap += prompts.BELOW_ADVICE
         task = prompts.WELLBEING_TASK.format(language=self.language, data=json.dumps(data, ensure_ascii=False),
                                              plan=plan_txt, gap=gap,
                                              conversation=self.transcript(hours=36, limit=20))
         text = await self.llm.text(self.system(), [{"role": "user", "content": task}], effort="low", max_tokens=2000)
+        # Only now it counts as asked: when the AI can't be reached the question isn't lost.
+        if planned:
+            self.drop_follow_up(planned)
+        elif entry:
+            self.store.set("log_followup", {**(self.store.get("log_followup") or {}), str(entry["id"]): today.isoformat()})
+        elif profile_question:
+            self.store.delete("profile_question")
+        elif topic:
+            self.mark_gap_asked(topic, today)
         self.store.add_chat("assistant", text)
         return text
 

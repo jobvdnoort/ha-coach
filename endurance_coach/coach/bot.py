@@ -118,6 +118,11 @@ class PanelQuery:
 NO_DATA_COMMANDS = {"start", "help", "intake", "profile", "team"}
 
 
+def clock_of(text: str) -> tuple[int, int]:
+    h, m = text.split(":")[:2]
+    return int(h), int(m)
+
+
 class CoachBot:
     def __init__(self, cfg: Config, store: Store, home=None, name: str = ""):
         self.cfg = cfg
@@ -199,6 +204,11 @@ class CoachBot:
                     log.exception("Could not send a message to Telegram")
             self.store.log_message("coach", part.strip(), buttons_of(markup) if last else None, tg_id)
         self.notify_soon(text)
+
+    async def tell(self, bot, text: str, markup=None) -> None:
+        """Sends a message the head coach has to remember: what he said or asked, or what changed in the calendar."""
+        self.store.add_chat("assistant", text.strip())
+        await self.send(bot, text, markup)
 
     def notify_soon(self, text: str) -> None:
         """A notification in the Home Assistant app, unless the athlete is in the conversation right now."""
@@ -343,9 +353,40 @@ class CoachBot:
         if cfg.missed_check_time:
             sch.daily(job(self.missed_job), cfg.missed_check_time)
         days = tuple(DAY_NAMES.index(d) for d in cfg.wellbeing_days if d in DAY_NAMES)
-        if days:
+        if days and not self.one_morning_message():  # otherwise the morning round asks it, in the same message
             sch.daily(job(self.wellbeing_job), cfg.wellbeing_time, days)
         return sch
+
+    # ---------------------------------------------------------------- one question at a time
+    MORNING_GRACE_MIN = 15  # the morning message takes the AI a few minutes
+
+    def one_morning_message(self) -> bool:
+        """The morning advice and the morning question are set to the same time: then they're one message."""
+        return clock_of(self.cfg.morning_time) == clock_of(self.cfg.wellbeing_time)
+
+    def wellbeing_day(self, day: date) -> bool:
+        return DAY_NAMES[day.weekday()] in self.cfg.wellbeing_days
+
+    def asked_today(self) -> bool:
+        """The coach asked something today that isn't answered yet: no second question on top of it."""
+        q = self.store.get("open_question")
+        return bool(q) and q["ts"] >= self.start_of_day()
+
+    def start_of_day(self) -> float:
+        return self.local_now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+
+    def in_the_middle(self) -> bool:
+        """Busy with something else: the intake, going through a plan, or a check-in after training."""
+        return bool(self.staff.intake_active() or self.reviewing() or self.store.pending_checkin())
+
+    def morning_to_come(self) -> bool:
+        """True while this morning's message still has to come: a question planned for today goes along with it."""
+        now = self.local_now()
+        at = clock_of(self.cfg.morning_time)
+        if self.wellbeing_day(now.date()) and clock_of(self.cfg.wellbeing_time) < (12, 0):
+            at = max(at, clock_of(self.cfg.wellbeing_time))
+        return now < now.replace(hour=at[0], minute=at[1], second=0, microsecond=0) \
+            + timedelta(minutes=self.MORNING_GRACE_MIN)
 
     async def start(self) -> None:
         """Starts this athlete's coach: Telegram (if set up) and the jobs, once the settings are complete."""
@@ -431,17 +472,30 @@ class CoachBot:
 
     async def wellbeing_job(self, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         """A short 'how are you?' from the head coach; the answer flows into the normal chat and reaches the team."""
-        if self.staff.intake_active() or self.reviewing() or self.store.pending_checkin():
-            return
-        start_of_day = datetime.now(self.tz).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-        if self.store.athlete_spoke_since(start_of_day):
+        text = await self.morning_question()
+        if text:
+            await self.send(ctx.bot, text)
+
+    async def morning_question(self, below: str = "") -> str:
+        """The text of the morning question, or empty when there's no reason to ask one now. `below`: the morning
+        advice it comes under, when both go in one message."""
+        if self.in_the_middle():
+            return ""
+        if self.store.athlete_spoke_since(self.start_of_day()):
             log.info("No wellbeing check-in: the athlete already talked with the coach today")
-            return
+            return ""
+        if self.asked_today():
+            log.info("No wellbeing check-in: another question of today is still open")
+            return ""
+        if self.store.get("race_day_briefed") == self.today().isoformat():
+            return ""  # race day: the plan for the day was this morning's message
         try:
-            await self.send(ctx.bot, await self.staff.wellbeing_opener(self.today()))
-            self.open_question("wellbeing")
+            text = await self.staff.wellbeing_opener(self.today(), below=below)
         except Exception:
             log.exception("Wellbeing check-in failed")
+            return ""
+        self.open_question("wellbeing")
+        return text
 
     def notify_tip(self) -> str:
         """No app notifications set up yet? Then a tip in the morning message, at most once a week and three times in all."""
@@ -569,10 +623,19 @@ class CoachBot:
         except Exception:
             log.exception("Optional-session advice failed")
         tip = self.notify_tip()
-        if messages or tip:
-            text = "\n\n".join([self.t("☀️ Good morning!")] + messages + ([tip] if tip else []))
+        text = "\n\n".join([self.t("☀️ Good morning!")] + messages + ([tip] if tip else [])) if messages or tip else ""
+        if text:
             self.store.add_chat("assistant", text)  # so the head coach knows what he advised this morning
-            await self.send(ctx.bot, text)
+        question = ""
+        if self.wellbeing_day(today):
+            # A race or a look back this morning brings its own question.
+            if self.one_morning_message() and not self.staff.race_today(today) \
+                    and not self.staff.due_reflection(today):
+                question = await self.morning_question(below=text)
+        elif text:
+            question = await self.planned_question()  # in this message, not in a second one a bit later
+        if text or question:
+            await self.send(ctx.bot, "\n\n".join(x for x in (text, question) if x))
         await self.sync_goal_calendar()
         try:
             race = await self.staff.find_race_today(today)
@@ -599,7 +662,7 @@ class CoachBot:
     async def reflection_moment(self, bot) -> bool:
         """A moment to look back: after a race, a goal, missed sessions, an injury or illness that is over, or a block.
         Not in the middle of something else. Returns True when one was sent."""
-        if self.staff.intake_active() or self.reviewing() or self.store.pending_checkin():
+        if self.in_the_middle() or self.asked_today():
             return False
         due = self.staff.due_reflection(self.today())
         if not due:
@@ -808,20 +871,34 @@ class CoachBot:
 
     async def ask_follow_up(self, bot) -> None:
         """A question the head coach planned himself (later today or tomorrow). Not at night, not in the middle of
-        something else."""
-        if self.quiet_now() or self.staff.intake_active() or self.reviewing() or self.store.pending_checkin():
+        something else, and one from an earlier day not before this morning's message, which takes it along."""
+        planned = self.store.get("follow_up")
+        if not planned or self.quiet_now():
             return
-        question = self.staff.follow_up_due(datetime.now(self.tz))
-        if not question:
+        if planned["date"] < self.local_now().date().isoformat() and self.morning_to_come():
             return
-        asked = float(self.store.get("follow_up")["asked"])
-        self.store.delete("follow_up")
-        question = await self.staff.recheck_follow_up(question, asked)
-        if not question:
-            return
+        question = await self.planned_question()
+        if question:
+            await self.send(bot, question)
+
+    async def planned_question(self) -> str:
+        """The planned question that is due, in the words of now; empty when there's nothing to ask. It's only
+        forgotten once it's asked or answered: when the AI can't be reached, the next round tries again."""
+        if self.in_the_middle() or self.asked_today():
+            return ""
+        planned = self.store.get("follow_up")
+        question = self.staff.follow_up_due(self.local_now())
+        if not planned or not question:
+            return ""
+        started = time.time()
+        question = await self.staff.recheck_follow_up(question, float(planned["asked"]))
+        if question is None or self.chat_lock.locked() or self.store.athlete_spoke_since(started):
+            return ""  # the athlete is talking right now: look again with what they say
+        if not self.staff.drop_follow_up(planned) or not question:
+            return ""
         self.store.add_chat("assistant", question)  # so the head coach knows what the answer is about
-        await self.send(bot, question)
         self.open_question("follow_up")
+        return question
 
     # ---------------------------------------------------------------- reminders & open questions
     def quiet_now(self) -> bool:
@@ -909,8 +986,9 @@ class CoachBot:
         text = self.t("I see {names} from today isn't done (or hasn't come in yet). Everything OK?", names=names)
         # The athlete may already have said so today ("no time to ride today"): then asking makes it look like the
         # coach forgot. Let the coach check the conversation of today first.
-        start_of_day = datetime.now(self.tz).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-        text = await self.staff.recheck_follow_up(text, start_of_day)
+        start_of_day = self.start_of_day()
+        if self.store.athlete_spoke_since(start_of_day):
+            text = await self.staff.recheck_follow_up(text, start_of_day)
         if not text:
             log.info("No missed-session question: the athlete already talked about it today")
             return
@@ -1087,7 +1165,7 @@ class CoachBot:
             return
         draft = plan if plan and plan["status"] == "draft" else None
         if draft:
-            await self.send(bot, self.t("📅 Your plan for this week is still waiting for your approval, so nothing is in "
+            await self.tell(bot, self.t("📅 Your plan for this week is still waiting for your approval, so nothing is in "
                                         "your calendar yet. Have a look:"))
             await self.send_plan(bot, draft["id"], with_report=False)
             return
@@ -1111,11 +1189,11 @@ class CoachBot:
                 plan_id = await self.staff.hold_meeting(self.today(), progress=lambda t: self.send(bot, t), initial=initial,
                                                         wishes=wishes, period=period)
             except LLMError as e:
-                await self.send(bot, self.t("⚠️ The meeting failed: {e}", e=e))
+                await self.tell(bot, self.t("⚠️ The meeting failed: {e}", e=e))
                 return False
             except Exception as e:
                 log.exception("Meeting failed")
-                await self.send(bot, self.t("⚠️ The meeting failed: {e}", e=e))
+                await self.tell(bot, self.t("⚠️ The meeting failed: {e}", e=e))
                 return False
             await self.deliver_plan(bot, plan_id)
             return True
@@ -1135,7 +1213,7 @@ class CoachBot:
             # A block of weeks (20+ sessions) is shown at once: the athlete can leave sessions out and move days later.
             if not self.store.workouts(plan_id):
                 self.store.set_plan_status(plan_id, "discarded")
-                await self.send(bot, self.t("⚠️ The plan came back without any sessions, so nothing went into your "
+                await self.tell(bot, self.t("⚠️ The plan came back without any sessions, so nothing went into your "
                                             "calendar. Please ask again (for example \"plan the next four weeks\"); if it "
                                             "keeps happening, the app log shows why."))
                 return
@@ -1156,7 +1234,7 @@ class CoachBot:
         if not self.store.workouts(plan_id):
             # Not even a fixed session: the AI answer had nothing usable. Say so, instead of "it's in your calendar".
             self.store.set_plan_status(plan_id, "discarded")
-            await self.send(bot, self.t("⚠️ The plan came back without any sessions, so nothing went into your calendar. "
+            await self.tell(bot, self.t("⚠️ The plan came back without any sessions, so nothing went into your calendar. "
                                         "Please ask again (for example \"plan next week\"); if it keeps happening, "
                                         "the app log shows why."))
             return
@@ -1263,7 +1341,7 @@ class CoachBot:
         lines += [f"• {self.t.day(w['date'])} {SPORT_EMOJI.get(w['sport'], '💪')} {w['name']} · {w['duration_min']} min"
                   for w in rows]
         lines.append(self.t("I'll leave them unless you want them removed."))
-        await self.send(bot, "\n".join(lines), InlineKeyboardMarkup([[
+        await self.tell(bot, "\n".join(lines), InlineKeyboardMarkup([[
             InlineKeyboardButton(self.t("👍 Keep them"), callback_data=f"y:{plan_id}"),
             InlineKeyboardButton(self.t("🗑️ Remove them"), callback_data=f"x:{plan_id}")]]))
 
@@ -1283,7 +1361,7 @@ class CoachBot:
         msg = self.t("↩️ Put back {n} session(s) in your intervals.icu calendar, as they were before.", n=restored)
         if errors:
             msg += "\n\n" + self.t("⚠️ Some failed (use /restore again to retry):") + "\n" + "\n".join(errors)
-        await self.send(bot, msg)
+        await self.tell(bot, msg)
 
     async def review_text(self, bot, text: str) -> None:
         r = self.store.get("review")
@@ -1295,6 +1373,12 @@ class CoachBot:
         if result["reply"].strip():
             await self.send(bot, result["reply"])
         action = result["action"]
+        if action not in ("approve", "approve_rest", "skip"):
+            # What the athlete says about a session (why a day doesn't work, a sore knee) isn't forgotten after the
+            # review; a plain "ok" needn't be kept, the list at the end has it.
+            self.store.add_chat("user", text)
+            if result["reply"].strip():
+                self.store.add_chat("assistant", result["reply"])
         if action == "restore_previous":
             await self.restore_calendar(bot)
         elif action == "approve":
@@ -1398,7 +1482,7 @@ class CoachBot:
                 msg += "\n\n" + self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors)
             else:
                 await self.set_markup(q, self.plan_markup(plan_id))
-            await self.send(bot, msg)
+            await self.tell(bot, msg)
             await self.offer_leftovers(bot, plan_id)
 
         elif kind in ("m", "k"):
@@ -1407,7 +1491,7 @@ class CoachBot:
             change = self.store.get("check_change") or {}
             self.store.delete("check_change")
             if kind == "k" or change.get("plan_id") != int(arg):
-                await self.send(bot, self.t("👍 Your plan stays as it is."))
+                await self.tell(bot, self.t("👍 Your plan stays as it is."))
                 return
             await self.revise_and_send(bot, int(arg), change["request"])
 
@@ -1415,14 +1499,14 @@ class CoachBot:
             await q.answer()
             await self.set_markup(q, None)
             if kind == "y":
-                await self.send(bot, self.t("👍 They stay in your calendar."))
+                await self.tell(bot, self.t("👍 They stay in your calendar."))
                 return
             n = len(await self.staff.open_leftovers(int(arg), self.today()))
             errors = await self.staff.remove_leftovers(int(arg), self.today())
             msg = self.t("🗑️ Removed. Changed your mind? /restore puts them back.") if n else self.t("Nothing left to remove.")
             if errors:
                 msg += "\n\n" + "\n".join(errors)
-            await self.send(bot, msg)
+            await self.tell(bot, msg)
 
         elif kind == "c":
             plan = self.store.plan(int(arg))
@@ -1632,10 +1716,18 @@ class CoachBot:
             if change or period:
                 await self.change_plan(bot, change or "Plan these days as usual.", period)
         except LLMError as e:
+            self.keep_unanswered(text)
             await self.send(bot, f"⚠️ {e}")
         except Exception as e:
             log.exception("Handling message failed")
+            self.keep_unanswered(text)
             await self.send(bot, self.t("⚠️ Something went wrong: {e}", e=e))
+
+    def keep_unanswered(self, text: str) -> None:
+        """The AI failed on this message: the coach still knows it was said, so "try again" is enough."""
+        said = [m["content"] for m in self.store.chat_since(0, 10) if m["role"] == "user"]
+        if not self.staff.intake_active() and text not in said[-1:]:
+            self.store.add_chat("user", text)
 
     async def on_media(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         """A photo or video: for the form & video analyst, which isn't ready yet. Nothing is downloaded or kept."""
@@ -1708,7 +1800,7 @@ class CoachBot:
         await self.send(bot, self.t("🧠 The head coach is making a new version of the plan…"))
         new_id, report = await self.staff.revise_plan(plan_id, feedback, self.today())
         if new_id is None:
-            await self.send(bot, report + "\n\n" + self.t("Your plan stays as it is; nothing changes in your calendar."))
+            await self.tell(bot, report + "\n\n" + self.t("Your plan stays as it is; nothing changes in your calendar."))
             return
         await self.deliver_plan(bot, new_id)
 
@@ -2131,12 +2223,12 @@ class CoachBot:
                                                     **({"until": until} if until else {}))
             except Exception as e:
                 log.exception("Check failed")
-                await self.send(bot, self.t("⚠️ The meeting failed: {e}", e=e))
+                await self.tell(bot, self.t("⚠️ The meeting failed: {e}", e=e))
                 return
-        await self.send(bot, result["report"])
+        await self.tell(bot, result["report"])
         if result["change_request"].strip():
             self.store.set("check_change", {"plan_id": plan_id, "request": result["change_request"]})
-            await self.send(bot, "💡 " + (result["change_summary"].strip() or result["change_request"]),
+            await self.tell(bot, "💡 " + (result["change_summary"].strip() or result["change_request"]),
                             InlineKeyboardMarkup([[
                                 InlineKeyboardButton(self.t("✅ Change it"), callback_data=f"m:{plan_id}"),
                                 InlineKeyboardButton(self.t("👍 Keep it as it is"), callback_data=f"k:{plan_id}")]]))

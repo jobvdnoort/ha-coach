@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.2
+- **Fix: "are you free of symptoms tomorrow morning (Thu 24/12)?" on the 24th itself**: a question the head coach planned for the next day was sent exactly as written the day before. It's now always put in the words of the moment it's asked, also when you said nothing in between
+- **Fix: three messages in one morning**: the morning advice, a planned question and the morning question came one after the other. A planned question now goes into the morning question (or under the morning advice on other days), and as long as a question of today is unanswered no second one is added
+- **One morning message when you want it**: set *Morning time* and *Morning check-in time* to the same time (the default) and the advice and the question come as one message
+- **One question at a time, that fits the day**: the morning question asks one thing (at most one short extra), and doesn't ask if you look forward to a session when you're ill or were advised to rest
+- **Days and dates**: the coaches see the weekday, "today" and "tomorrow" with every planned session, and in the chat when each message was written, so "tomorrow" in yesterday's message isn't read as from today
+- **The go/skip advice doesn't claim to move a session**: it wrote "moved to Sunday" while nothing changed in the calendar. It now names the day and says you can have it moved
+- **Fix: a check-in that waited for an answer to a question you never saw**: the coach's follow-up question was sometimes missing from the message. It's now always in there, and no longer twice in the coach's memory
+- **Remembered now**: what you say while going through a plan, the mid-week check and its proposal, what you kept, removed or put back, and a message the AI couldn't answer ("try again" is enough)
+- **Logbook**: news with a missing or wrong entry number was dropped silently; it's now matched by title or saved as a new entry. An end date that isn't a date is left out
+- A planned question, a profile question or a logbook question isn't lost any more when the AI can't be reached at that moment
+
 ## 1.5.1
 - **Fix: a coach's advice came in two versions**: some models (Mistral in particular) wrote a note for the head coach and a text for you in one message, in telegram style. A consulted coach now writes one message, to you, in normal sentences
 - **A stricter coach when you ask for it**: when you ask for a tougher coach (or your profile says so), the coach says plainly when a session was too hard or skipped, holds you to the plan and rest days, and names the consequence for your goal. Without that request nothing changes

@@ -67,6 +67,8 @@ def test_follow_up_is_sent_once_and_not_during_a_check_in(tmp_path, monkeypatch)
     yesterday = (datetime.now(c.tz).date() - timedelta(days=1)).isoformat()  # the job uses the real clock
     c.store.set("follow_up", {"question": "Hoe is de kuit?", "when": "tomorrow", "asked": 0, "date": yesterday})
     monkeypatch.setattr(c, "quiet_now", lambda: False)
+    monkeypatch.setattr(c, "morning_to_come", lambda: False)
+    c.staff.llm = RecheckLLM("Hoe is de kuit?")
     monkeypatch.setattr(c.store, "pending_checkin", lambda: {"id": "1"})
     run(c.ask_follow_up(c.bot))
     assert texts(c) == []
@@ -91,6 +93,7 @@ def _plan_training_question(c, monkeypatch):
     c.store.set("follow_up", {"question": "Hoe ging de training vandaag?", "when": "later_today",
                               "asked": 1000.0, "date": "2026-12-02"})
     monkeypatch.setattr(c, "quiet_now", lambda: False)
+    monkeypatch.setattr(c, "morning_to_come", lambda: False)
     monkeypatch.setattr(c.staff, "follow_up_due", lambda now: "Hoe ging de training vandaag?")
 
 
@@ -113,9 +116,11 @@ def test_follow_up_turned_into_what_is_still_open(tmp_path, monkeypatch):
     assert texts(c) == ["Voel je je nog steeds goed na de 3x2 km?"]
 
 
-def test_follow_up_without_news_is_asked_as_planned(tmp_path, monkeypatch):
+def test_follow_up_without_news_is_put_in_the_words_of_now(tmp_path, monkeypatch):
+    """1.5.2: it was sent as written the day before ("are you free of symptoms tomorrow morning (Thu 24/12)?")."""
     c = make_coach(tmp_path, intervals_key="iv")
     _plan_training_question(c, monkeypatch)
-    c.staff.llm = RecheckLLM("should not be asked")
+    c.staff.llm = RecheckLLM("Hoe voel je je vanochtend?")
     run(c.ask_follow_up(c.bot))
-    assert texts(c) == ["Hoe ging de training vandaag?"] and c.staff.llm.seen == []
+    assert texts(c) == ["Hoe voel je je vanochtend?"]
+    assert "what was \"tomorrow\" may be today" in c.staff.llm.seen[0][0]["content"]
