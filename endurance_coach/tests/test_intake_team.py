@@ -215,6 +215,9 @@ def test_existing_athlete_notices_nothing(tmp_path):
     c.store.set("greeted", True)
     c.store.set("profile", "Marathon in April")
     plan_id = c.store.create_plan("2026-11-30", "2026-12-06", "r", "f", "{}", {"triathlon": "old minutes"}, [])
+    c.store.delete("coach_plans_chosen")  # a database from before 1.6; planning by the coach is only the new default
+    c = make_coach(tmp_path, intervals_key="iv")
+    assert c.cfg.plan_review == "one_by_one" and not c.staff.coach_plans
 
     async def go():
         await c.start()

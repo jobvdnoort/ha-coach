@@ -15,7 +15,7 @@ First time: the head coach starts with a short intake (health, goal and sports, 
 
 Busy weeks: sessions can be fixed (/fixed), flexible within a group of days (e.g. Mon or Tue) or optional. If you skip a flexible session, I move it to the next day of its window in the morning. For optional sessions you get a go/skip advice that morning.
 
-Weekend: after your long session the team meets and sends a review. Then we go through next week's sessions one by one: say OK and it goes into your calendar, or tell me what you'd like different. Nothing goes on or comes off your calendar without your approval; /restore puts back what was replaced. You can change a plan at any time: just ask, or use /change.
+The plan: I make the road to your goal (/season) and put the sessions in your calendar, always a few weeks ahead. You don't approve them one by one; tell me when something can't be done or should be different and I change it. In the weekend, after your long session, I look back at your week and adjust what's ahead. When you're ill I take sessions out, and I build up again afterwards. Every change can be undone, also with /restore. Would you rather approve each session first? Choose that under ⚙️ Settings → Plan review.
 
 A few mornings a week I'll ask how you're doing. What you tell me reaches the whole team. The fixed staff joins every weekly meeting; the other coaches are on call: the head coach brings them in when there's a reason (a niggle, a dip, a race coming up). You choose the fixed staff under ⚙️ Settings in the Coach panel in Home Assistant, or ask for a proposal with /team.
 
@@ -29,6 +29,7 @@ Commands
 /goals – your goals and progress, or "/goals <goal>", e.g. "/goals lose 5 kg before summer" or "/goals get fitter"
 /races – your races, e.g. "/races Bruggenloop 15 km on 13 December, goal 1:15, main goal". Races and goals with a date go into your intervals.icu calendar by themselves
 /meeting – staff meeting now. Mid-week the head coach checks how your week is going (the plan stays); "/meeting new" makes a new plan anyway; "/meeting 4" plans the next four weeks at once
+/season – the road to your goal in phases; "/season new" works it out again
 /plan – show the current plan
 /change – change the current plan, e.g. "/change easy runs a bit faster"
 /restore – put back sessions the coach removed from your calendar
@@ -47,7 +48,7 @@ De eerste keer begint de hoofdcoach met een korte intake (gezondheid, doel en sp
 
 Drukke weken: trainingen kunnen vast zijn (/fixed), flexibel binnen een groep dagen (bijv. ma of di) of optioneel. Sla je een flexibele training over, dan schuif ik hem 's ochtends door naar de volgende dag. Voor optionele trainingen krijg je die ochtend een go/skip-advies.
 
-Weekend: na je lange training vergadert het team en krijg je een terugblik. Daarna lopen we de trainingen van volgende week één voor één door: zeg OK en hij staat in je kalender, of zeg wat je anders wilt. Zonder jouw akkoord komt er niets in of uit je kalender; /herstel zet terug wat vervangen is. Je kunt een plan altijd aanpassen: vraag het gewoon, of gebruik /change.
+Het plan: ik maak de weg naar je doel (/seizoen) en zet de trainingen in je kalender, altijd een paar weken vooruit. Je hoeft ze niet één voor één goed te keuren; zeg het als iets niet kan of anders moet, dan pas ik het aan. In het weekend, na je lange training, kijk ik terug op je week en stel ik bij wat er nog komt. Ben je ziek, dan haal ik trainingen eruit en daarna bouwen we weer op. Elke aanpassing kun je terugdraaien, ook met /herstel. Wil je liever eerst elke training goedkeuren? Kies dat bij ⚙️ Instellingen → Plan doornemen.
 
 Een paar ochtenden per week vraag ik hoe het met je gaat. Wat je vertelt, hoort het hele team. De vaste staf zit bij elke weekmeeting; de andere coaches zijn op afroep: de hoofdcoach schakelt ze in als er een reden is (een pijntje, een dip, een wedstrijd in zicht). De vaste staf kies je bij ⚙️ Instellingen in het Coach-paneel in Home Assistant, of vraag een voorstel met /team.
 
@@ -61,6 +62,7 @@ Commando's
 /goals – je doelen en voortgang, of "/goals <doel>", bijv. "/goals 5 kilo afvallen voor de zomer" of "/goals fitter worden"
 /races – je wedstrijden, bijv. "/races Bruggenloop 15 km op 13 december, doel 1:15, hoofddoel". Wedstrijden en doelen met een datum komen vanzelf in je intervals.icu-kalender
 /meeting – de stafvergadering nu. Midden in de week checkt de hoofdcoach hoe je week gaat (je plan blijft); "/meeting nieuw" maakt toch een nieuw plan; "/meeting 4" plant de komende vier weken in één keer
+/seizoen – de weg naar je doel in fases; "/seizoen nieuw" werkt hem opnieuw uit
 /plan – het huidige plan tonen
 /change – het huidige plan aanpassen, bijv. "/change rustige runs iets sneller"
 /restore (of /herstel) – trainingen terugzetten die de coach uit je kalender haalde
@@ -387,6 +389,310 @@ NL = {
         "🧑‍🤝‍🧑 Check halverwege de week: de hoofdcoach kijkt hoe je week gaat. Je plan voor de komende weken blijft zoals het is. (Toch nu een nieuw plan? Gebruik /meeting new.)",
     "Thanks! Looking at photos and videos (your squat, swim stroke or bike position) is coming soon: our form & video analyst is getting ready for it. For now, could you describe in words what you'd like me to look at?":
         "Dank je! Foto's en video's bekijken (je squat, zwemslag of fietshouding) komt binnenkort: onze vorm- en videoanalist maakt zich er klaar voor. Kun je voor nu in woorden beschrijven waar ik naar moet kijken?",
+    # 1.6: the coach plans
+    "📅 The plan for {first} – {last} is in your calendar.":
+        "📅 Het plan voor {first} – {last} staat in je kalender.",
+    "↩️ Undone: {n} session(s) are as they were before.":
+        "↩️ Teruggedraaid: {n} training(en) staan weer zoals ze stonden.",
+    "There's nothing left to undo here.":
+        "Hier valt niets meer terug te draaien.",
+    "🆕 I can also do the planning for you from now on: the whole road to your goal, with the sessions straight in your calendar. I adjust them when you're ill, busy, or progressing faster or slower. You no longer approve sessions; you just tell me what doesn't fit. Shall I?":
+        "🆕 Ik kan het plannen voortaan ook helemaal voor je doen: de hele weg naar je doel, met de trainingen direct in je kalender. Ik pas ze aan als je ziek of druk bent, of als het sneller of langzamer gaat dan gedacht. Je hoeft geen trainingen meer goed te keuren; je zegt alleen wat niet past. Zal ik dat doen?",
+    "🧭 I'm working out the road to your goal…":
+        "🧭 Ik werk de weg naar je doel uit…",
+    "🔄 {n} session(s) of the previous plan went out of your calendar. /restore puts them back.":
+        "🔄 {n} training(en) van het vorige plan zijn uit je kalender gehaald. /herstel zet ze terug.",
+    "👍 Deal: I plan, you tell me what doesn't fit. I'll start with the road to your goal.":
+        "👍 Afgesproken: ik plan, jij zegt wat niet past. Ik begin met de weg naar je doel.",
+    "👍 We keep going through the plan together. You can change it any time: ⚙️ Settings → Plan review.":
+        "👍 We blijven het plan samen doornemen. Je kunt het altijd aanpassen: ⚙️ Instellingen → Plan doornemen.",
+    "⚠️ That didn't work right now. I'll try again at the next meeting, or use /season.":
+        "⚠️ Dat lukte nu niet. Ik probeer het opnieuw bij de volgende vergadering, of gebruik /seizoen.",
+    "🧑‍🤝‍🧑 The staff is writing out {first} up to and including {last}. That takes a few minutes.":
+        "🧑‍🤝‍🧑 De staf werkt {first} t/m {last} uit. Dat duurt een paar minuten.",
+    "↩️ Undo":
+        "↩️ Terugdraaien",
+    "✅ Yes, you plan":
+        "✅ Ja, plan jij maar",
+    "Keep it as it is":
+        "Laat zoals het is",
+    "⚠️ Not everything went into your calendar:":
+        "⚠️ Niet alles is in je kalender gekomen:",
+    "⚠️ Changing your plan didn't work: {e}\nNothing changed in your calendar. Ask me again in a moment.":
+        "⚠️ Je plan aanpassen lukte niet: {e}\nEr is niets veranderd in je kalender. Vraag het me zo nog eens.",
+    "⚠️ This didn't work in your calendar:":
+        "⚠️ Dit lukte niet in je kalender:",
+    "📅 Changed in your calendar:":
+        "📅 Aangepast in je kalender:",
+    "🔁 Try again":
+        "🔁 Opnieuw proberen",
+    "Getting fitter":
+        "Fitter worden",
+    "Base":
+        "Basis",
+    "Easy volume, regularity, strength":
+        "Rustige omvang, regelmaat, kracht",
+    "Build":
+        "Opbouw",
+    "Longer sessions and threshold work":
+        "Langere trainingen en werk rond je drempel",
+    "Peak":
+        "Piek",
+    "Goal-specific sessions at goal intensity":
+        "Trainingen gericht op je doel, op doelintensiteit",
+    "Taper":
+        "Taper",
+    "Less volume, stay sharp, rest":
+        "Minder omvang, scherp blijven, rusten",
+    "{n} weeks to go":
+        "Nog {n} weken",
+    "You're ill, so first rest. I'll look at the days after that later.":
+        "Je bent ziek, dus eerst rust. Naar de dagen daarna kijk ik later.",
+    "content changed":
+        "inhoud aangepast",
+    "Your road to":
+        "Jouw weg naar",
+    "📅 Your plan for this week is still waiting for your approval, so nothing is in your calendar yet.":
+        "📅 Je plan voor deze week wacht nog op je akkoord, dus er staat nog niets in je kalender.",
+    "It's in your calendar, with the full workouts. Does something not fit, or would you like it different? Just tell me and I'll change it.":
+        "Het staat in je kalender, met de volledige trainingen. Past er iets niet of wil je iets anders? Zeg het gewoon, dan pas ik het aan.",
+    "🧑‍🤝‍🧑 The head coach is looking back at your week and at whether what's ahead still fits you and your goal.":
+        "🧑‍🤝‍🧑 De hoofdcoach kijkt terug op je week en of wat er nog komt bij jou en je doel past.",
+    "📅 Show the plan":
+        "📅 Toon het plan",
+    "The road to your goal, in phases":
+        "De weg naar je doel, in fases",
+    # 1.7: what the athlete does in intervals.icu
+    "📅 {n} session(s) you planned yourself: I take them into account.":
+        "📅 {n} training(en) die je zelf hebt ingepland: ik houd er rekening mee.",
+    "🏁 {name} on {day} ({p} race): it's in your goals now. What would you like to achieve there?":
+        "🏁 {name} op {day} ({p}-wedstrijd): staat nu bij je doelen. Wat wil je daar halen?",
+    "🏁 {name} moved to {day}: I'll plan towards that.":
+        "🏁 {name} is verplaatst naar {day}: daar plan ik naartoe.",
+    "Race":
+        "Wedstrijd",
+    "Ill":
+        "Ziek",
+    "Injured":
+        "Geblesseerd",
+    "Away":
+        "Weg",
+    "🏁 {name} ({day}) is no longer in your calendar. Is it off?":
+        "🏁 {name} ({day}) staat niet meer in je kalender. Gaat hij niet door?",
+    "Yes, it's off":
+        "Klopt, gaat niet door",
+    "No, put it back":
+        "Nee, zet terug",
+    "👀 Seen in intervals.icu:":
+        "👀 Gezien in intervals.icu:",
+    "👍 {name} is back in your calendar.":
+        "👍 {name} staat weer in je kalender.",
+    "Ahead of schedule":
+        "Voor op schema",
+    "Behind schedule":
+        "Achter op schema",
+    "On schedule":
+        "Op schema",
+    "expected now {x}":
+        "verwacht nu {x}",
+    # 1.8: safety limits, threshold tests, the profile
+    "🧪 Your test: your {name} is {new}. Shall I put it in intervals.icu? Then your zones and targets are based on it.":
+        "🧪 Je test: je {name} is {new}. Zal ik het in intervals.icu zetten? Dan zijn je zones en trainingen daarop gebaseerd.",
+    "🧪 Your test: your {name} is {new}, just as it was. Your zones are still right.":
+        "🧪 Je test: je {name} is {new}, net als eerst. Je zones kloppen dus nog.",
+    "🎉 Your test: your {name} went from {old} to {new}, {n}% better! Shall I put it in intervals.icu? Then your zones and targets are right again.":
+        "🎉 Je test: je {name} ging van {old} naar {new}, {n}% beter! Zal ik het in intervals.icu zetten? Dan kloppen je zones en trainingen weer.",
+    "🧪 Your test: your {name} comes out at {new}. It was {old}, so {n}% lower. That can be tiredness or a day off, or your old value was too high. Shall I change it, or do we leave it as it is?":
+        "🧪 Je test: je {name} komt uit op {new}. Dat was {old}, dus {n}% lager. Dat kan vermoeidheid of een mindere dag zijn, of je oude waarde was te hoog. Zal ik het aanpassen, of laten we het zo?",
+    "🧪 I can't read your test from your watch. What was your average pace over the 20 minutes? For example: 4:45":
+        "🧪 Ik kan je test niet uit je horloge halen. Wat was je gemiddelde tempo over de 20 minuten? Bijvoorbeeld: 4:45",
+    "🧪 I can't read your test from your data. What was your average power over the 20 minutes? For example: 245 watt":
+        "🧪 Ik kan je test niet uit je gegevens halen. Wat was je gemiddelde vermogen over de 20 minuten? Bijvoorbeeld: 245 watt",
+    "🧪 I can't read your test from your watch. What were your times for the 400 and the 200 metres? For example: 6:40 and 3:05":
+        "🧪 Ik kan je test niet uit je horloge halen. Wat waren je tijden op de 400 en de 200 meter? Bijvoorbeeld: 6:40 en 3:05",
+    "threshold pace for running":
+        "drempeltempo bij het lopen",
+    "FTP":
+        "FTP",
+    "threshold pace for swimming":
+        "drempeltempo bij het zwemmen",
+    "👍 I leave your threshold as it was.":
+        "👍 Ik laat je drempel zoals die was.",
+    "✅ {value} is in intervals.icu now. I use it from here on.":
+        "✅ {value} staat nu in intervals.icu. Daar reken ik vanaf nu mee.",
+    "⚠️ I couldn't put it in intervals.icu. Please do it yourself: intervals.icu → Settings → your sport → fill in {value} as your threshold. I use the new value in the meantime.":
+        "⚠️ Het lukte niet om het in intervals.icu te zetten. Doe het even zelf: intervals.icu → Settings → je sport → vul {value} in als drempel. Ik reken intussen al met de nieuwe waarde.",
+    "✅ Yes, change it":
+        "✅ Ja, pas aan",
+    "Leave it":
+        "Laat zo",
+    "⚠️ Take care: {what}. I did what you asked; ease off if it feels like too much.":
+        "⚠️ Let op: {what}. Ik heb gedaan wat je vroeg; doe rustiger aan als het te veel voelt.",
+    "Easy on purpose, so your body can recover and adapt.":
+        "Bewust rustig, zodat je lichaam kan herstellen en sterker wordt.",
+    "easy":
+        "rustig",
+    "rest":
+        "rust",
+    "quick":
+        "vlot",
+    "Test":
+        "Test",
+    "Warm-up":
+        "Warming-up",
+    "Cool-down":
+        "Cooling-down",
+    "Short and quick":
+        "Kort en vlot",
+    "as hard as you can hold evenly":
+        "zo hard als je gelijkmatig volhoudt",
+    "as fast as you can hold":
+        "zo snel als je volhoudt",
+    "Safety check: I made this lighter.":
+        "Veiligheidscheck: dit heb ik lichter gemaakt.",
+    "… and {n} more, see /profile":
+        "… en nog {n}, zie /profiel",
+    "{n} years":
+        "{n} jaar",
+    "resting heart rate {n}":
+        "rusthartslag {n}",
+    "Something wrong? Just tell me.":
+        "Klopt er iets niet? Zeg het gewoon.",
+    "Answer as much as you like in one message; otherwise I'll ask now and then.":
+        "Vertel zoveel je wilt in één bericht; anders vraag ik er af en toe naar.",
+    "👤 I read back what you told me and added this to your profile:":
+        "👤 Ik heb teruggelezen wat je me vertelde en dit aan je profiel toegevoegd:",
+    "man":
+        "man",
+    "woman":
+        "vrouw",
+    "I know everything I need to coach you well. Something changed? Just tell me.":
+        "Ik weet alles wat ik nodig heb om je goed te coachen. Is er iets veranderd? Zeg het gewoon.",
+    "From intervals.icu":
+        "Uit intervals.icu",
+    "What I don't know yet:":
+        "Wat ik nog niet weet:",
+    "No profile yet. Send /profile followed by your goals, availability, background, injuries and food preferences, or do the intake with /intake.":
+        "Nog geen profiel. Stuur /profiel met je doelen, beschikbaarheid, achtergrond, blessures en voedingsvoorkeuren, of doe de intake met /intake.",
+    "Threshold test run":
+        "Drempeltest lopen",
+    "FTP test bike":
+        "FTP-test fietsen",
+    "CSS test swim":
+        "CSS-test zwemmen",
+    "The average pace of the 20 minutes gives your threshold pace, and with it all your pace zones.":
+        "Het gemiddelde tempo van de 20 minuten geeft je drempeltempo, en daarmee al je tempozones.",
+    "The average power of the 20 minutes gives your FTP, and with it all your power zones.":
+        "Het gemiddelde vermogen van de 20 minuten geeft je FTP, en daarmee al je vermogenszones.",
+    "Your times for 400 and 200 metres give your threshold pace in the water.":
+        "Je tijden op 400 en 200 meter geven je drempeltempo in het water.",
+    "Start calmly, on a flat course, and only when you feel well and rested. Not a good day? Tell me and we move it.":
+        "Begin rustig, op een vlak parcours, en alleen als je je fit en uitgerust voelt. Geen goede dag? Zeg het, dan verplaatsen we hem.",
+    "Easy run":
+        "Rustige duurloop",
+    "Easy ride":
+        "Rustige rit",
+    "Easy swim":
+        "Rustig zwemmen",
+    "Easy session":
+        "Rustige training",
+    "Week of {day}: from {was} to {now} hours. You trained about {usual} hours a week lately.":
+        "Week van {day}: van {was} naar {now} uur. Je trainde de laatste weken zo'n {usual} uur per week.",
+    "Running in the week of {day}: from {was} to {now} hours. You ran about {usual} hours a week lately.":
+        "Lopen in de week van {day}: van {was} naar {now} uur. Je liep de laatste weken zo'n {usual} uur per week.",
+    "Week of {day}: a lighter week, from {was} to {now} hours, after four weeks in a row without one.":
+        "Week van {day}: een rustigere week, van {was} naar {now} uur, na vier weken zonder.",
+    "{name} on {day} is out: you're ill then.":
+        "{name} op {day} is eruit: je bent dan ziek.",
+    "{name} on {day} is short and easy: you're only just getting over being ill.":
+        "{name} op {day} is kort en rustig: je bent net ziek geweest.",
+    "{name} on {day} is easy: your profile says \"{medical}\" and I don't see a doctor's OK. Do you have that? Tell me.":
+        "{name} op {day} is rustig: in je profiel staat \"{medical}\" en ik zie geen akkoord van een arts. Heb je dat wel? Zeg het me.",
+    "{name} on {day} is easy: it was right next to another hard day.":
+        "{name} op {day} is rustig: hij viel direct naast een andere zware dag.",
+    "{name} on {day} is easy: there were more than three hard sessions that week.":
+        "{name} op {day} is rustig: er zaten meer dan drie zware trainingen in die week.",
+    "{name} on {day}: {limit} instead of {was} minutes. Your longest lately was {usual}.":
+        "{name} op {day}: {limit} in plaats van {was} minuten. Je langste was de laatste tijd {usual}.",
+    "{name} on {day}: {limit} instead of {was} minutes.":
+        "{name} op {day}: {limit} in plaats van {was} minuten.",
+    "you're ill on {day}":
+        "je bent ziek op {day}",
+    "you've only just been ill":
+        "je bent net ziek geweest",
+    "I don't see a doctor's OK for hard sessions in your profile":
+        "ik zie in je profiel geen akkoord van een arts voor zware trainingen",
+    "{name} on {day} is right next to another hard day":
+        "{name} op {day} valt direct naast een andere zware dag",
+    "there are more than three hard sessions in the week of {day}":
+        "er zitten meer dan drie zware trainingen in de week van {day}",
+    "{name} is {was} minutes, and your longest lately was {usual}":
+        "{name} duurt {was} minuten, en je langste was de laatste tijd {usual}",
+    "you'd run {hours} hours in the week of {day}, and about {average} is what you're used to":
+        "je loopt dan {hours} uur in de week van {day}, en je bent zo'n {average} gewend",
+    "you'd train {hours} hours in the week of {day}, and about {average} is what you're used to":
+        "je traint dan {hours} uur in de week van {day}, en je bent zo'n {average} gewend",
+    "the week of {day} should have been a lighter one":
+        "de week van {day} had een rustigere week moeten zijn",
+    "the 7 health questions":
+        "de 7 gezondheidsvragen",
+    "medical conditions":
+        "medische aandoeningen",
+    "medication you use":
+        "medicijnen die je gebruikt",
+    "injuries and pains, also earlier ones":
+        "blessures en pijntjes, ook van vroeger",
+    "your age, sex and height":
+        "je leeftijd, geslacht en lengte",
+    "why your goals matter to you":
+        "waarom je doelen belangrijk voor je zijn",
+    "what worked and didn't work in earlier training":
+        "wat eerder wel en niet werkte in je training",
+    "your sport history and best results":
+        "je sportverleden en beste prestaties",
+    "how much you train now":
+        "hoeveel je nu traint",
+    "what kind of training you like and dislike":
+        "welke trainingen je leuk vindt en welke niet",
+    "your work: sitting or physical":
+        "je werk: zittend of lichamelijk",
+    "how much and how well you sleep":
+        "hoeveel en hoe goed je slaapt",
+    "how busy or stressful life is now":
+        "hoe druk of stressvol je leven nu is",
+    "how you eat and drink around training":
+        "hoe je eet en drinkt rond je training",
+    "allergies and what you don't eat":
+        "allergieën en wat je niet eet",
+    "which days you can train and for how long":
+        "op welke dagen je kunt trainen en hoe lang",
+    "where you train and with what":
+        "waar je traint en waarmee",
+    "how often and how directly you want to hear from me":
+        "hoe vaak en hoe direct je van me wilt horen",
+    # after an update
+    "🆕 I've been updated to version {version}!":
+        "🆕 Ik ben bijgewerkt naar versie {version}!",
+    "First of all: sorry for the confusion now and then. I sometimes sent several messages in one morning and mixed up today and tomorrow. That has been fixed: in the morning you get one message, with at most one question.":
+        "Eerst even dit: sorry voor de verwarring af en toe. Ik stuurde soms meerdere berichten op één ochtend en haalde vandaag en morgen door elkaar. Dat is opgelost: 's ochtends krijg je één bericht, met hooguit één vraag.",
+    "This is what I can do now:":
+        "Dit kan ik nu:",
+    "🗺️ Plan the road to your goal, in phases: /season":
+        "🗺️ De weg naar je doel uitstippelen, in fases: /seizoen",
+    "🤒 Adjust your sessions when you're ill, busy or away: just tell me":
+        "🤒 Je trainingen aanpassen als je ziek, druk of weg bent: zeg het gewoon",
+    "📅 See what you put in intervals.icu yourself: races, holidays, own sessions and notes":
+        "📅 Zien wat je zelf in intervals.icu zet: wedstrijden, vakantie, eigen trainingen en notities",
+    "🎯 Measure your goals every week: /goals":
+        "🎯 Je doelen elke week meten: /doelen",
+    "🛡️ Build up safely: every plan stays within fixed limits, based on what you really trained":
+        "🛡️ Veilig opbouwen: elk plan blijft binnen vaste grenzen, op basis van wat je echt getraind hebt",
+    "🧪 Plan a test every six to eight weeks, so your zones are right and you see your progress":
+        "🧪 Elke zes tot acht weken een test plannen, zodat je zones kloppen en je je vooruitgang ziet",
+    "👤 Know you better: /profile shows what I know about you and what I'm still missing":
+        "👤 Je beter kennen: /profiel laat zien wat ik van je weet en wat ik nog mis",
+    "Is something not right, or doesn't it suit you? Just tell me.":
+        "Klopt er iets niet, of past het niet bij je? Zeg het gewoon.",
 }
 
 
@@ -409,6 +715,13 @@ class Texts:
         nl = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
         i = keys.index(key) if key in keys else 0
         return (nl if self.nl else en)[i]
+
+    def number(self, x: float) -> str:
+        """6.5 -> '6.5' / '6,5'; whole numbers without a decimal."""
+        return f"{x:g}".replace(".", "," if self.nl else ".")
+
+    def hours(self, minutes: float) -> str:
+        return self.number(round(minutes / 60, 1))
 
     def day(self, iso: str) -> str:
         d = date.fromisoformat(iso[:10])

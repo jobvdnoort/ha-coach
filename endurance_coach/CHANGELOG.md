@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.8.0
+- **The coach tells you about the update**: once after updating you get a message with what's new and what the coach can do now, with an apology for the confusing messages of before. Everyone in the household gets it from their own coach. Not at night: then it's part of the morning message
+- **Safety limits on every plan** ⭐: because the sessions go into your calendar by themselves, they're now held against fixed rules first. Plain arithmetic against what you really did, no AI: a week (and your running hours) grows only so much, the longest session grows in steps, no hard days in a row and at most three a week, a lighter week after at most four, and short and easy sessions in the days after an illness. A plan that goes over is sent back to the head coach once; what's still too much is made lighter. You see what and why (🛡️). Asked for it yourself? Then it happens, with a word of warning
+- **Threshold tests** ⭐: every six to eight weeks the coach plans a test (20 minutes running or cycling, 400 + 200 metres swimming) instead of a hard session, not around a race, an injury or an illness. It reads the result, tells you how much you gained and asks whether the new threshold may go into intervals.icu, so your zones and targets are right again. Can't it be read from your watch, then the coach asks for your average
+- **Your profile, complete** ⭐: the coach reads back everything you ever wrote to it and adds the lasting facts that were missing from your profile (days you can't train, allergies, equipment…), only with your own words as proof. You see in the morning message what was added. After that once a week
+  - **`/profile` also shows what the coach doesn't know yet**, and your age, height and weight from intervals.icu. The coaches now know those too, and your heart-rate and power zones (never your date of birth, name or e-mail address)
+  - **Nothing disappears unnoticed**: an update, a second intake or tidying up could drop lines from your profile. Those are now put back, unless you asked for it or the coach says why
+  - A lasting fact you mention in a check-in or write in intervals.icu now reaches your profile as well
+  - A heart condition or heart medication in your profile without a doctor's OK keeps hard sessions and tests out of your plan
+- **Fix: minutes that didn't match the workout**: a session of "60 minutes" with steps of 100 minutes on your watch. The steps now decide. A swim step written as `400m` (400 minutes in intervals.icu) becomes metres
+
+## 1.7.0
+- **The coach sees what you do in intervals.icu yourself** ⭐: with every check for new activities it also looks at your calendar and at what you wrote. In the morning it goes in the one morning message
+  - **A race** you put in your calendar becomes a goal right away, and the road to it is worked out. Moved it? The coach moves along. Gone from the calendar? The coach asks whether it's off
+  - **Holiday, sick or injured** marked in the calendar goes into the logbook with its period, and the sessions ahead are adjusted
+  - **Your own sessions** (a club ride, a run with friends) are respected and planned around. A session of the coach you move or delete stays that way
+  - **What you write**: notes in the calendar, a comment with a day and notes with an activity are read. What matters goes to the logbook, the team or your goals. Up to now the coaches saw only the title of a calendar item
+- **Goals measured every week**: weight, FTP and other numbers are recorded per goal. `/goals` shows whether you're ahead of, on or behind schedule (for goals with a target number and a date, e.g. 75 kg by 1 June), and the coaches adjust to it
+- **Fix**: a session that came in later (logged by hand, or a late sync) no longer counts as missed
+
+## 1.6.0
+- **The coach plans, you steer** ⭐: with *Plan review* on **the coach plans** the sessions go straight into your intervals.icu calendar. No more approving each session: look at your calendar and say what can't be done or should be different. **Already coached? Nothing changes until you say so**: the coach asks once, in a morning message. For new installations it's the default; *session by session* and *all at once* work as before
+- **The road to your goal** (`/season`, new button in the panel): the whole period up to your next race or goal in phases (e.g. base, build, peak, taper) with load, key sessions and a milestone per phase. All coaches plan from it, and each phase start is a note in your calendar. It's worked out again when your goal changes or progress asks for it
+- **Always weeks ahead**: the staff writes out the next four weeks in time, so your plan never runs out. What comes after a race is planned once it's run
+- **Ill? Into the calendar, sessions out**: an illness you tell about becomes a sick period in intervals.icu that grows until you're better, sessions that don't go ahead are taken out, and afterwards the coach builds up step by step. Also for injuries and days away the coming sessions are adjusted. Even when the AI can't be reached, today's and tomorrow's sessions come out when you're ill
+- **Changes only what has to change**: a change from the chat moves, shortens, removes or adds those sessions, instead of a new version of the whole plan to go through. You see exactly what changed, with **↩️ Undo**
+- **Adjusts to your progress**: at the weekend your week, pace, weight and recovery are held against the road to your goal, and what's ahead is adjusted. In between only with a reason: missed sessions, or poor recovery two days in a row
+- **One message in the morning**: changes, advice, race day, a look back and the question are always one message with at most one question, also when the two morning times differ (on question days at the *Morning check-in time*). Reminders about yesterday wait until noon
+
+## 1.5.2
+- **Fix: "are you free of symptoms tomorrow morning (Thu 24/12)?" on the 24th itself**: a question the head coach planned for the next day was sent exactly as written the day before. It's now always put in the words of the moment it's asked, also when you said nothing in between
+- **Fix: three messages in one morning**: the morning advice, a planned question and the morning question came one after the other. A planned question now goes into the morning question (or under the morning advice on other days), and as long as a question of today is unanswered no second one is added
+- **One morning message when you want it**: set *Morning time* and *Morning check-in time* to the same time (the default) and the advice and the question come as one message
+- **One question at a time, that fits the day**: the morning question asks one thing (at most one short extra), and doesn't ask if you look forward to a session when you're ill or were advised to rest
+- **Days and dates**: the coaches see the weekday, "today" and "tomorrow" with every planned session, and in the chat when each message was written, so "tomorrow" in yesterday's message isn't read as from today
+- **The go/skip advice doesn't claim to move a session**: it wrote "moved to Sunday" while nothing changed in the calendar. It now names the day and says you can have it moved
+- **Fix: a check-in that waited for an answer to a question you never saw**: the coach's follow-up question was sometimes missing from the message. It's now always in there, and no longer twice in the coach's memory
+- **Remembered now**: what you say while going through a plan, the mid-week check and its proposal, what you kept, removed or put back, and a message the AI couldn't answer ("try again" is enough)
+- **Logbook**: news with a missing or wrong entry number was dropped silently; it's now matched by title or saved as a new entry. An end date that isn't a date is left out
+- A planned question, a profile question or a logbook question isn't lost any more when the AI can't be reached at that moment
+
 ## 1.5.1
 - **Fix: a coach's advice came in two versions**: some models (Mistral in particular) wrote a note for the head coach and a text for you in one message, in telegram style. A consulted coach now writes one message, to you, in normal sentences
 - **A stricter coach when you ask for it**: when you ask for a tougher coach (or your profile says so), the coach says plainly when a session was too hard or skipped, holds you to the plan and rest days, and names the consequence for your goal. Without that request nothing changes

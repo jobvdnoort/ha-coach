@@ -88,7 +88,7 @@ configuration:
         description: When flexible sessions move to the next day and optional sessions get their go/skip advice.
       wellbeing_time:
         name: Morning check-in time
-        description: When the head coach asks how you're doing on the morning check-in days.
+        description: On the morning check-in days the one morning message (advice, changes and the question) comes at this time. On other days it comes at the morning time.
       missed_check_time:
         name: Evening check
         description: At this time the coach checks whether today's sessions were done, and asks if they weren't. Empty = off.
@@ -98,7 +98,8 @@ configuration:
       plan_review:
         name: Plan review
         description: >-
-          session by session: the coach goes through the new plan with you one session at a time; each one you agree
+          the coach plans: the coach puts the sessions in your calendar and adjusts them himself; you say what doesn't
+          fit. session by session: the coach goes through the new plan with you one session at a time; each one you agree
           to goes into your calendar right away. all at once: the whole plan with tick boxes.
       poll_minutes:
         name: Check for new activities every (minutes)

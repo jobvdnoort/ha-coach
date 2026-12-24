@@ -89,7 +89,7 @@ configuration:
         description: Dan schuiven flexibele trainingen door naar de volgende dag en krijgen optionele trainingen hun advies (wel/niet doen).
       wellbeing_time:
         name: Tijd ochtendvraag
-        description: Wanneer de hoofdcoach op de ochtendvraag-dagen vraagt hoe het gaat.
+        description: Op de ochtendvraag-dagen komt het ene ochtendbericht (advies, aanpassingen en de vraag) op dit tijdstip. Op andere dagen op de ochtendtijd.
       missed_check_time:
         name: Avondcheck
         description: Op dit tijdstip kijkt de coach of de trainingen van vandaag gedaan zijn, en vraagt het na als dat niet zo is. Leeg = uit.
@@ -99,6 +99,7 @@ configuration:
       plan_review:
         name: Planbespreking
         description: >-
+          the coach plans: de coach zet de trainingen zelf in je kalender en past ze aan; jij zegt wat niet past.
           session by session: de coach loopt het nieuwe plan sessie voor sessie met je door; elke sessie waar je
           akkoord mee bent staat direct in je kalender. all at once: het hele plan in één keer, met vinkjes.
       poll_minutes:

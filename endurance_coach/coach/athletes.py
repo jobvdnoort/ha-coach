@@ -139,6 +139,8 @@ class Hub:
                 errors.append("telegram.in_use")
             if errors:
                 return errors
+            if ((data.get("planning") or {}).get("plan_review") == config.PLAN_REVIEW[0]):
+                self.store(key).set("coach_plans_chosen", True)  # chosen, not just the default
             if key == OWNER:
                 options = copy.deepcopy(self.options)
                 options.update({k: new[k] for k in config.ATHLETE_GROUPS})

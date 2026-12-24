@@ -151,7 +151,9 @@ After the intake (and once intervals.icu is connected) the whole staff reviews y
 
 Is a PAR-Q answer "yes", do you have a heart condition or medication that affects your heart rate or blood pressure, and has no doctor cleared you yet? Then the staff keeps the intensity low and the coach advises you to see a doctor first. With beta blockers you get no heart-rate targets.
 
-`/intake` redoes the intake (your profile is then replaced; goals, races, fixed sessions and your logbook stay). `/profile <text>` adds something later. `/team` asks the head coach for a new team proposal.
+**What the coach knows about you**: `/profile` shows your profile, what comes from intervals.icu (age, height, weight, resting heart rate) and what the coach doesn't know yet. Once a week the coach also reads back what you wrote and adds lasting facts that are missing (the first time over everything you ever wrote). The morning message tells you what was added; say so when it's wrong.
+
+`/intake` redoes the intake (you get a new profile; what was in the old one and isn't in the new one is kept and sorted out the next morning; goals, races, fixed sessions and your logbook stay). `/profile <text>` adds something later. `/team` asks the head coach for a new team proposal.
 
 ## Your team: fixed staff and coaches on call
 The **head coach** is always there and doesn't depend on a sport. It guards your goals, the season plan and the training phase, the balance between your sports and between training and life, and brings in specialists. When your goal combines sports (a triathlon, duathlon…) it also takes care of race-specific work and bricks; there's no separate triathlon coach anymore.
@@ -175,12 +177,12 @@ Sports are modules: swim, bike, run and strength now; others (e.g. Hyrox) can be
 ![A week with your coaching staff](https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/week.png)
 
 - **After every training** the coach gets in touch ("I see you've done your easy run!"), gives its view on the session and asks what it wants to know: how it went, and when it matters what you ate and drank or whether anything hurts. Just answer in your own words. Your answer goes to the team and is saved with the activity in intervals.icu (under "— Coach log —"), with the coach's view on the session and, after a key session, the comparison with an earlier one. The coach also looks at the blocks of the session (the intervals intervals.icu found or your watch recorded: pace, heart rate, power per block) and holds them against the planned targets, so you don't have to report your splits. The coaches see these blocks, with the planned workout, for the sessions of the last week too: just ask "how did my training go?" and the coach looks at the data itself.
-- **Morning check-in**: on the set days the head coach starts a short conversation ("how do the legs feel after Sunday?"). Everything you share (bad sleep, a busy week, a niggle) reaches the whole team. When you've already talked with the coach that day, it isn't sent: you've had your contact, and the coach doesn't ask again what you just told.
+- **Morning check-in**: on the set days the head coach starts a short conversation ("how do the legs feel after Sunday?"). Everything you share (bad sleep, a busy week, a niggle) reaches the whole team. When you've already talked with the coach that day, it isn't sent: you've had your contact, and the coach doesn't ask again what you just told. You get one message per morning: on these days with the question in it, at the *Morning check-in time*.
 - **Evening check**: in the evening the coach looks whether today's sessions were done. If not, it asks if everything is OK. Say e.g. "move it to tomorrow" and it makes an adjusted plan for you.
 - **Reminder**: no answer to a check-in? The coach asks once more a few hours later. Never at night.
 - **Weekly meeting**: after your long session on a meeting day the fixed staff meets (plus a coach on call as a guest when there's a reason). No long session? Then on the last meeting day at the meeting time. You get a review and a plan for next week.
 - **Mid-week**: `/meeting` while your plan still runs is a check by the head coach: how is your week going, the plan stays, at most one proposed change.
-- **Follow-up questions**: when the head coach misses something it needs (how your calf feels after today's run), it may ask you later that day or the next morning. Never at night, at most one open question, and not in the middle of a check-in. Before asking, the coach looks at what you said since: if your check-in after the session already answered it, the question isn't asked; if something is still open, it asks only that.
+- **Follow-up questions**: when the head coach misses something it needs (how your calf feels after today's run), it may ask you later that day or the next morning. Never at night, at most one open question, and not in the middle of a check-in. Before asking, the coach looks at what you said since: if your check-in after the session already answered it, the question isn't asked; if something is still open, it asks only that. A question for the next morning is part of that morning's message, not a message of its own.
 - **Going through the plan**: the coach shows the sessions one at a time. Say "ok" (or tap ✅ OK) and the session goes straight into your intervals.icu calendar, as a structured workout for your watch. Ask a question or say what you'd like different ("10 minutes shorter", "can this be on Thursday?") and you get an adjusted version. "The rest is fine too" puts the remaining sessions in at once. Nothing goes on or comes off your calendar without your approval: an approved session only replaces the earlier version of that same session (same day, same sport). If sessions from your previous plan are left over, the coach asks whether to keep them. `/restore` (or just "put my sessions back") puts back what the coach replaced.
 - **Several messages in a row**: the coach answers one message at a time. What you send while it's still answering is answered together afterwards, in one reply.
 - **Changing a plan**: always possible, also when it's already in your calendar. Just say it ("no Wednesday this week"), use `/change <what>`, or tap **✏️ Change this plan**. On approval the old sessions from today on are replaced; past days stay.
@@ -190,6 +192,55 @@ Sports are modules: swim, bike, run and strength now; others (e.g. Hyrox) can be
 - **Race day**: on the morning of a race you get the plan for the day instead of "plan the coming week?": meals and snack with times, warm-up, pacing for your goal and afterwards, built around the start time. The coach only asks for the start time when it isn't in the race data or in what you told lately, and asks it once. The coming week is planned in the evening, at least three hours after the start, not right after your race.
 
 <img src="https://raw.githubusercontent.com/jobvdnoort/ha-coach/main/endurance_coach/images/en/plan.png" alt="Going through next week's plan, session by session" width="360">
+
+### The coach plans
+With **Plan review** on *the coach plans* (the default for a new installation) you don't approve sessions. The coach owns the plan; you say what doesn't fit.
+
+- **The road to your goal** (`/season`): from today to your next A race (else a B race, a goal with a date, or twelve weeks), in phases with a focus, the load, the key sessions and a milestone per phase. The start of each phase is a note in your intervals.icu calendar. A new race or goal, or progress that differs a lot from what was expected? Then the coach works the road out again and tells you.
+- **Always about two weeks or more of written-out sessions ahead.** The staff writes them out in blocks of four weeks, from that road, and puts them straight in your calendar. What comes after a race is planned once you've run it. Earlier sessions of the coach for the same days go out (`/restore` puts them back); what you put in the calendar yourself, your fixed sessions and what's already done stay.
+- **Something can't be done or should be different?** Just say it ("Friday doesn't work", "a bit shorter"). The coach changes only those sessions in your calendar and lists what changed, with an **↩️ Undo** button.
+- **Ill, injured or away?** Tell the coach. An illness goes into your calendar as a sick period that grows until you're better; sessions that don't go ahead come out. When you're better the coach builds up again step by step. When nobody has said anything about the illness for a week, the period stops growing.
+- **The coach keeps watch**: every weekend it holds your week and your progress (pace, weight, recovery) against the road to your goal and adjusts what's ahead. In the morning it also looks when there's a reason: still ill, two missed sessions in a week, or two days in a row with a clearly higher resting heart rate and lower HRV.
+
+Were you already coached before 1.6? Then nothing changes until you say so: the coach asks once in a morning message whether it may plan from now on. You can also choose it under ⚙️ Settings → Plan review. With *session by session* or *all at once* everything above about approving still applies.
+
+### After an update
+When a new version brings something you'll notice, the coach tells you once what it can do now: right after the update, or in the next morning message when it's night or you're in the middle of something. On a race day it waits.
+
+### Safety limits
+Every plan is held against fixed rules before it goes into your calendar. They're calculated from what you really did, not made up by the AI:
+
+| | The most the coach may plan |
+|---|---|
+| A week (swim, bike and run together) | 10% more than your biggest of the last four weeks, and 30% more than their average. Up to 4 hours a week is always allowed |
+| Running in a week | 15% more than your biggest of the last four weeks, and 35% more than their average. Up to 2 hours is always allowed |
+| The longest run / ride / swim | 15% / 25% / 25% longer than your longest of the last six weeks (or 15 / 30 / 15 minutes more, if that's longer) |
+| Hard sessions | three a week and never two days in a row (swimming not counted) |
+| Lighter week | after at most four weeks, when you train more than 4 hours a week |
+| After an illness | nothing hard and at most 60 minutes for three to seven days, as long as you were ill |
+| Heart condition or heart medication without a doctor's OK | nothing hard |
+
+A plan that goes over gets back to the head coach once. What's still too much is made shorter or easier, and you read what and why under 🛡️. Your own sessions and fixed sessions count, but aren't changed. **Asked for it yourself?** Then the coach does it, and warns you. When part of your training comes from Strava (which other apps can't read), the coach can't judge growth: then only the rules for hard days, illness and the outer limits per session apply.
+
+### Threshold tests
+Zones and targets are only right when your threshold is. Every six to eight weeks the coach plans a test for a sport you train at least once a week: 20 minutes as hard as you can hold evenly (running or cycling with a power meter), or 400 and 200 metres (swimming). Not around a race, and not when you're injured or just ill; a race of that sport counts as a test.
+
+Afterwards the coach reads the result and tells you how it compares. **✅ Yes, change it** puts the new threshold in intervals.icu, and sessions ahead are adjusted to it. Not a good day? **Leave it**. Can't the coach read it, then it asks for your average (e.g. `4:45` or `245 watt`). If intervals.icu doesn't accept the new value, the coach tells you where to fill it in.
+
+### What you put in intervals.icu yourself
+The coach looks at your intervals.icu calendar and notes as often as it checks for new activities (default every 25 minutes; not at night, and in the morning it's part of the morning message).
+
+| You do this in intervals.icu | The coach |
+|---|---|
+| Add a race (A, B or C) | puts it in your goals, asks what you want to achieve and works out the road to it. Moved: it moves along. Removed: it asks whether the race is off. |
+| Mark a holiday, sick or injured period | puts it in your logbook with its dates and adjusts the sessions. Remove it or let it end, and it's closed. |
+| Add your own session | leaves it alone and plans around it. |
+| Move or delete a session of the coach | follows you and fits the rest around it. |
+| Write a note in the calendar, a comment with a day (wellness) or notes with an activity | reads it: what matters goes to the logbook, the team notes or your goals. |
+
+Adjusting sessions by itself happens when *Plan review* is on *the coach plans*; otherwise the coach sees it and takes it into account in the next plan. Activities that intervals.icu gets from Strava can't be read by other apps, so the coach doesn't see those.
+
+**Progress on your goals** is measured every week. `/goals` shows 🚀 ahead of, ✅ on or 🐢 behind schedule for goals with a target number and a date (weight, FTP, resting heart rate).
 
 ### Fixed, flexible and optional sessions
 Tell the coach your weekly template in the intake or later with `/profile`, for example:
@@ -290,11 +341,11 @@ Every setting also has a short explanation on the Configuration tab itself. Ever
 | **Morning check-in days** | | Mornings on which the head coach asks how you're doing (default Mon and Thu). Empty = off. |
 | **Planning** | Meeting time without a long session | No long session came in? Then the meeting starts on the last meeting day at this time (default 19:00). |
 | | Long session (minutes) | `0` (default) = automatic: 80% of your usual longest session per week over the last 8 weeks. Or a fixed number of minutes. |
-| | Morning time | When flexible sessions move forward and optional sessions get their advice (default 08:00). |
-| | Morning check-in time | Default 08:00. |
+| | Morning time | The time of the one morning message: changes, moved sessions and the advice for optional ones (default 08:00). |
+| | Morning check-in time | On the morning check-in days that same message comes at this time, with the question in it (default 08:00). From 12:00 on it's a separate question later in the day. |
 | | Evening check | When the coach checks whether today's sessions were done (default 21:30). Empty = off. |
 | | Reminder after (hours) | After this many hours without an answer the coach asks once more (default 3; never between 22:00 and 08:00). `0` = off. |
-| | Plan review | `session by session` (default): the sessions one at a time. `all at once`: the whole plan with tick boxes. |
+| | Plan review | `the coach plans` (default): straight into your calendar, you say what doesn't fit. `session by session`: the sessions one at a time. `all at once`: the whole plan with tick boxes. |
 | | Check for new activities every (minutes) | Default 25. |
 | **Training targets** | Swim, Bike, Run | How workout steps are set: pace (swim per 100 m, run per km), power (bike, % of FTP) or heart rate, as a **zone** (e.g. `Z2 Pace`) or a **range** (e.g. `4:45-5:00/km Pace`). Defaults: swim pace zone, bike power range, run pace range. |
 | | Heart-rate advice | Off = no heart-rate targets, caps or advice. The coaches still use heart rate and HRV quietly as a sign of fatigue or illness. |
@@ -307,6 +358,7 @@ Commands work in the sidebar (the buttons above the text box, or type them) and 
 
 | Command | What it does |
 |---|---|
+| `/season` | The road to your goal, in phases; `/season new` works it out again. |
 | `/plan` | Show the current plan. |
 | `/change <what>` | Change the plan, e.g. `/change easy runs a bit faster`. |
 | `/goals` | Your goals and progress; `/goals <goal>` adds one. |
@@ -315,7 +367,7 @@ Commands work in the sidebar (the buttons above the text box, or type them) and 
 | `/races` | Your races; `/races <description>` adds or changes one. |
 | `/fixed` | Your fixed weekly sessions; `/fixed <description>` adds one. |
 | `/status` | Fitness, fatigue, form and this week's volume. |
-| `/profile` | What the coach knows about you; `/profile <text>` adds something. |
+| `/profile` | What the coach knows about you and what it doesn't know yet; `/profile <text>` adds something. |
 | `/meeting` | Hold the weekly meeting now (review + new plan). While your plan still has a few days to go (mid-week) it's a **check**: the head coach looks at how your week is going, your plan stays and at most you get a proposed change (✅ Change it / 👍 Keep it as it is). `/meeting new` makes a new plan anyway. `/meeting 4` plans the next four weeks at once (2 to 5 works too). |
 | `/checkin` | Check in on your latest training again. |
 | `/skip` | Skip the open check-in. |
