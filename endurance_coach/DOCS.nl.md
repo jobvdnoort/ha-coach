@@ -204,6 +204,21 @@ Staat **Planbespreking** op *the coach plans* (in het paneel: *de coach plant*; 
 
 Werd je al gecoacht vóór 1.6? Dan verandert er niets tot jij het zegt: de coach vraagt één keer in een ochtendbericht of hij voortaan mag plannen. Je kunt het ook zelf kiezen bij ⚙️ Instellingen → Plan doornemen. Met *session by session* of *all at once* blijft alles hierboven over goedkeuren gelden.
 
+### Wat je zelf in intervals.icu zet
+De coach kijkt net zo vaak naar je intervals.icu-kalender en notities als naar nieuwe activiteiten (standaard elke 25 minuten; niet 's nachts, en 's ochtends hoort het bij het ochtendbericht).
+
+| Dit doe je in intervals.icu | De coach |
+|---|---|
+| Een wedstrijd toevoegen (A, B of C) | zet hem bij je doelen, vraagt wat je er wilt halen en werkt de weg ernaartoe uit. Verplaatst: hij schuift mee. Weggehaald: hij vraagt of de wedstrijd niet doorgaat. |
+| Een periode vakantie, ziek of geblesseerd aangeven | zet die met de datums in je logboek en past de trainingen aan. Haal je hem weg of loopt hij af, dan wordt hij afgesloten. |
+| Een eigen training toevoegen | laat hem staan en plant eromheen. |
+| Een training van de coach verplaatsen of verwijderen | volgt jou en past de rest erop aan. |
+| Een notitie in de kalender, een opmerking bij een dag (wellness) of bij een activiteit schrijven | leest het: wat belangrijk is gaat naar het logboek, de teamnotities of je doelen. |
+
+Zelf trainingen aanpassen doet de coach als *Planbespreking* op *the coach plans* staat; anders ziet hij het en houdt hij er in het volgende plan rekening mee. Activiteiten die intervals.icu van Strava krijgt, zijn voor andere apps niet te lezen, dus die ziet de coach niet.
+
+**De voortgang op je doelen** wordt elke week gemeten. `/doelen` laat zien of je 🚀 voor, ✅ op of 🐢 achter op schema ligt, bij doelen met een streefgetal en een datum (gewicht, FTP, rusthartslag).
+
 ### Vaste, flexibele en optionele trainingen
 Vertel de coach je weekschema in de intake of later met `/profile`, bijvoorbeeld:
 

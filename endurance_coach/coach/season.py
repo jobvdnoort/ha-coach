@@ -447,15 +447,6 @@ class SeasonMixin:
             if ill:
                 return (f"The athlete is still ill according to the logbook: {ill['title']} (since {ill['start_date']}, last "
                         f"news {ill.get('last_news') or ill['start_date']}). There are sessions today or tomorrow.")
-            try:
-                events = await self.iv.events(iso, iso)
-            except Exception:
-                events = []
-            own = {str(x.get("event")) for x in self.store.get("sick_events", {}).values()}
-            mark = next((e for e in events if e.get("category") in ("SICK", "INJURED", "HOLIDAY")
-                         and str(e.get("id")) not in own), None)
-            if mark and last < iso:
-                return f"The athlete marked today in the calendar as {mark['category']}: {mark.get('name') or ''}."
         week_ago = (today - timedelta(days=7)).isoformat()
         missed = [w for w in self.store.missed_since(max(week_ago, last)) if w["date"] < iso]  # since the last look
         if len(missed) >= self.MISSED_SIGNAL:

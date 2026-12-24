@@ -462,6 +462,39 @@ NL = {
         "📅 Toon het plan",
     "The road to your goal, in phases":
         "De weg naar je doel, in fases",
+    # 1.7: what the athlete does in intervals.icu
+    "📅 {n} session(s) you planned yourself: I take them into account.":
+        "📅 {n} training(en) die je zelf hebt ingepland: ik houd er rekening mee.",
+    "🏁 {name} on {day} ({p} race): it's in your goals now. What would you like to achieve there?":
+        "🏁 {name} op {day} ({p}-wedstrijd): staat nu bij je doelen. Wat wil je daar halen?",
+    "🏁 {name} moved to {day}: I'll plan towards that.":
+        "🏁 {name} is verplaatst naar {day}: daar plan ik naartoe.",
+    "Race":
+        "Wedstrijd",
+    "Ill":
+        "Ziek",
+    "Injured":
+        "Geblesseerd",
+    "Away":
+        "Weg",
+    "🏁 {name} ({day}) is no longer in your calendar. Is it off?":
+        "🏁 {name} ({day}) staat niet meer in je kalender. Gaat hij niet door?",
+    "Yes, it's off":
+        "Klopt, gaat niet door",
+    "No, put it back":
+        "Nee, zet terug",
+    "👀 Seen in intervals.icu:":
+        "👀 Gezien in intervals.icu:",
+    "👍 {name} is back in your calendar.":
+        "👍 {name} staat weer in je kalender.",
+    "Ahead of schedule":
+        "Voor op schema",
+    "Behind schedule":
+        "Achter op schema",
+    "On schedule":
+        "Op schema",
+    "expected now {x}":
+        "verwacht nu {x}",
 }
 
 

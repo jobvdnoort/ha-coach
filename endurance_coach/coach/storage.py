@@ -219,6 +219,10 @@ class Store:
         self.db.commit()
         return cur.lastrowid
 
+    def set_log_period(self, entry_id: int, start: str, until: str, day: str) -> None:
+        self.db.execute("UPDATE athlete_log SET start_date=?, until=?, last_news=? WHERE id=?", (start, until, day, entry_id))
+        self.db.commit()
+
     def set_log_major(self, entry_id: int) -> None:
         self.db.execute("UPDATE athlete_log SET major=1 WHERE id=?", (entry_id,))
         self.db.commit()

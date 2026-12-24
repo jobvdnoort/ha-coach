@@ -146,6 +146,7 @@ class CoachBot(CoachingMixin):
                            cfg.heart_rate_guidance, cfg.team, cfg.on_demand)
         self.meeting_lock = asyncio.Lock()
         self.ahead_lock = asyncio.Lock()  # the coach's weekly round
+        self.look_lock = asyncio.Lock()  # looking at what the athlete did in intervals.icu
         self.adapt_lock = asyncio.Lock()  # one change to the sessions at a time
         self.chat_lock = asyncio.Lock()  # one chat message at a time, so replies don't cross each other
         self.inbox: list[str] = []  # messages that came in while the coach was still answering
@@ -650,6 +651,9 @@ class CoachBot(CoachingMixin):
             parts += await self.staff.roll_flexible(today)
         except Exception:
             log.exception("Rolling flexible workouts failed")
+        seen, buttons = await self.look()
+        parts += [seen] if seen else []
+        rows += buttons
         changed, buttons = await self.morning_adapt()  # before the advice: it may take out or change today's session
         parts += [changed] if changed else []
         rows += buttons
@@ -677,6 +681,10 @@ class CoachBot(CoachingMixin):
             await self.send(ctx.bot, "\n\n".join(x for x in (text, question) if x),
                             InlineKeyboardMarkup(rows) if rows else None)
         await self.sync_goal_calendar()
+        try:
+            await self.staff.track_goals(today)
+        except Exception:
+            log.warning("Measuring the goals failed", exc_info=True)
         try:  # a week without a staff meeting still gets its diary entry
             yesterday = today - timedelta(days=1)
             if today.weekday() == 0 and self.store.latest_plan():
@@ -918,13 +926,13 @@ class CoachBot(CoachingMixin):
         pending = self.store.pending_checkin()
         if pending and pending["asked_at"] and time.time() - pending["asked_at"] > CHECKIN_TIMEOUT_H * 3600:
             await self.staff.close_checkin(pending)
+        # What the athlete put or wrote in intervals.icu; in the morning that goes in the morning message.
+        if not self.quiet_now() and not self.morning_to_come():
+            await self.look_round(ctx.bot)
         await self.remind(ctx.bot)
         await self.ask_next(ctx.bot)
         # After the check-ins: a new session is asked about first, and the planned question can take it into account.
         await self.ask_follow_up(ctx.bot)
-        # Something that may change the sessions ahead, for which the AI couldn't be reached at the time.
-        if self.store.get("adapt_queue") and not self.quiet_now() and not self.chat_lock.locked():
-            await self.run_adapt(ctx.bot)
 
     async def ask_follow_up(self, bot) -> None:
         """A question the head coach planned himself (later today or tomorrow). Not at night, not in the middle of
@@ -1073,6 +1081,7 @@ class CoachBot(CoachingMixin):
             log.exception("Could not load activity %s", row["id"])
             return
         text = self.checkin_text(a, await self.staff.checkin_opener(row["id"]))
+        self.staff.words_known(a)
         await self.send(bot, text,
                         InlineKeyboardMarkup([[InlineKeyboardButton(self.t("Skip"), callback_data=f"s:{row['id']}")]]))
         self.store.add_chat("assistant", text)  # so the head coach knows the check-in that follows
@@ -1583,6 +1592,12 @@ class CoachBot(CoachingMixin):
             await self.set_markup(q, None)
             await self.undo_adjustment(bot, int(arg))
 
+        elif kind == "rg":
+            await q.answer()
+            await self.set_markup(q, None)
+            answer, _, event_id = arg.partition(":")
+            await self.race_gone(bot, event_id, answer == "off")
+
         elif kind == "sp":
             await q.answer()
             await self.send_plan(bot, int(arg), with_report=False)
@@ -2001,6 +2016,14 @@ class CoachBot(CoachingMixin):
             if not g.get("smart_ok", True) and not g.get("kept_as_is"):
                 lines.append("   " + self.t("⚠️ Not SMART yet: a proposal is waiting for you."))
             start = g.get("start") or {}
+            schedule = self.staff.goal_schedule(g, today)
+            if schedule:
+                label, fmt = METRIC_LABELS[schedule["metric"]]
+                lines.append("   " + {"ahead": "🚀", "behind": "🐢", "on schedule": "✅"}[schedule["state"]] + " "
+                             + self.t({"ahead": "Ahead of schedule", "behind": "Behind schedule",
+                                       "on schedule": "On schedule"}[schedule["state"]])
+                             + f" ({self.t(label)} {fmt.format(schedule['now'])}, "
+                             + self.t("expected now {x}", x=fmt.format(schedule["expected"])) + ")")
             for key, value in (start.get("metrics") or {}).items():
                 label, fmt = METRIC_LABELS.get(key, (key, "{}"))
                 current = f" → {fmt.format(now[key])} {self.t('now')}" if key in now and now[key] != value else ""

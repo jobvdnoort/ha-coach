@@ -12,6 +12,7 @@ from .storage import Store
 
 log = logging.getLogger(__name__)
 
+NOTE_MARKER = "— Coach log —"  # what the coach saves with an activity comes below this
 FEEL_LABELS = {1: "Strong", 2: "Good", 3: "Normal", 4: "Poor", 5: "Weak"}
 SPORT_GROUP = roles.activity_groups()  # intervals.icu activity type -> sport
 
@@ -150,7 +151,7 @@ async def history_overview(iv: Intervals, today: date) -> dict:
 
 def summarize_wellness(rows: list[dict]) -> list[dict]:
     keep = ["ctl", "atl", "rampRate", "weight", "restingHR", "hrv", "sleepScore", "sleepQuality", "avgSleepingHR",
-            "soreness", "fatigue", "stress", "mood", "motivation", "injury", "readiness", "spO2", "kcalConsumed", "comments"]
+            "soreness", "fatigue", "stress", "mood", "motivation", "injury", "readiness", "spO2", "kcalConsumed", "bodyFat", "hydration", "menstrualPhase", "comments"]
     out = []
     for w in rows:
         row = {"date": w.get("id")}
@@ -227,8 +228,27 @@ def _weekday(day: str | None) -> str | None:
         return None
 
 
-def summarize_events(events: list[dict]) -> list[dict]:
-    return [
+def event_days(e: dict) -> tuple[str, str]:
+    """First and last day of a calendar item. intervals.icu gives the day after the last one as its end."""
+    start, end = (str(e.get(k) or "")[:10] for k in ("start_date_local", "end_date_local"))
+    try:
+        last = (date.fromisoformat(end) - timedelta(days=1)).isoformat()
+    except ValueError:
+        return start, start
+    return start, max(start, last)
+
+
+def coach_event_ids(store: Store) -> set[str]:
+    """Everything in the calendar the coach put there himself."""
+    ids = {r["event_id"] for r in store.db.execute("SELECT event_id FROM workouts WHERE event_id IS NOT NULL")}
+    ids |= {str(x["event_id"]) for key in ("races", "goals") for x in store.get(key, []) if x.get("own") and x.get("event_id")}
+    ids |= {str(x) for x in (store.get("season") or {}).get("events", [])}
+    return ids | {str(x["event"]) for x in store.get("sick_events", {}).values() if x.get("event")}
+
+
+def summarize_events(events: list[dict], own: set[str] | None = None) -> list[dict]:
+    """`own`: the coach's items. The rest is the athlete's: marked as such, with what they wrote."""
+    out = [
         {
             "id": e.get("id"),
             "date": (e.get("start_date_local") or "")[:10],
@@ -241,6 +261,15 @@ def summarize_events(events: list[dict]) -> list[dict]:
         }
         for e in events
     ]
+    for e, row in zip(events, out):
+        start, end = event_days(e)
+        if end > start:
+            row["until"] = end
+        if own is not None and str(e.get("id")) not in own:
+            row["put_in_by_athlete"] = True
+            if (e.get("description") or "").strip():
+                row["description"] = e["description"].strip()[:400]
+    return out
 
 
 async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date | None = None,
@@ -254,6 +283,7 @@ async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date 
     events_next = await iv.events(
         (plan_start or today).isoformat(), (plan_end or today + timedelta(days=8)).isoformat()
     )
+    own = coach_event_ids(store)
     checkins = store.checkins_since((today - timedelta(days=21)).isoformat())
     runs = recent_runs(acts, (today - timedelta(days=21)).isoformat(), checkins)
 
@@ -268,8 +298,8 @@ async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date 
             "recent_runs_21_days": runs,
             "activities_last_14_days": [summarize_activity(a, checkins.get(str(a.get("id")))) for a in recent],
             "wellness_last_14_days": summarize_wellness(wellness),
-            "calendar_last_14_days": summarize_events(events_past),
-            "already_on_calendar_in_plan_window": summarize_events(events_next),
+            "calendar_last_14_days": summarize_events(events_past, own),
+            "already_on_calendar_in_plan_window": summarize_events(events_next, own),
         }
     return {
         "today": today.isoformat(),
@@ -279,8 +309,8 @@ async def build_pack(iv: Intervals, store: Store, today: date, plan_start: date 
         "recent_runs_21_days": runs,
         "activities_last_14_days": [summarize_activity(a, checkins.get(str(a.get("id")))) for a in recent],
         "wellness_last_14_days": summarize_wellness(wellness),
-        "calendar_last_14_days": summarize_events(events_past),
-        "already_on_calendar_in_plan_window": summarize_events(events_next),
+        "calendar_last_14_days": summarize_events(events_past, own),
+        "already_on_calendar_in_plan_window": summarize_events(events_next, own),
     }
 
 

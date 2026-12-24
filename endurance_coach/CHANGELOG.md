@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0
+- **The coach sees what you do in intervals.icu yourself** ⭐: with every check for new activities it also looks at your calendar and at what you wrote. In the morning it goes in the one morning message
+  - **A race** you put in your calendar becomes a goal right away, and the road to it is worked out. Moved it? The coach moves along. Gone from the calendar? The coach asks whether it's off
+  - **Holiday, sick or injured** marked in the calendar goes into the logbook with its period, and the sessions ahead are adjusted
+  - **Your own sessions** (a club ride, a run with friends) are respected and planned around. A session of the coach you move or delete stays that way
+  - **What you write**: notes in the calendar, a comment with a day and notes with an activity are read. What matters goes to the logbook, the team or your goals. Up to now the coaches saw only the title of a calendar item
+- **Goals measured every week**: weight, FTP and other numbers are recorded per goal. `/goals` shows whether you're ahead of, on or behind schedule (for goals with a target number and a date, e.g. 75 kg by 1 June), and the coaches adjust to it
+- **Fix**: a session that came in later (logged by hand, or a late sync) no longer counts as missed
+
 ## 1.6.0
 - **The coach plans, you steer** ⭐: with *Plan review* on **the coach plans** the sessions go straight into your intervals.icu calendar. No more approving each session: look at your calendar and say what can't be done or should be different. **Already coached? Nothing changes until you say so**: the coach asks once, in a morning message. For new installations it's the default; *session by session* and *all at once* work as before
 - **The road to your goal** (`/season`, new button in the panel): the whole period up to your next race or goal in phases (e.g. base, build, peak, taper) with load, key sessions and a milestone per phase. All coaches plan from it, and each phase start is a note in your calendar. It's worked out again when your goal changes or progress asks for it

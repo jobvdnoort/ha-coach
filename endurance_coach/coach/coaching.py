@@ -207,6 +207,77 @@ class CoachingMixin:
             msg += "\n\n" + self.t("⚠️ Some failed (tap the button again to retry):") + "\n" + "\n".join(errors)
         await self.tell(bot, msg)
 
+    # --- what the athlete does in intervals.icu -----------------------------------------------------
+    def can_look(self) -> bool:
+        """Not while a plan is being made or written: half-written sessions would look like the athlete's."""
+        return not (self.staff.intake_active() or self.store.get("first_meeting_pending") or self.chat_lock.locked()
+                    or self.meeting_lock.locked() or self.ahead_lock.locked() or self.adapt_lock.locked()
+                    or self.look_lock.locked() or self.reviewing())
+
+    async def look(self) -> tuple[str, list]:
+        """What the athlete put, moved or wrote in intervals.icu. Returns what to say about it and the buttons."""
+        if not self.can_look():
+            return "", []
+        async with self.look_lock:
+            try:
+                seen = await self.staff.look_around(self.today())
+            except Exception:
+                log.warning("Looking at the calendar failed", exc_info=True)
+                return "", []
+        lines, rows = list(seen["lines"]), []
+        for r in seen["races_gone"]:
+            lines.append(self.t("🏁 {name} ({day}) is no longer in your calendar. Is it off?", name=r["name"],
+                                day=self.t.day(r["date"])))
+            rows.append([InlineKeyboardButton(self.t("Yes, it's off"), callback_data=f"rg:off:{r['event_id']}"),
+                         InlineKeyboardButton(self.t("No, put it back"), callback_data=f"rg:back:{r['event_id']}")])
+        if seen["goals"]:
+            self.store.set("goal_news", True)  # the road is worked out again in the next round, see goal_round
+        if seen.get("new_goal"):
+            self.store.set("written_goal", seen["new_goal"])
+        if not lines:
+            return "", []
+        return self.t("👀 Seen in intervals.icu:") + "\n" + "\n".join(lines), rows
+
+    async def look_round(self, bot) -> None:
+        """The look between the morning messages: at most one message, with what changed because of it."""
+        text, rows = await self.look()
+        if self.cfg.coach_plans and self.store.get("adapt_queue") and self.can_look():
+            try:
+                changed, buttons = await self._adapt()
+                text, rows = "\n\n".join(x for x in (text, changed) if x), rows + buttons
+            except Exception:
+                log.exception("Adjusting the plan failed")  # kept for the next round
+        if text:
+            await self.tell(bot, text, InlineKeyboardMarkup(rows) if rows else None)
+        await self.goal_round(bot)
+
+    async def goal_round(self, bot) -> None:
+        """New goals and races the athlete wrote down in intervals.icu."""
+        goal = self.store.get("written_goal")
+        if goal:
+            self.store.delete("written_goal")
+            self.store.delete("goal_news")
+            try:
+                await self.add_goals_from_text(bot, goal, announce_only=True)
+            except Exception:
+                log.exception("Saving a goal from the calendar failed")
+                self.store.set("written_goal", goal)
+        elif self.store.get("goal_news"):
+            self.store.delete("goal_news")
+            await self.goal_changed(bot)
+
+    async def race_gone(self, bot, event_id: str, cancelled: bool) -> None:
+        race = self.staff.race_gone(event_id, cancelled)
+        if not race:
+            await self.send(bot, self.t("This is not open anymore."))
+            return
+        if cancelled:
+            await self.tell(bot, self.t("🗑️ Removed: {name}", name=race["name"]))
+            await self.goal_changed(bot)
+            return
+        await self.sync_goal_calendar()
+        await self.tell(bot, self.t("👍 {name} is back in your calendar.", name=race["name"]))
+
     async def morning_adapt(self) -> tuple[str, list]:
         """This morning's look at the coming sessions, only when there's a reason. For the morning message."""
         if not self.cfg.coach_plans:

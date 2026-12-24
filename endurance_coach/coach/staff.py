@@ -9,17 +9,17 @@ import re
 from datetime import date, datetime, timedelta
 
 from . import prompts, roles
-from .datapack import (GOAL_METRICS, SPORT_GROUP, build_pack, metrics_snapshot, history_overview, pack_json, pace_str,
+from .datapack import (NOTE_MARKER, GOAL_METRICS, SPORT_GROUP, build_pack, metrics_snapshot, history_overview, pack_json, pace_str,
                        summarize_activity, summarize_wellness, weekly_totals)
 from .intervals import Intervals
 from .llm import CACHE_SPLIT, LLM, LLMError
 from .season import SeasonMixin
+from .watch import WatchMixin
 from .storage import Store
 from .texts import Texts
 
 log = logging.getLogger(__name__)
 
-NOTE_MARKER = "— Coach log —"
 # How much guidance the athlete wants: the settings that go with it (team size is in the head coach's proposal).
 GUIDANCE = {
     "light": {"wellbeing_days": ["mon"], "planning": {"reminder_hours": 0, "missed_check_time": ""}},
@@ -103,7 +103,7 @@ def week_key(d: date) -> str:
     return f"{y}-W{w:02d}"
 
 
-class Staff(SeasonMixin):
+class Staff(SeasonMixin, WatchMixin):
     def __init__(self, llm: LLM, iv: Intervals, store: Store, language: str, write_notes: bool = True,
                  targets: dict | None = None, heart_rate_guidance: bool = True, team: list[str] | None = None,
                  on_demand: bool = True):
@@ -854,6 +854,7 @@ class Staff(SeasonMixin):
             later = [p for p in g.get("progress") or [] if not p.get("start")][-3:]
             if later:
                 lines.append("   Since then: " + "; ".join(f"{p['date']} {p['measurement']}" for p in later))
+            lines += self.track_text(g, today)
         return "\n".join(lines)
 
     async def parse_goals(self, text: str, today: date) -> dict:
@@ -975,13 +976,7 @@ class Staff(SeasonMixin):
         ev = next((e for e in events if str(e.get("category", "")).startswith("RACE")), None)
         if not ev:
             return None
-        clock = str(ev.get("start_date_local") or "")[11:16]
-        sport = {v: k for k, v in self.RACE_TYPE.items() if k != "Other"}.get(ev.get("type"), "Other")
-        self.store_races([{"date": today.isoformat(), "name": str(ev.get("name") or "Race").lstrip("🏁 ").strip(),
-                           "sport": sport, "distance_km": None,
-                           "priority": str(ev.get("category"))[-1] if str(ev.get("category"))[-1] in "ABC" else "B",
-                           "goal": "", "start_time": "" if clock in ("", "00:00") else clock,
-                           "notes": ev.get("description") or ""}])
+        self.store_races([{**self.race_of_event(ev), "date": today.isoformat()}])
         race = self.race_today(today)
         if race:
             race["event_id"], race["dirty"] = str(ev.get("id")), False

@@ -202,6 +202,21 @@ With **Plan review** on *the coach plans* (the default for a new installation) y
 
 Were you already coached before 1.6? Then nothing changes until you say so: the coach asks once in a morning message whether it may plan from now on. You can also choose it under ⚙️ Settings → Plan review. With *session by session* or *all at once* everything above about approving still applies.
 
+### What you put in intervals.icu yourself
+The coach looks at your intervals.icu calendar and notes as often as it checks for new activities (default every 25 minutes; not at night, and in the morning it's part of the morning message).
+
+| You do this in intervals.icu | The coach |
+|---|---|
+| Add a race (A, B or C) | puts it in your goals, asks what you want to achieve and works out the road to it. Moved: it moves along. Removed: it asks whether the race is off. |
+| Mark a holiday, sick or injured period | puts it in your logbook with its dates and adjusts the sessions. Remove it or let it end, and it's closed. |
+| Add your own session | leaves it alone and plans around it. |
+| Move or delete a session of the coach | follows you and fits the rest around it. |
+| Write a note in the calendar, a comment with a day (wellness) or notes with an activity | reads it: what matters goes to the logbook, the team notes or your goals. |
+
+Adjusting sessions by itself happens when *Plan review* is on *the coach plans*; otherwise the coach sees it and takes it into account in the next plan. Activities that intervals.icu gets from Strava can't be read by other apps, so the coach doesn't see those.
+
+**Progress on your goals** is measured every week. `/goals` shows 🚀 ahead of, ✅ on or 🐢 behind schedule for goals with a target number and a date (weight, FTP, resting heart rate).
+
 ### Fixed, flexible and optional sessions
 Tell the coach your weekly template in the intake or later with `/profile`, for example:
 
