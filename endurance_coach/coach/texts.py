@@ -670,6 +670,29 @@ NL = {
         "waar je traint en waarmee",
     "how often and how directly you want to hear from me":
         "hoe vaak en hoe direct je van me wilt horen",
+    # after an update
+    "🆕 I've been updated to version {version}!":
+        "🆕 Ik ben bijgewerkt naar versie {version}!",
+    "First of all: sorry for the confusion now and then. I sometimes sent several messages in one morning and mixed up today and tomorrow. That has been fixed: in the morning you get one message, with at most one question.":
+        "Eerst even dit: sorry voor de verwarring af en toe. Ik stuurde soms meerdere berichten op één ochtend en haalde vandaag en morgen door elkaar. Dat is opgelost: 's ochtends krijg je één bericht, met hooguit één vraag.",
+    "This is what I can do now:":
+        "Dit kan ik nu:",
+    "🗺️ Plan the road to your goal, in phases: /season":
+        "🗺️ De weg naar je doel uitstippelen, in fases: /seizoen",
+    "🤒 Adjust your sessions when you're ill, busy or away: just tell me":
+        "🤒 Je trainingen aanpassen als je ziek, druk of weg bent: zeg het gewoon",
+    "📅 See what you put in intervals.icu yourself: races, holidays, own sessions and notes":
+        "📅 Zien wat je zelf in intervals.icu zet: wedstrijden, vakantie, eigen trainingen en notities",
+    "🎯 Measure your goals every week: /goals":
+        "🎯 Je doelen elke week meten: /doelen",
+    "🛡️ Build up safely: every plan stays within fixed limits, based on what you really trained":
+        "🛡️ Veilig opbouwen: elk plan blijft binnen vaste grenzen, op basis van wat je echt getraind hebt",
+    "🧪 Plan a test every six to eight weeks, so your zones are right and you see your progress":
+        "🧪 Elke zes tot acht weken een test plannen, zodat je zones kloppen en je je vooruitgang ziet",
+    "👤 Know you better: /profile shows what I know about you and what I'm still missing":
+        "👤 Je beter kennen: /profiel laat zien wat ik van je weet en wat ik nog mis",
+    "Is something not right, or doesn't it suit you? Just tell me.":
+        "Klopt er iets niet, of past het niet bij je? Zeg het gewoon.",
 }
 
 

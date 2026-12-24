@@ -11,6 +11,10 @@ from .staff import week_key
 
 log = logging.getLogger(__name__)
 
+# The version whose news the athlete hears once after updating (see CoachingMixin.news_text). With a next version that has
+# something to tell: change this together with that text. Without a change nothing is sent.
+NEWS = "1.8"
+
 
 class CoachingMixin:
     """Part of CoachBot."""
@@ -376,6 +380,45 @@ class CoachingMixin:
     def save_review(self, choice: str) -> None:
         # Not in self.tasks: saving restarts this coach, which cancels those.
         asyncio.get_running_loop().create_task(self.on_settings({"planning": {"plan_review": choice}}))
+
+    # --- after an update ------------------------------------------------------------------------
+    def notice_update(self) -> None:
+        """At the start: an athlete who was coached before gets to hear once what is new. A new athlete doesn't."""
+        if self.store.get("news_seen") == NEWS:
+            return
+        self.store.set("news_seen", NEWS)
+        if self.store.get("profile"):
+            self.store.set("news_due", True)
+
+    def news_text(self) -> str:
+        """What the coach can do since the update; empty when it was told already. See NEWS."""
+        if not self.store.get("news_due") or self.staff.intake_active():
+            return ""
+        self.store.delete("news_due")
+        t = self.t
+        can = [t("🗺️ Plan the road to your goal, in phases: /season"),
+               t("🤒 Adjust your sessions when you're ill, busy or away: just tell me"),
+               t("📅 See what you put in intervals.icu yourself: races, holidays, own sessions and notes"),
+               t("🎯 Measure your goals every week: /goals"),
+               t("🛡️ Build up safely: every plan stays within fixed limits, based on what you really trained"),
+               t("🧪 Plan a test every six to eight weeks, so your zones are right and you see your progress"),
+               t("👤 Know you better: /profile shows what I know about you and what I'm still missing")]
+        return "\n\n".join([
+            t("🆕 I've been updated to version {version}!", version=NEWS),
+            t("First of all: sorry for the confusion now and then. I sometimes sent several messages in one morning and mixed up "
+              "today and tomorrow. That has been fixed: in the morning you get one message, with at most one question."),
+            t("This is what I can do now:") + "\n" + "\n".join(f"• {x}" for x in can),
+            t("Is something not right, or doesn't it suit you? Just tell me.")])
+
+    async def news_round(self, bot) -> bool:
+        """The news after an update, between the morning messages. True when it was sent. Not on race day and not in the
+        middle of something; then it waits, at most until the next morning message."""
+        if not self.store.get("news_due") or self.in_the_middle() or self.staff.race_today(self.today()):
+            return False
+        text = self.news_text()
+        offer, rows = self.coach_plans_offer()
+        await self.tell(bot, "\n\n".join(x for x in (text, offer) if x), InlineKeyboardMarkup(rows) if rows else None)
+        return True
 
     def coach_plans_offer(self) -> tuple[str, list]:
         """Existing athletes keep going through the plan session by session, until they say the coach may plan. Asked

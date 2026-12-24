@@ -408,6 +408,7 @@ class CoachBot(CoachingMixin):
 
     async def start(self) -> None:
         """Starts this athlete's coach: Telegram (if set up) and the jobs, once the settings are complete."""
+        self.notice_update()
         if self.cfg.telegram_bot_token:
             self.spawn(self._start_telegram())
         if not self.can_talk():
@@ -645,7 +646,8 @@ class CoachBot(CoachingMixin):
             race = await self.staff.find_race_today(today)
         except Exception:
             log.exception("Checking for a race today failed")
-        parts: list[str] = []  # everything of this morning goes in one message
+        news = "" if race else self.news_text()
+        parts: list[str] = [news] if news else []  # everything of this morning goes in one message
         rows: list = []
         try:
             parts += await self.staff.roll_flexible(today)
@@ -934,6 +936,8 @@ class CoachBot(CoachingMixin):
             await self.staff.close_checkin(pending)
         # What the athlete put or wrote in intervals.icu; in the morning that goes in the morning message.
         if not self.quiet_now() and not self.morning_to_come():
+            if await self.news_round(ctx.bot):
+                return  # one message at a time: the rest comes with the next round
             await self.look_round(ctx.bot)
         await self.remind(ctx.bot)
         await self.ask_next(ctx.bot)

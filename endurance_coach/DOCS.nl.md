@@ -206,6 +206,9 @@ Staat **Planbespreking** op *the coach plans* (in het paneel: *de coach plant*; 
 
 Werd je al gecoacht vóór 1.6? Dan verandert er niets tot jij het zegt: de coach vraagt één keer in een ochtendbericht of hij voortaan mag plannen. Je kunt het ook zelf kiezen bij ⚙️ Instellingen → Plan doornemen. Met *session by session* of *all at once* blijft alles hierboven over goedkeuren gelden.
 
+### Na een update
+Brengt een nieuwe versie iets waar je wat van merkt, dan vertelt de coach één keer wat hij nu kan: meteen na de update, of in het eerstvolgende ochtendbericht als het nacht is of jullie ergens middenin zitten. Op een wedstrijddag wacht hij ermee.
+
 ### Veiligheidsgrenzen
 Elk plan wordt naast vaste regels gelegd voordat het in je kalender komt. Die worden berekend uit wat je echt gedaan hebt; de AI verzint ze niet:
 

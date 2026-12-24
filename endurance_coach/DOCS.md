@@ -204,6 +204,9 @@ With **Plan review** on *the coach plans* (the default for a new installation) y
 
 Were you already coached before 1.6? Then nothing changes until you say so: the coach asks once in a morning message whether it may plan from now on. You can also choose it under ⚙️ Settings → Plan review. With *session by session* or *all at once* everything above about approving still applies.
 
+### After an update
+When a new version brings something you'll notice, the coach tells you once what it can do now: right after the update, or in the next morning message when it's night or you're in the middle of something. On a race day it waits.
+
 ### Safety limits
 Every plan is held against fixed rules before it goes into your calendar. They're calculated from what you really did, not made up by the AI:
 
