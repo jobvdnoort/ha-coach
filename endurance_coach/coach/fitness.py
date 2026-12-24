@@ -1,12 +1,14 @@
 """1.8: threshold tests. Every six to eight weeks the coach plans a test per sport, reads the result from the session, and
 proposes the new threshold. After a yes it goes into intervals.icu, so zones and targets fit the athlete again."""
 
+import json
 import logging
 import re
+import time
 from datetime import date, timedelta
 
 from . import prompts
-from .datapack import _mmss
+from .datapack import _mmss, summarize_activity
 from .guard import LONG, Guard, monday, shift, sport_of
 
 log = logging.getLogger(__name__)
@@ -16,6 +18,10 @@ TEST_WORDS = re.compile(r"threshold test|drempeltest|ftp.?test|css.?test", re.I)
 TEST_MINUTES = {"run": 46, "bike": 51, "swim": 40}
 TYPES = {"run": "Run", "bike": "Ride", "swim": "Swim"}  # the activity type to find the sport's settings with
 PART = 0.95  # threshold as a part of the average over 20 minutes
+EVEN = {"run": 0.88, "bike": 0.8}  # the weakest 3 minutes of an evenly held test, as a part of its average
+# What may stand around the number in a message that is only the answer to "what was your average?".
+FILLERS = re.compile(r"\b(het|was|dat|mijn|gemiddelde?|ongeveer|rond|zo'n|denk|ik|ca|circa|over|de|20|twintig|min|minuten|en|op|per|km|k|it|my|"
+                     r"the|average|avg|about|around|i|think|for|minutes|and|m|meter|metres|meters|200|400)\b|[\W_]", re.I)
 SANE = {"run": (1.8, 6.6), "bike": (50, 480), "swim": (0.45, 2.0)}  # m/s, W, m/s
 
 
@@ -26,6 +32,7 @@ class FitnessMixin:
     TEST_MIN_SESSIONS = 4  # in the last four weeks: only for sports the athlete really trains
     TEST_LOOK = 3  # days back in which a finished test is looked for
     TEST_TRIES = 3
+    TEST_AGAIN = 5  # days at least between a test that was cut short and a new one
 
     # --- planning a test --------------------------------------------------------------------
     @staticmethod
@@ -40,8 +47,8 @@ class FitnessMixin:
         return self.store.get("fitness_tests", [])
 
     def _last_test(self, sport: str = "") -> str:
-        """The day of the last test (of this sport), planned ones included. A race counts for its sport."""
-        days = [t["date"] for t in self.fitness_tests() if not sport or t["sport"] == sport]
+        """The day of the last test (of this sport). A race counts for its sport, a test that was cut short doesn't."""
+        days = [t["date"] for t in self.fitness_tests() if t["state"] != "cut_short" and (not sport or t["sport"] == sport)]
         if sport:
             days += [r["date"] for r in self.races() if sport_of(self.RACE_TYPE.get(r["sport"], "")) == sport
                      and r.get("priority", "A") in ("A", "B") and r["sport"] != "Triathlon"
@@ -61,6 +68,7 @@ class FitnessMixin:
                                        (f.today.isoformat(),)):
             if self.test_sport(w["name"]) and not start.isoformat() <= w["date"] <= end.isoformat():
                 planned.append((w["date"], self.test_sport(w["name"])))
+        cut = max((t["date"] for t in self.fitness_tests() if t["state"] == "cut_short"), default="")
         due = []
         for sport in LONG:
             sessions = [x for x in f.done if x["group"] == sport and x["date"] >= month_ago]
@@ -69,7 +77,7 @@ class FitnessMixin:
             last = max([self._last_test(sport)] + [d for d, s in planned if s == sport])
             any_last = max([self._last_test()] + [d for d, _ in planned])
             first = max(shift(start.isoformat(), 2), shift(last, self.TEST_EVERY) if last else "",
-                        shift(any_last, self.TEST_APART) if any_last else "")
+                        shift(any_last, self.TEST_APART) if any_last else "", shift(cut, self.TEST_AGAIN) if cut else "")
             if first <= end.isoformat():
                 due.append((last, -sum(x["minutes"] for x in sessions), sport, first))
         return min(due)[2:] if due else None
@@ -135,7 +143,8 @@ class FitnessMixin:
 
     # --- the result -------------------------------------------------------------------------------
     async def read_tests(self, today: date) -> list[dict]:
-        """Tests done in the last days that weren't read yet. Each comes back once: with a result, or as unclear."""
+        """Tests done in the last days that weren't read yet. Each comes back once: with a result, as cut short, or as
+        unclear. When the recording holds no complete test, the staff judges it with what the athlete said about it."""
         out = []
         for n in range(self.TEST_LOOK, -1, -1):
             day = (today - timedelta(days=n)).isoformat()
@@ -146,20 +155,76 @@ class FitnessMixin:
                 acts = [a for a in await self.iv.activities(day, day) if sport_of(a.get("type")) == sport]
                 if not acts:
                     continue
-                a = await self.activity_with_intervals(str(max(acts, key=lambda a: a.get("moving_time") or 0)["id"]))
-                value = self._from_blocks(a, sport) or (await self._from_streams(str(a.get("id")), sport)
-                                                        if sport != "swim" else 0)
+                act_id = str(max(acts, key=lambda a: a.get("moving_time") or 0)["id"])
+                a = await self.activity_with_intervals(act_id)
                 old, _ = await self._threshold(sport)
-                if not self._plausible(value, old, sport):
+                recording = await self._recording(act_id, sport) if sport != "swim" else {}
+                value = 0 if recording.get("uneven") else self._from_blocks(a, sport) or recording.get("value", 0)
+                test = {"id": max((t["id"] for t in tests), default=0) + 1, "date": day, "sport": sport, "old": old, "act": act_id}
+                if self._plausible(value, old, sport):
+                    out.append(self._save_test({**test, "new": value, "state": self._test_state(value, old)}))
+                    continue
+                if not recording and not a.get("icu_intervals"):
                     tries = self.store.get("test_tries", {})
                     tries = {f"{day}:{sport}": tries.get(f"{day}:{sport}", 0) + 1}
                     self.store.set("test_tries", tries)
                     if tries[f"{day}:{sport}"] < self.TEST_TRIES:
                         continue  # intervals.icu may still be working on it
-                    value = 0
-                out.append(self._save_test({"id": max((t["id"] for t in tests), default=0) + 1, "date": day, "sport": sport,
-                                            "old": old, "new": value, "state": self._test_state(value, old)}))
+                row = self.store.activity(act_id)
+                if n < self.TEST_LOOK and row and row["state"] in ("queued", "asked"):
+                    continue  # first hear how it went
+                if judged := await self.judge_test(test, a, recording):
+                    out.append(self._save_test(judged))
+        # What the athlete said since a test that couldn't be judged may make it clear after all.
+        test = self.unclear_test(today)
+        if test and test not in out and self.store.athlete_spoke_since(test.get("judged", 0)):
+            if judged := await self._judge_again(test):
+                self._save_test(judged)
+                if judged["state"] != "unclear":  # asked already
+                    out.append(judged)
         return out
+
+    async def _judge_again(self, test: dict) -> dict | None:
+        act_id = test.get("act")
+        if not act_id:  # read by version 1.8.0, which didn't keep it
+            acts = [a for a in await self.iv.activities(test["date"], test["date"]) if sport_of(a.get("type")) == test["sport"]]
+            if not acts:
+                return None
+            act_id = str(max(acts, key=lambda a: a.get("moving_time") or 0)["id"])
+        recording = await self._recording(act_id, test["sport"]) if test["sport"] != "swim" else {}
+        return await self.judge_test({**test, "act": act_id}, await self.activity_with_intervals(act_id), recording)
+
+    async def judge_test(self, test: dict, a: dict, recording: dict) -> dict | None:
+        """A test without a complete result in the recording: was it cut short, and what does it say then? Weighs the
+        recording together with what the athlete told. None when the AI can't be reached: then the next round tries again.
+        A new threshold only ever comes from a complete test, and the sum is made here, not by the AI."""
+        started, sport, row = time.time(), test["sport"], self.store.activity(test["act"])
+        midnight = self.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        days = (self.today() - date.fromisoformat(test["date"])).days
+        ahead = [f"{w['date']} {w['name']}" for w in self.store.db.execute(
+            "SELECT date, name FROM workouts WHERE event_id IS NOT NULL AND date>? ORDER BY date", (self.today().isoformat(),))
+            if self.test_sport(w["name"]) == sport]
+        task = prompts.TEST_JUDGE_TASK.format(
+            sport=sport, date=test["date"], old=self.threshold_text(test["old"], sport), language=self.language,
+            session=json.dumps({**summarize_activity(a), "planned": self.planned_for(a)}, ensure_ascii=False),
+            recording=recording.get("text") or "(not available)", ahead=", ".join(dict.fromkeys(ahead)) or "(none)",
+            checkin=row["checkin_json"] if row and row["checkin_json"] else "(nothing)",
+            conversation=self.transcript(since=midnight - days * 86400, limit=30))
+        try:
+            r = await self.llm.json(self.system(), [{"role": "user", "content": task}], prompts.TEST_JUDGE_SCHEMA,
+                                    effort="low", max_tokens=3000)
+        except Exception:
+            log.warning("Could not judge the test of %s", test["date"], exc_info=True)
+            return None
+        test = {**test, "new": 0, "state": "unclear", "judged": started}
+        if r.get("outcome") == "cut_short":
+            return {**test, "state": "cut_short", "analysis": (r.get("analysis") or "").strip(),
+                    "change": (r.get("change_request") or "").strip()}
+        if r.get("outcome") == "complete":
+            value = self._value_of(r.get("average") or "", sport)
+            if self._plausible(value, test["old"], sport):
+                return {**test, "new": value, "state": self._test_state(value, test["old"])}
+        return test
 
     @staticmethod
     def _test_state(value: float, old: float) -> str:
@@ -191,15 +256,19 @@ class FitnessMixin:
         test = [b[3] if sport == "bike" else b[2] for b in blocks if 1110 <= b[0] <= 1320]
         return _threshold_of(max(test), sport) if test else 0
 
-    async def _from_streams(self, act_id: str, sport: str) -> float:
-        """The best 20 minutes of the recording, when the watch made no lap of it."""
+    async def _recording(self, act_id: str, sport: str) -> dict:
+        """The best 20 minutes of the recording: {value: the threshold they give, uneven: whether the effort fell away in
+        them (then it wasn't a complete test, and their average says nothing), text: the session per minute}. Empty when
+        there is no recording."""
         try:
             streams = await self.iv.streams(act_id, ["time", "watts" if sport == "bike" else "distance"])
             seconds, values = streams["time"], streams["watts" if sport == "bike" else "distance"]
         except Exception:
             log.info("No recording of the test %s to read", act_id, exc_info=True)
-            return 0
+            return {}
         n = min(len(seconds), len(values))
+        if n < 2:
+            return {}
         total, run = [], 0.0  # metres, or joules, from the start
         for k in range(n):
             if sport == "bike":
@@ -207,14 +276,28 @@ class FitnessMixin:
             else:
                 run = values[k] if values[k] is not None else run
             total.append(run)
-        best, first = 0.0, 0
-        for k in range(n):
-            while seconds[k] - seconds[first] > 1200:
-                first += 1
-            took = seconds[k] - seconds[first]
-            if took >= 1170:
-                best = max(best, (total[k] - total[first]) / took)
-        return _threshold_of(best, sport) if best else 0
+
+        def averages(length: int, first: int = 0, last: int = n - 1):
+            """(average, first point, last point) of every stretch of about this many seconds."""
+            i = first
+            for k in range(first, last + 1):
+                while seconds[k] - seconds[i] > length:
+                    i += 1
+                if (took := seconds[k] - seconds[i]) >= length * 0.975:
+                    yield (total[k] - total[i]) / took, i, k
+        show = (lambda v: f"{v:.0f}") if sport == "bike" else (lambda v: _mmss(1000 / v) if v > 0.5 else "-")
+        minutes, i = [], 0
+        for k in range(1, n):
+            if seconds[k] - seconds[i] >= 60:
+                minutes.append(show((total[k] - total[i]) / (seconds[k] - seconds[i])))
+                i = k
+        text = f"{'Watts' if sport == 'bike' else 'Pace per km'}, minute by minute: {' '.join(minutes[:120])}"
+        best, first, last = max(averages(1200), default=(0, 0, 0))
+        if not best:
+            return {"value": 0, "uneven": False, "text": text}
+        weakest = min((v for v, *_ in averages(180, first, last)), default=best)
+        return {"value": _threshold_of(best, sport), "uneven": weakest < best * EVEN[sport],
+                "text": f"{text}\nBest 20 minutes: {show(best)} on average, the weakest 3 minutes in them {show(weakest)}"}
 
     async def _threshold(self, sport: str) -> tuple[float, object]:
         """(the threshold in intervals.icu, the number of that sport's settings)."""
@@ -236,22 +319,26 @@ class FitnessMixin:
         since = (today - timedelta(days=2)).isoformat()
         return next((t for t in reversed(self.fitness_tests()) if t["state"] == "unclear" and t["date"] >= since), None)
 
-    def test_answer(self, text: str, today: date) -> dict | None:
-        """The athlete tells the average himself, because it couldn't be read: "4:45", "245 watt", "6:40 en 3:05"."""
-        test = self.unclear_test(today)
-        if not test:
-            return None
-        sport, value = test["sport"], 0.0
-        text = re.sub(r"\b(om|rond|tegen|voor|na|vanaf|at|around|by|before|after|from)\s+\d{1,2}:\d\d", "", text, flags=re.I)  # o'clock
+    @staticmethod
+    def _value_of(text: str, sport: str) -> float:
+        """The threshold from an average over the whole test: "4:45", "245 watt", "6:40 en 3:05"."""
         times = [int(m) * 60 + int(s) for m, s in re.findall(r"(?<![\d:])(\d{1,2}):([0-5]\d)(?![\d:])", text)]
         if sport == "bike":
             m = re.search(r"\b(\d{2,3})\s*(?:w\b|watt)", text, re.I)
-            value = _threshold_of(float(m[1]), sport) if m else 0
-        elif sport == "run" and len(times) == 1:
-            value = _threshold_of(1000 / times[0], sport) if times[0] else 0
-        elif sport == "swim" and len(times) == 2 and max(times) > min(times):
-            value = round(200 / (max(times) - min(times)), 4)
-        if not self._plausible(value, test["old"], sport):
+            return _threshold_of(float(m[1]), sport) if m else 0
+        if sport == "run":
+            return _threshold_of(1000 / times[0], sport) if len(times) == 1 and times[0] else 0
+        return round(200 / (max(times) - min(times)), 4) if len(times) == 2 and max(times) > min(times) else 0
+
+    def test_answer(self, text: str, today: date) -> dict | None:
+        """The athlete tells the average himself, because it couldn't be read. Only when the message is nothing but that
+        answer: "I held 252 watts for 8 minutes" is not the average of a test. The rest is judged in the next round."""
+        test = self.unclear_test(today)
+        rest = re.sub(r"(?<![\d:])\d{1,2}:[0-5]\d(?![\d:])|\b\d{2,3}\s*(?:watts?|w)\b", " ", text, flags=re.I)
+        if not test or FILLERS.sub("", rest):
+            return None
+        value = self._value_of(text, test["sport"])
+        if not self._plausible(value, test["old"], test["sport"]):
             return None
         return self._save_test({**test, "new": value, "state": self._test_state(value, test["old"])})
 
@@ -279,8 +366,12 @@ class FitnessMixin:
         last = {t["sport"]: t for t in self.fitness_tests() if t.get("new")}
         words = {"open": "waiting for the athlete's OK", "failed": "not in intervals.icu yet: use this value", "set": "in use",
                  "same": "unchanged", "kept": "the athlete kept the old value"}
-        return "\n".join(f"- {t['sport']} {t['date']}: {self.threshold_text(t['new'], s)} (was "
-                         f"{self.threshold_text(t['old'], s)}; {words.get(t['state'], '')})" for s, t in last.items()) or "(none yet)"
+        lines = [f"- {t['sport']} {t['date']}: {self.threshold_text(t['new'], s)} (was "
+                 f"{self.threshold_text(t['old'], s)}; {words.get(t['state'], '')})" for s, t in last.items()]
+        cut = {t["sport"]: t for t in self.fitness_tests() if t["state"] == "cut_short"}
+        lines += [f"- {s} {t['date']}: cut short, so no new threshold; {self.threshold_text(t['old'], s)} stays in use. "
+                  f"{t.get('analysis', '')}".rstrip() for s, t in cut.items() if t["date"] > (last.get(s) or {}).get("date", "")]
+        return "\n".join(lines) or "(none yet)"
 
 
 def _threshold_of(average: float, sport: str) -> float:

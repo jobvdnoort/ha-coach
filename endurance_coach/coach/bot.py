@@ -1798,8 +1798,7 @@ class CoachBot(CoachingMixin):
             test = self.staff.test_answer(text, self.today())  # the average of a test that couldn't be read
             if test:
                 await self.tell_test(bot, test)
-                if len(text) <= 40:
-                    return
+                return
 
             if self.store.get("awaiting_team_edit"):
                 self.store.delete("awaiting_team_edit")

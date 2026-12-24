@@ -152,6 +152,113 @@ def test_unreadable_then_the_athlete_says_it(c):
     assert "5:05/km naar 5:00/km" in texts(c)[-1]
 
 
+CUT = {"outcome": "cut_short", "analysis": "Na 8 minuten op 252 W gestopt, vlak na ziekte: zegt weinig over de FTP."}
+
+
+def recorded(c, *parts):
+    """A recording on the bike: (minutes, watts) after each other."""
+    watts = [w for minutes, w in parts for _ in range(minutes * 60)]
+
+    async def streams(act_id, types):
+        return {"time": list(range(len(watts))), "watts": watts}
+    c.iv.streams = streams
+
+
+def stopped_early(c, minutes=8):
+    tested(c, "Ride", "FTP-test fietsen", icu_intervals=[
+        {"moving_time": 900, "distance": 6000, "average_watts": 130}, {"moving_time": minutes * 60, "distance": 4000, "average_watts": 252},
+        {"moving_time": 660, "distance": 4000, "average_watts": 120}])
+    recorded(c, (15, 130), (minutes, 252), (11, 120))
+
+
+def test_a_test_that_was_cut_short_is_judged_with_what_the_athlete_said(c):
+    stopped_early(c)
+    c.staff.llm.judge = CUT
+    c.store.set_activity_state("t", "asked", asked_at=time.time())
+    assert poll(c) == [] and not c.staff.llm.tasks("TEST_JUDGE_SCHEMA") and not c.staff.fitness_tests()  # first hear how it went
+    c.store.set_activity_state("t", "followup", checkin_json='{"how_it_went": "te zwaar, na de helft gestopt"}')
+    c.store.add_chat("user", "Ik trok het niet nog 10 minuten")
+    for _ in range(4):
+        assert poll(c) == []  # no question about an average over 20 minutes
+    task, = c.staff.llm.tasks("TEST_JUDGE_SCHEMA")
+    assert "te zwaar, na de helft gestopt" in task and "Ik trok het niet nog 10 minuten" in task
+    assert "240 W" in task and " ".join(["252"] * 7) in task
+    assert c.staff.fitness_tests()[0]["state"] == "cut_short" and not c.sent
+    assert "cut short, so no new threshold; 240 W stays in use. Na 8 minuten" in c.staff.staff_context()
+    assert c.staff.test_answer("252 watt", TODAY) is None  # nothing is being asked
+    assert not c.staff.llm.tasks("ADJUST_SCHEMA")
+
+
+def test_cut_short_late_is_not_read_as_a_lower_threshold(c):
+    """15 of the 20 minutes: the best 20 minutes would give a believable, but wrong, lower FTP."""
+    stopped_early(c, 15)
+    c.staff.llm.judge = CUT
+    assert poll(c) == [] and c.staff.fitness_tests()[0]["state"] == "cut_short"
+
+
+def test_one_lap_of_20_minutes_with_the_effort_gone_halfway(c):
+    tested(c, "Ride", "FTP-test fietsen", icu_intervals=[{"moving_time": 1200, "distance": 9000, "average_watts": 219}])
+    recorded(c, (15, 130), (15, 252), (5, 120), (10, 110))
+    c.staff.llm.judge = CUT
+    assert poll(c) == [] and c.staff.fitness_tests()[0]["state"] == "cut_short"
+
+
+def test_an_even_recording_still_gives_the_result_without_the_ai(c):
+    tested(c, "Ride", "FTP-test fietsen", icu_intervals=[{"moving_time": 2700, "distance": 9000, "average_watts": 180}])
+    recorded(c, (15, 130), (10, 275), (10, 255), (10, 110))
+    assert "van 240 W naar 252 W" in poll(c)[0] and not c.staff.llm.tasks("TEST_JUDGE_SCHEMA")
+
+
+def test_the_analysis_can_change_the_sessions_ahead(c):
+    stopped_early(c)
+    c.staff.llm.judge = {**CUT, "change_request": "Plan een nieuwe test na een rustige week."}
+    poll(c)
+    task = c.staff.llm.tasks("ADJUST_SCHEMA")[-1]
+    assert "was cut short. Na 8 minuten op 252 W" in task and "Plan een nieuwe test" in task
+
+
+def test_the_ai_is_tried_again_and_never_makes_up_a_threshold(c):
+    stopped_early(c)
+    c.staff.llm.fail = True
+    assert poll(c) == [] and not c.staff.fitness_tests()
+    c.staff.llm.fail, c.staff.llm.judge = False, {"outcome": "complete", "average": "900 watt"}
+    assert "Wat was je gemiddelde vermogen" in poll(c)[0] and c.staff.fitness_tests()[0]["new"] == 0
+
+
+def test_complete_after_all_by_what_the_athlete_said(c):
+    stopped_early(c)
+    c.staff.llm.judge = {"outcome": "complete", "average": "260 watt"}
+    assert "van 240 W naar 247 W" in poll(c)[0] and last_buttons(c) == ["ft:yes:1", "ft:no:1"]
+
+
+def test_an_answer_that_explains_is_judged_too(c):
+    """As with the test of version 1.8.0 that was asked about while the athlete had told already."""
+    stopped_early(c)
+    c.store.set("fitness_tests", [{"id": 1, "date": day(0), "sport": "bike", "old": 240, "new": 0, "state": "unclear"}])
+    assert c.staff.test_answer("ik hield 8 minuten 252 watt vol", TODAY) is None
+    assert c.staff.test_answer("morgen wil ik 230 watt rijden", TODAY) is None
+    assert poll(c) == [] and not c.staff.llm.tasks("TEST_JUDGE_SCHEMA")  # nothing said yet
+    c.store.add_chat("user", "ik hield 8 minuten 252 watt vol")
+    assert poll(c) == [] and len(c.staff.llm.tasks("TEST_JUDGE_SCHEMA")) == 1  # still unclear: not asked twice
+    assert poll(c) == [] and len(c.staff.llm.tasks("TEST_JUDGE_SCHEMA")) == 1
+    time.sleep(0.01)
+    c.store.add_chat("user", "ik moest stoppen")
+    c.staff.llm.judge = CUT
+    assert poll(c) == [] and [t["state"] for t in c.staff.fitness_tests()] == ["cut_short"]
+
+
+@pytest.mark.parametrize("text", ["245 watt", "Gemiddeld ongeveer 245 W over de 20 minuten", "Het was 245w denk ik."])
+def test_a_plain_answer_counts_right_away(c, text):
+    c.store.set("fitness_tests", [{"id": 1, "date": day(0), "sport": "bike", "old": 240, "new": 0, "state": "unclear"}])
+    assert c.staff.test_answer(text, TODAY)["new"] == 233
+
+
+def test_a_test_that_was_cut_short_doesnt_count_as_the_last_one(c):
+    f = run(c.staff.safety_facts(TODAY))
+    c.store.set("fitness_tests", [{"id": 1, "date": day(4), "sport": "run", "old": 0, "new": 0, "state": "cut_short"}])
+    assert c.staff.test_due(START, END, f) == ("run", day(9))  # soon again, not after six weeks
+
+
 def test_swim_by_two_times(c):
     c.settings.append({"id": 9, "types": ["Swim"], "threshold_pace": 100 / 112})
     tested(c, "Swim", "CSS-test zwemmen", icu_intervals=[{"moving_time": 400, "distance": 400}, {"moving_time": 186, "distance": 200}])

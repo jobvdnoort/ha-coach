@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1
+- **Fix: asked for your average over 20 minutes when you had already said you stopped early**: the part that reads a threshold test didn't know what you told in the check-in. A test without a complete, evenly held block is now judged with the recording and with what you said about it: how long you held it, why you stopped, and what it says about your threshold, knowing that it wasn't a complete test. The coaches use that for the coming sessions and the next test; your threshold stays as it is
+- **Fix: a test cut short after 13 to 18 minutes could be read as a lower threshold**, because the easy minutes after it were counted in
+- **Fix: watts or a pace in a message about something else** ("I held 252 watts for 8 minutes") was taken as your test result while that question was open. Only a plain answer counts right away now; anything else is read with the rest of what you said
+- A test that was cut short doesn't count as done: a new one can be planned after a few days instead of after six weeks
+
 ## 1.8.0
 - **The coach tells you about the update**: once after updating you get a message with what's new and what the coach can do now, with an apology for the confusing messages of before. Everyone in the household gets it from their own coach. Not at night: then it's part of the morning message
 - **Safety limits on every plan** ⭐: because the sessions go into your calendar by themselves, they're now held against fixed rules first. Plain arithmetic against what you really did, no AI: a week (and your running hours) grows only so much, the longest session grows in steps, no hard days in a row and at most three a week, a lighter week after at most four, and short and easy sessions in the days after an illness. A plan that goes over is sent back to the head coach once; what's still too much is made lighter. You see what and why (🛡️). Asked for it yourself? Then it happens, with a word of warning
