@@ -151,7 +151,8 @@ class CoachingMixin:
         if not result["lines"]:
             # Without a real change only an answer to the athlete is worth a message.
             return (text or self.t("Your plan stays as it is; nothing changes in your calendar.")) if asked else "", []
-        text = "\n\n".join(x for x in (text, self.t("📅 Changed in your calendar:") + "\n" + "\n".join(result["lines"])) if x)
+        text = "\n\n".join(x for x in (text, self.t("📅 Changed in your calendar:") + "\n" + "\n".join(result["lines"]),
+                                       result.get("note")) if x)
         rows = [[InlineKeyboardButton(self.t("↩️ Undo"), callback_data=f"u:{result['id']}")]] if result["id"] else []
         return text, rows
 
@@ -265,6 +266,68 @@ class CoachingMixin:
         elif self.store.get("goal_news"):
             self.store.delete("goal_news")
             await self.goal_changed(bot)
+
+    # --- threshold tests ----------------------------------------------------------------------------
+    async def test_round(self, bot) -> None:
+        """The result of a threshold test, once, with the question whether the new threshold may go into intervals.icu."""
+        try:
+            done = await self.staff.read_tests(self.today())
+        except Exception:
+            log.warning("Reading a threshold test failed", exc_info=True)
+            return
+        for test in done:
+            await self.tell_test(bot, test)
+
+    async def tell_test(self, bot, test: dict) -> None:
+        sport, text = test["sport"], self.staff.threshold_text
+        name = self.t({"run": "threshold pace for running", "bike": "FTP", "swim": "threshold pace for swimming"}[sport])
+        if test["state"] == "unclear":
+            await self.tell(bot, self.t({
+                "run": "🧪 I can't read your test from your watch. What was your average pace over the 20 minutes? For example: 4:45",
+                "bike": "🧪 I can't read your test from your data. What was your average power over the 20 minutes? For example: "
+                        "245 watt",
+                "swim": "🧪 I can't read your test from your watch. What were your times for the 400 and the 200 metres? For "
+                        "example: 6:40 and 3:05"}[sport]))
+            return
+        if test["state"] == "same":
+            await self.tell(bot, self.t("🧪 Your test: your {name} is {new}, just as it was. Your zones are still right.", name=name,
+                                        new=text(test["new"], sport)))
+            return
+        if not test["old"]:
+            msg = self.t("🧪 Your test: your {name} is {new}. Shall I put it in intervals.icu? Then your zones and targets are "
+                         "based on it.", name=name, new=text(test["new"], sport))
+        else:
+            change = round(abs(test["new"] / test["old"] - 1) * 100, 1)
+            msg = self.t("🎉 Your test: your {name} went from {old} to {new}, {n}% better! Shall I put it in intervals.icu? "
+                         "Then your zones and targets are right again." if test["new"] > test["old"] else
+                         "🧪 Your test: your {name} comes out at {new}. It was {old}, so {n}% lower. That can be tiredness or a day "
+                         "off, or your old value was too high. Shall I change it, or do we leave it as it is?",
+                         name=name, old=text(test["old"], sport), new=text(test["new"], sport), n=self.t.number(change))
+        await self.tell(bot, msg, InlineKeyboardMarkup([[
+            InlineKeyboardButton(self.t("✅ Yes, change it"), callback_data=f"ft:yes:{test['id']}"),
+            InlineKeyboardButton(self.t("Leave it"), callback_data=f"ft:no:{test['id']}")]]))
+
+    async def answer_test(self, bot, test_id: int, yes: bool) -> None:
+        test, done = await self.staff.set_threshold(test_id, yes)
+        if not test:
+            await self.send(bot, self.t("This is not open anymore."))
+            return
+        if not yes:
+            await self.tell(bot, self.t("👍 I leave your threshold as it was."))
+            return
+        value = self.staff.threshold_text(test["new"], test["sport"])
+        if done:
+            await self.tell(bot, self.t("✅ {value} is in intervals.icu now. I use it from here on.", value=value))
+        else:
+            await self.tell(bot, self.t(
+                "⚠️ I couldn't put it in intervals.icu. Please do it yourself: intervals.icu → Settings → your sport → fill in "
+                "{value} as your threshold. I use the new value in the meantime.", value=value),
+                InlineKeyboardMarkup([[InlineKeyboardButton(self.t("🔁 Try again"), callback_data=f"ft:yes:{test['id']}")]]))
+        self.staff.queue_adapt(
+            f"A test gave a new threshold for {test['sport']}: {value} (it was "
+            f"{self.staff.threshold_text(test['old'], test['sport'])}). Sessions ahead of this sport with paces or watts written "
+            "out are based on the old one: change those targets. Days and durations stay as they are.")
+        await self.run_adapt(bot)
 
     async def race_gone(self, bot, event_id: str, cancelled: bool) -> None:
         race = self.staff.race_gone(event_id, cancelled)

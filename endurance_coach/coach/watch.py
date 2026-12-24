@@ -301,6 +301,7 @@ class WatchMixin:
             return
         self.store.delete("unread_texts")
         self.add_team_note(str(result.get("team_note") or ""), today)
+        self.add_profile_note(result.get("profile_note"), today, "intervals.icu")
         saved = self.apply_log(result.get("log") or [], today, "calendar")
         self.record_progress(result.get("goal_progress") or [], today)
         change = str(result.get("change_request") or "").strip()

@@ -117,7 +117,7 @@ class PanelQuery:
 
 
 # Commands that work before intervals.icu is connected.
-NO_DATA_COMMANDS = {"start", "help", "intake", "profile", "team"}
+NO_DATA_COMMANDS = {"start", "help", "intake", "profile", "profiel", "team"}
 
 
 def clock_of(text: str) -> tuple[int, int]:
@@ -163,7 +163,7 @@ class CoachBot(CoachingMixin):
                          ("goals", self.cmd_goals), ("doelen", self.cmd_goals),
                          ("log", self.cmd_log), ("logboek", self.cmd_log),
                          ("diary", self.cmd_diary), ("dagboek", self.cmd_diary),
-                         ("season", self.cmd_season), ("seizoen", self.cmd_season),
+                         ("season", self.cmd_season), ("seizoen", self.cmd_season), ("profiel", self.cmd_profile),
                          ("restore", self.cmd_restore), ("herstel", self.cmd_restore), ("team", self.cmd_team)]:
             self.commands[name] = fn if name in NO_DATA_COMMANDS else self.needs_data(fn)
         self.typing_until = 0.0
@@ -671,6 +671,8 @@ class CoachBot(CoachingMixin):
                 offer, buttons = self.coach_plans_offer()
             parts += [offer] if offer else []
             rows += buttons
+        learned = self.staff.learned_text()
+        parts += [learned] if learned else []
         tip = self.notify_tip()
         parts += [tip] if tip else []
         text = "\n\n".join([self.t("☀️ Good morning!")] + parts) if parts else ""
@@ -691,6 +693,10 @@ class CoachBot(CoachingMixin):
                 await self.staff.write_week_diary(yesterday)
         except Exception:
             log.warning("Writing the week in the training diary failed", exc_info=True)
+        try:
+            await self.staff.complete_profile(today)  # what it finds is in tomorrow's morning message
+        except Exception:
+            log.warning("Reading back the conversation for the profile failed", exc_info=True)
         try:
             await self.staff.review_profile(today, force=False)
         except Exception:
@@ -931,6 +937,8 @@ class CoachBot(CoachingMixin):
             await self.look_round(ctx.bot)
         await self.remind(ctx.bot)
         await self.ask_next(ctx.bot)
+        if not self.quiet_now() and self.connected():
+            await self.test_round(ctx.bot)
         # After the check-ins: a new session is asked about first, and the planned question can take it into account.
         await self.ask_follow_up(ctx.bot)
 
@@ -1598,6 +1606,12 @@ class CoachBot(CoachingMixin):
             answer, _, event_id = arg.partition(":")
             await self.race_gone(bot, event_id, answer == "off")
 
+        elif kind == "ft":
+            await q.answer()
+            await self.set_markup(q, None)
+            answer, _, number = arg.partition(":")
+            await self.answer_test(bot, int(number or 0), answer == "yes")
+
         elif kind == "sp":
             await q.answer()
             await self.send_plan(bot, int(arg), with_report=False)
@@ -1776,6 +1790,12 @@ class CoachBot(CoachingMixin):
                 if not self.staff.intake_active():
                     await self.after_intake(bot)
                 return
+
+            test = self.staff.test_answer(text, self.today())  # the average of a test that couldn't be read
+            if test:
+                await self.tell_test(bot, test)
+                if len(text) <= 40:
+                    return
 
             if self.store.get("awaiting_team_edit"):
                 self.store.delete("awaiting_team_edit")
@@ -2435,8 +2455,12 @@ class CoachBot(CoachingMixin):
         text = update.message.text.partition(" ")[2].strip()
         if not text:
             profile = self.store.get("profile")
-            await self.send(ctx.bot, profile or "No profile yet. Send /profile followed by your goals, races, "
-                                                "availability, background, injuries and food preferences.")
+            if not profile:
+                await self.send(ctx.bot, self.t("No profile yet. Send /profile followed by your goals, availability, background, "
+                                                "injuries and food preferences, or do the intake with /intake."))
+                return
+            await self.staff._refresh_gaps_quietly()
+            await self.send(ctx.bot, "\n\n".join(x for x in (profile, self.staff.knowledge_text()) if x))
             return
         await self.send(ctx.bot, self.t("📝 Updating your profile…"))
         try:

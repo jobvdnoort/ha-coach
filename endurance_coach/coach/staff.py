@@ -13,6 +13,9 @@ from .datapack import (NOTE_MARKER, GOAL_METRICS, SPORT_GROUP, build_pack, metri
                        summarize_activity, summarize_wellness, weekly_totals)
 from .intervals import Intervals
 from .llm import CACHE_SPLIT, LLM, LLMError
+from .fitness import FitnessMixin
+from .guard import GuardMixin, match_duration, monday
+from .profile import OLDER, ProfileMixin
 from .season import SeasonMixin
 from .watch import WatchMixin
 from .storage import Store
@@ -103,7 +106,14 @@ def week_key(d: date) -> str:
     return f"{y}-W{w:02d}"
 
 
-class Staff(SeasonMixin, WatchMixin):
+def again_with(again, ready):
+    """The second version of a block as a whole plan: with the fixed sessions and the test."""
+    async def go(wrong) -> list[dict]:
+        return ready(await again(wrong))
+    return go
+
+
+class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
     def __init__(self, llm: LLM, iv: Intervals, store: Store, language: str, write_notes: bool = True,
                  targets: dict | None = None, heart_rate_guidance: bool = True, team: list[str] | None = None,
                  on_demand: bool = True):
@@ -141,6 +151,7 @@ class Staff(SeasonMixin, WatchMixin):
             races=self.races_text(self.today()),
             goals=self.goals_text(self.today()),
             season=self.season_text(self.today()),
+            tests=self.tests_text(),
             hr_rule=prompts.HR_RULES[bool(self.heart_rate_guidance)],
         )
 
@@ -1324,9 +1335,14 @@ class Staff(SeasonMixin, WatchMixin):
             minutes.update(zip(asked, reports))
 
         staff_txt = "\n\n".join(f"### {roles.ROLES[r].title}\n{t}" for r, t in minutes.items())
+        facts = await self.safety_facts(today)
+        due = self.test_due(start, end, facts)
+        limits = "\n\n".join(x for x in [await self.limits_text(facts, start), self.test_request(due)] if x)
+        ready = lambda ws: self.place_test(self._with_fixed(ws, start, end, on_calendar), due, facts)  # noqa: E731
         if long:
-            result, workouts = await self._plan_block(weeks, pack_block, staff_txt, start, end, wishes, progress)
-            workouts = self._with_fixed(workouts, start, end, on_calendar)
+            result, workouts, again = await self._plan_block(weeks, pack_block, staff_txt, start, end, wishes, progress, limits)
+            workouts, note, _ = await self.make_safe(ready(workouts), start, end, today, facts, again_with(again, ready))
+            result["report"] = "\n\n".join(x for x in (result["report"], note) if x)
             plan_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
                                              pj, minutes, workouts)
             self._remember(result["memory_notes"], today)
@@ -1339,12 +1355,11 @@ class Staff(SeasonMixin, WatchMixin):
         )
         if initial:
             task = f"{prompts.FIRST_MEETING_NOTE}\n\n{task}\n\n{prompts.FIRST_REPORT_RULES}"
+        task += "\n\n" + limits
         if wishes.strip():
             task += "\n\n" + prompts.ATHLETE_WISHES.format(wishes=wishes.strip())
-        result, workouts = await self._plan_answer(
-            [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}],
-            start, end)
-        workouts = self._with_fixed(workouts, start, end, on_calendar)
+        messages = [{"role": "user", "content": [pack_block, {"type": "text", "text": f"Staff reports:\n{staff_txt}\n\n{task}"}]}]
+        result, workouts = await self._safe_answer(messages, start, end, today, facts, ready)
         plan_id = self.store.create_plan(start.isoformat(), end.isoformat(), result["report"], result["week_focus"],
                                          pj, minutes, workouts)
         self._remember(result["memory_notes"], today)
@@ -1352,11 +1367,33 @@ class Staff(SeasonMixin, WatchMixin):
             self.store.record_meeting(week_key(today), plan_id)
         return plan_id
 
+    async def _safe_answer(self, messages: list[dict], start: date, end: date, today: date, facts, ready,
+                           max_tokens: int = 16000) -> tuple[dict, list[dict]]:
+        """A plan from the head coach within the safety limits (see guard.py). When his first version goes over them he
+        gets it back once. `ready`: makes his sessions the whole plan (fixed sessions, a test)."""
+        result, workouts = await self._plan_answer(messages, start, end, max_tokens=max_tokens)
+        if not workouts:
+            return result, ready(workouts)
+        redone = result
+
+        async def again(wrong) -> list[dict]:
+            nonlocal redone
+            retry = messages + [{"role": "assistant", "content": json.dumps(result, ensure_ascii=False)},
+                                {"role": "user", "content": prompts.SAFETY_RETRY.format(problems=self.problems_text(wrong))}]
+            redone, ws = await self._plan_answer(retry, start, end, max_tokens=max_tokens)
+            return ready(ws) if ws else []
+        planned, note, second = await self.make_safe(ready(workouts), start, end, today, facts, again)
+        if second and redone["report"].strip():
+            result = redone
+        result["report"] = "\n\n".join(x for x in (result["report"], note) if x)
+        return result, planned
+
     async def _plan_block(self, weeks: list[tuple[date, date]], pack_block: dict, staff_txt: str, start: date, end: date,
-                          wishes: str, progress=None) -> tuple[dict, list[dict]]:
+                          wishes: str, progress=None, limits: str = "") -> tuple[dict, list[dict], object]:
         """A plan for several weeks: the head coach first outlines the whole block (what comes first, build-up and
         lighter weeks, festive days and races), then each week is written out from that outline, all weeks at the
-        same time. One answer for the whole block would be too long to be reliable."""
+        same time. One answer for the whole block would be too long to be reliable. Also returns the function that has
+        the weeks with a safety problem written again."""
         if progress:
             await progress(self.t("🗓️ The head coach is outlining your {n} weeks…", n=len(weeks)))
         week_list = "\n".join(f"{i}. {a.isoformat()} ({a.strftime('%A')}) up to and including {b.isoformat()} "
@@ -1364,6 +1401,8 @@ class Staff(SeasonMixin, WatchMixin):
         task = prompts.OUTLINE_TASK.format(
             weeks=len(weeks), start=start.isoformat(), start_day=start.strftime("%A"), end=end.isoformat(),
             end_day=end.strftime("%A"), week_list=week_list, slots=self.slots())
+        if limits:
+            task += "\n\n" + limits
         if wishes.strip():
             task += "\n\n" + prompts.ATHLETE_WISHES.format(wishes=wishes.strip())
         outline = await self.llm.json(
@@ -1378,18 +1417,28 @@ class Staff(SeasonMixin, WatchMixin):
         if progress:
             await progress(self.t("✍️ Writing out the sessions week by week…"))
 
-        async def one(number: int, a: date, b: date) -> tuple[dict, list[dict]]:
+        async def one(number: int, a: date, b: date, wrong: str = "") -> tuple[dict, list[dict]]:
             week_task = prompts.WEEK_TASK.format(
                 weeks=len(weeks), number=number, start=a.isoformat(), start_day=a.strftime("%A"), end=b.isoformat(),
                 end_day=b.strftime("%A"), outline=outline_txt, slots=self.slots(), syntax=self.syntax())
             text = f"Staff reports:\n{staff_txt}\n\n{week_task}"
+            if wrong:
+                text += "\n\n" + prompts.SAFETY_WEEK.format(problems=wrong)
             if wishes.strip():
                 text += "\n\n" + prompts.ATHLETE_WISHES.format(wishes=wishes.strip())
             return await self._plan_answer([{"role": "user", "content": [pack_block, {"type": "text", "text": text}]}], a, b)
 
         parts = await asyncio.gather(*(one(i, a, b) for i, (a, b) in enumerate(weeks, 1)))
-        workouts = [w for _, ws in parts for w in ws]
-        return outline, sorted(workouts, key=lambda w: w["date"])
+        written = [ws for _, ws in parts]
+
+        async def again(wrong) -> list[dict]:
+            async def week(i: int, a: date, b: date) -> list[dict]:
+                mine = [p for p in wrong if a.isoformat() <= p.day <= b.isoformat()
+                        or p.session is None and monday(p.day) == monday(b.isoformat())]
+                ws = (await one(i, a, b, self.problems_text(mine)))[1] if mine else []
+                return ws or written[i - 1]
+            return [w for ws in await asyncio.gather(*(week(i, a, b) for i, (a, b) in enumerate(weeks, 1))) for w in ws]
+        return outline, sorted((w for ws in written for w in ws), key=lambda w: w["date"]), again
 
     async def hold_check(self, today: date, plan_id: int, progress=None, until: date | None = None) -> dict:
         """Mid-week check: the team looks at how the current plan is going. No new plan; at most a proposed change.
@@ -1529,7 +1578,7 @@ class Staff(SeasonMixin, WatchMixin):
                 w["flexible_until"] = ""
             if not w["optional"]:
                 w["optional_condition"] = ""
-            ok.append(w)
+            ok.append(match_duration(w))
         return sorted(ok, key=lambda w: w["date"])
 
     async def _plan_answer(self, messages: list[dict], start: date, end: date, effort: str = "high",
@@ -1597,11 +1646,15 @@ class Staff(SeasonMixin, WatchMixin):
             previous=json.dumps({"report": old["report"], "workouts": previous}, ensure_ascii=False),
             feedback=feedback,
         )
+        facts = await self.safety_facts(today)
+        due = self.test_due(start, end, facts)
+        task += "\n\n" + "\n\n".join(x for x in [await self.limits_text(facts, start), self.test_request(due)] if x)
         content = [{"type": "text", "text": f"Data pack (JSON):\n{pj}"}, {"type": "text", "text": task}]
         # A block of weeks has twice the sessions to write: more room (the API doesn't allow much more without streaming).
-        result, workouts = await self._plan_answer([{"role": "user", "content": content}], start, end,
-                                                   max_tokens=20000 if is_long_plan(start, end) else 16000)
-        workouts = self._with_fixed(workouts, start, end, on_calendar)
+        result, workouts = await self._safe_answer(
+            [{"role": "user", "content": content}], start, end, today, facts,
+            lambda ws: self.place_test(self._with_fixed(ws, start, end, on_calendar), due, facts),
+            max_tokens=20000 if is_long_plan(start, end) else 16000)
         if not any(not w.get("fixed") for w in workouts) and any(not w["fixed"] for w in old_ws):
             log.warning("The revised plan has no sessions besides the fixed ones; keeping the current plan")
             return None, result["report"]
@@ -2027,11 +2080,12 @@ class Staff(SeasonMixin, WatchMixin):
         if is_followup and row["checkin_json"]:
             merged = json.loads(row["checkin_json"])
             for k, v in result.items():
-                if v in (None, "") or k in ("reply", "follow_up_question", "log", "comparison"):
+                if v in (None, "") or k in ("reply", "follow_up_question", "log", "comparison", "profile_note"):
                     continue
                 # the coach's view is rewritten as a whole; the athlete's answers are added to
                 merged[k] = v if k in ("coach_view", "carbs_g", "fluid_ml") else merge_field(merged.get(k), v)
             result = {**merged, "reply": result["reply"], "follow_up_question": "", "log": result.get("log") or [],
+                      "profile_note": result.get("profile_note") or "",
                       "comparison": ""}
 
         comparison = (result.pop("comparison", None) or "").strip()
@@ -2041,6 +2095,7 @@ class Staff(SeasonMixin, WatchMixin):
         followup = "" if is_followup else (result.get("follow_up_question") or "").strip()
         if followup and not self._asks(result["reply"], followup):
             result["reply"] = f"{result['reply'].rstrip()}\n\n{followup}"  # otherwise we'd wait for an answer to nothing
+        self.add_profile_note(result.pop("profile_note", ""), self.today(), "check-in")
         logged = self.apply_log(result.pop("log", None) or [], self.today(), "check-in")
         if logged:
             result["reply"] += "\n\n" + self.log_confirmation(logged)
@@ -2157,13 +2212,13 @@ class Staff(SeasonMixin, WatchMixin):
         result = await self.llm.json(system, messages, prompts.INTAKE_SCHEMA, effort="medium", max_tokens=6000)
         history = messages + [{"role": "assistant", "content": result["reply"]}]
         if result["done"] and result["profile"].strip():
-            self.store.set_profile(result["profile"].strip(), "intake")
+            self.store.set_profile(self.after_intake_profile(result["profile"].strip()), "intake")
             self._store_fixed(result.get("fixed_sessions") or [])
             self.store_races(result.get("races") or [])
             await self.add_goals(result.get("goals") or [], self.today())
             self.store_team_proposal(result)
             self.store.set("intake_active", False)
-            asyncio.create_task(self._refresh_gaps_quietly())
+            asyncio.create_task(self._check_after_intake())
             self.store.delete("intake_history")
         else:
             self.store.set("intake_history", history)
@@ -2269,13 +2324,9 @@ class Staff(SeasonMixin, WatchMixin):
         if result.get("asked_about"):
             self.mark_gap_asked(result["asked_about"], today)
         self.save_diary_note(result.get("diary_note") or "", today, open_r)
-        if result["profile_note"].strip():
-            profile = self.store.get("profile") or ""
-            self.store.set_profile(f"{profile}\n- {result['profile_note'].strip()} (noted {today.isoformat()})".strip(),
-                                   "chat")
-            # The note is in the profile now; putting it under the right heading (a full rewrite of the profile, which
-            # costs as much as a chat answer) waits for the morning round instead of happening after every note.
-            self.store.set("profile_review_due", True)
+        # Putting it under the right heading (a full rewrite of the profile, which costs as much as a chat answer) waits
+        # for the morning round instead of happening after every note.
+        self.add_profile_note(result["profile_note"], today)
         return result
 
     @staticmethod
@@ -2307,7 +2358,7 @@ class Staff(SeasonMixin, WatchMixin):
         plan = self.store.plan_covering(today.isoformat()) or self.store.latest_plan()
         plan_txt = "\n".join(f"{self.day_label(w['date'])} {w['name']} {w['duration_min']}min" for w in self.store.plan_sessions(plan)) \
             if plan else "(no plan)"
-        await self.refresh_gaps()
+        await self._refresh_gaps_quietly()  # the question of this morning doesn't depend on it
         gap, topic, profile_question = "", None, None
         planned = self.store.get("follow_up") if self.follow_up_due(self.now()) else None
         entry = None if planned else self.log_followup_due(today)
@@ -2357,16 +2408,19 @@ class Staff(SeasonMixin, WatchMixin):
         if not profile:
             return []
         notes = self.team_notes_text()
-        key = hashlib.sha256((profile + notes).encode()).hexdigest()
+        topics = "\n".join(f"- {k}: {v}" for k, v in prompts.PROFILE_TOPICS.items())
+        logbook, basics = self.log_text(self.today()), self.basics_text() or "(nothing)"
+        key = hashlib.sha256("\n".join((profile, notes, topics, logbook, basics)).encode()).hexdigest()
         cached = self.store.get("profile_gaps") or {}
         if cached.get("key") == key:
             return self.profile_gaps()
-        topics = "\n".join(f"- {k}: {v}" for k, v in prompts.PROFILE_TOPICS.items())
-        task = prompts.GAPS_TASK.format(topics=topics, profile=profile, notes=notes)
+        task = prompts.GAPS_TASK.format(topics=topics, profile=profile, notes=notes, log=logbook, basics=basics)
         result = await self.llm.json("You check an athlete profile for a coaching staff.",
                                      [{"role": "user", "content": task}], prompts.GAPS_SCHEMA, effort="low",
                                      max_tokens=1000)
-        self.store.set("profile_gaps", {"key": key, "missing": result.get("missing") or []})
+        missing = result.get("missing") if isinstance(result.get("missing"), list) else []
+        self.store.set("profile_gaps", {"key": key, "missing": [t for t in missing if t in prompts.PROFILE_TOPICS],
+                                        "hold": self._checked_hold(result.get("medical_hold"), profile)})
         return self.profile_gaps()
 
     def log_confirmation(self, saved: list[dict]) -> str:
@@ -2414,7 +2468,12 @@ class Staff(SeasonMixin, WatchMixin):
         if len(tidy) < 0.6 * len(before):
             log.warning("The tidied profile was much shorter; keeping it as it was")
             return []
-        removed = [r.strip() for r in result.get("removed") or [] if r.strip()]
+        removed = [str(r).strip() for r in result.get("removed") or [] if str(r).strip()]
+        corrections = [x for x in before.split("\n") if "(noted" in x and "orrecti" in x]
+        lost = self.lost_lines(before.replace(OLDER, ""), tidy, removed + corrections)
+        if lost:
+            log.info("Kept %d line(s) that tidying the profile dropped without a word", len(lost))
+            tidy += "\n" + "\n".join(f"- {x}" for x in lost)
         self.store.set_profile(tidy, "tidy: " + "; ".join(removed) if removed else "tidy")
         question = (result.get("question") or "").strip()
         asked = self.store.get("profile_questions_asked", [])
@@ -2422,6 +2481,14 @@ class Staff(SeasonMixin, WatchMixin):
             self.store.set("profile_question", question)
             self.store.set("profile_questions_asked", (asked + [question])[-30:])
         return removed
+
+    async def _check_after_intake(self) -> None:
+        """What the athlete told in the intake and the coach left out of the profile, and then what's still missing."""
+        try:
+            await self.complete_profile(self.today(), force=True)
+        except Exception:
+            log.warning("Reading back the intake failed; tried again in the morning round", exc_info=True)
+        await self._refresh_gaps_quietly()
 
     async def _refresh_gaps_quietly(self) -> None:
         try:
@@ -2440,12 +2507,3 @@ class Staff(SeasonMixin, WatchMixin):
     def mark_gap_asked(self, topic: str, today: date) -> None:
         if topic in prompts.PROFILE_TOPICS:
             self.store.set("gap_asked", {**(self.store.get("gap_asked") or {}), topic: today.isoformat()})
-
-    async def update_profile(self, update: str) -> str:
-        current = self.store.get("profile") or "(empty)"
-        task = prompts.PROFILE_TASK.format(language=self.language, profile=current, update=update,
-                                           headings=prompts.PROFILE_HEADINGS, rules=prompts.PROFILE_RULES)
-        profile = await self.llm.text("You maintain an athlete profile for a coaching staff.",
-                                      [{"role": "user", "content": task}], effort="low", max_tokens=4000)
-        self.store.set_profile(profile, "/profile")
-        return profile

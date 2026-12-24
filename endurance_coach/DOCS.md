@@ -151,7 +151,9 @@ After the intake (and once intervals.icu is connected) the whole staff reviews y
 
 Is a PAR-Q answer "yes", do you have a heart condition or medication that affects your heart rate or blood pressure, and has no doctor cleared you yet? Then the staff keeps the intensity low and the coach advises you to see a doctor first. With beta blockers you get no heart-rate targets.
 
-`/intake` redoes the intake (your profile is then replaced; goals, races, fixed sessions and your logbook stay). `/profile <text>` adds something later. `/team` asks the head coach for a new team proposal.
+**What the coach knows about you**: `/profile` shows your profile, what comes from intervals.icu (age, height, weight, resting heart rate) and what the coach doesn't know yet. Once a week the coach also reads back what you wrote and adds lasting facts that are missing (the first time over everything you ever wrote). The morning message tells you what was added; say so when it's wrong.
+
+`/intake` redoes the intake (you get a new profile; what was in the old one and isn't in the new one is kept and sorted out the next morning; goals, races, fixed sessions and your logbook stay). `/profile <text>` adds something later. `/team` asks the head coach for a new team proposal.
 
 ## Your team: fixed staff and coaches on call
 The **head coach** is always there and doesn't depend on a sport. It guards your goals, the season plan and the training phase, the balance between your sports and between training and life, and brings in specialists. When your goal combines sports (a triathlon, duathlon…) it also takes care of race-specific work and bricks; there's no separate triathlon coach anymore.
@@ -201,6 +203,26 @@ With **Plan review** on *the coach plans* (the default for a new installation) y
 - **The coach keeps watch**: every weekend it holds your week and your progress (pace, weight, recovery) against the road to your goal and adjusts what's ahead. In the morning it also looks when there's a reason: still ill, two missed sessions in a week, or two days in a row with a clearly higher resting heart rate and lower HRV.
 
 Were you already coached before 1.6? Then nothing changes until you say so: the coach asks once in a morning message whether it may plan from now on. You can also choose it under ⚙️ Settings → Plan review. With *session by session* or *all at once* everything above about approving still applies.
+
+### Safety limits
+Every plan is held against fixed rules before it goes into your calendar. They're calculated from what you really did, not made up by the AI:
+
+| | The most the coach may plan |
+|---|---|
+| A week (swim, bike and run together) | 10% more than your biggest of the last four weeks, and 30% more than their average. Up to 4 hours a week is always allowed |
+| Running in a week | 15% more than your biggest of the last four weeks, and 35% more than their average. Up to 2 hours is always allowed |
+| The longest run / ride / swim | 15% / 25% / 25% longer than your longest of the last six weeks (or 15 / 30 / 15 minutes more, if that's longer) |
+| Hard sessions | three a week and never two days in a row (swimming not counted) |
+| Lighter week | after at most four weeks, when you train more than 4 hours a week |
+| After an illness | nothing hard and at most 60 minutes for three to seven days, as long as you were ill |
+| Heart condition or heart medication without a doctor's OK | nothing hard |
+
+A plan that goes over gets back to the head coach once. What's still too much is made shorter or easier, and you read what and why under 🛡️. Your own sessions and fixed sessions count, but aren't changed. **Asked for it yourself?** Then the coach does it, and warns you. When part of your training comes from Strava (which other apps can't read), the coach can't judge growth: then only the rules for hard days, illness and the outer limits per session apply.
+
+### Threshold tests
+Zones and targets are only right when your threshold is. Every six to eight weeks the coach plans a test for a sport you train at least once a week: 20 minutes as hard as you can hold evenly (running or cycling with a power meter), or 400 and 200 metres (swimming). Not around a race, and not when you're injured or just ill; a race of that sport counts as a test.
+
+Afterwards the coach reads the result and tells you how it compares. **✅ Yes, change it** puts the new threshold in intervals.icu, and sessions ahead are adjusted to it. Not a good day? **Leave it**. Can't the coach read it, then it asks for your average (e.g. `4:45` or `245 watt`). If intervals.icu doesn't accept the new value, the coach tells you where to fill it in.
 
 ### What you put in intervals.icu yourself
 The coach looks at your intervals.icu calendar and notes as often as it checks for new activities (default every 25 minutes; not at night, and in the morning it's part of the morning message).
@@ -342,7 +364,7 @@ Commands work in the sidebar (the buttons above the text box, or type them) and 
 | `/races` | Your races; `/races <description>` adds or changes one. |
 | `/fixed` | Your fixed weekly sessions; `/fixed <description>` adds one. |
 | `/status` | Fitness, fatigue, form and this week's volume. |
-| `/profile` | What the coach knows about you; `/profile <text>` adds something. |
+| `/profile` | What the coach knows about you and what it doesn't know yet; `/profile <text>` adds something. |
 | `/meeting` | Hold the weekly meeting now (review + new plan). While your plan still has a few days to go (mid-week) it's a **check**: the head coach looks at how your week is going, your plan stays and at most you get a proposed change (✅ Change it / 👍 Keep it as it is). `/meeting new` makes a new plan anyway. `/meeting 4` plans the next four weeks at once (2 to 5 works too). |
 | `/checkin` | Check in on your latest training again. |
 | `/skip` | Skip the open check-in. |

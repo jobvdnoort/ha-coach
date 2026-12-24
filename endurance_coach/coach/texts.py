@@ -495,6 +495,181 @@ NL = {
         "Op schema",
     "expected now {x}":
         "verwacht nu {x}",
+    # 1.8: safety limits, threshold tests, the profile
+    "🧪 Your test: your {name} is {new}. Shall I put it in intervals.icu? Then your zones and targets are based on it.":
+        "🧪 Je test: je {name} is {new}. Zal ik het in intervals.icu zetten? Dan zijn je zones en trainingen daarop gebaseerd.",
+    "🧪 Your test: your {name} is {new}, just as it was. Your zones are still right.":
+        "🧪 Je test: je {name} is {new}, net als eerst. Je zones kloppen dus nog.",
+    "🎉 Your test: your {name} went from {old} to {new}, {n}% better! Shall I put it in intervals.icu? Then your zones and targets are right again.":
+        "🎉 Je test: je {name} ging van {old} naar {new}, {n}% beter! Zal ik het in intervals.icu zetten? Dan kloppen je zones en trainingen weer.",
+    "🧪 Your test: your {name} comes out at {new}. It was {old}, so {n}% lower. That can be tiredness or a day off, or your old value was too high. Shall I change it, or do we leave it as it is?":
+        "🧪 Je test: je {name} komt uit op {new}. Dat was {old}, dus {n}% lager. Dat kan vermoeidheid of een mindere dag zijn, of je oude waarde was te hoog. Zal ik het aanpassen, of laten we het zo?",
+    "🧪 I can't read your test from your watch. What was your average pace over the 20 minutes? For example: 4:45":
+        "🧪 Ik kan je test niet uit je horloge halen. Wat was je gemiddelde tempo over de 20 minuten? Bijvoorbeeld: 4:45",
+    "🧪 I can't read your test from your data. What was your average power over the 20 minutes? For example: 245 watt":
+        "🧪 Ik kan je test niet uit je gegevens halen. Wat was je gemiddelde vermogen over de 20 minuten? Bijvoorbeeld: 245 watt",
+    "🧪 I can't read your test from your watch. What were your times for the 400 and the 200 metres? For example: 6:40 and 3:05":
+        "🧪 Ik kan je test niet uit je horloge halen. Wat waren je tijden op de 400 en de 200 meter? Bijvoorbeeld: 6:40 en 3:05",
+    "threshold pace for running":
+        "drempeltempo bij het lopen",
+    "FTP":
+        "FTP",
+    "threshold pace for swimming":
+        "drempeltempo bij het zwemmen",
+    "👍 I leave your threshold as it was.":
+        "👍 Ik laat je drempel zoals die was.",
+    "✅ {value} is in intervals.icu now. I use it from here on.":
+        "✅ {value} staat nu in intervals.icu. Daar reken ik vanaf nu mee.",
+    "⚠️ I couldn't put it in intervals.icu. Please do it yourself: intervals.icu → Settings → your sport → fill in {value} as your threshold. I use the new value in the meantime.":
+        "⚠️ Het lukte niet om het in intervals.icu te zetten. Doe het even zelf: intervals.icu → Settings → je sport → vul {value} in als drempel. Ik reken intussen al met de nieuwe waarde.",
+    "✅ Yes, change it":
+        "✅ Ja, pas aan",
+    "Leave it":
+        "Laat zo",
+    "⚠️ Take care: {what}. I did what you asked; ease off if it feels like too much.":
+        "⚠️ Let op: {what}. Ik heb gedaan wat je vroeg; doe rustiger aan als het te veel voelt.",
+    "Easy on purpose, so your body can recover and adapt.":
+        "Bewust rustig, zodat je lichaam kan herstellen en sterker wordt.",
+    "easy":
+        "rustig",
+    "rest":
+        "rust",
+    "quick":
+        "vlot",
+    "Test":
+        "Test",
+    "Warm-up":
+        "Warming-up",
+    "Cool-down":
+        "Cooling-down",
+    "Short and quick":
+        "Kort en vlot",
+    "as hard as you can hold evenly":
+        "zo hard als je gelijkmatig volhoudt",
+    "as fast as you can hold":
+        "zo snel als je volhoudt",
+    "Safety check: I made this lighter.":
+        "Veiligheidscheck: dit heb ik lichter gemaakt.",
+    "… and {n} more, see /profile":
+        "… en nog {n}, zie /profiel",
+    "{n} years":
+        "{n} jaar",
+    "resting heart rate {n}":
+        "rusthartslag {n}",
+    "Something wrong? Just tell me.":
+        "Klopt er iets niet? Zeg het gewoon.",
+    "Answer as much as you like in one message; otherwise I'll ask now and then.":
+        "Vertel zoveel je wilt in één bericht; anders vraag ik er af en toe naar.",
+    "👤 I read back what you told me and added this to your profile:":
+        "👤 Ik heb teruggelezen wat je me vertelde en dit aan je profiel toegevoegd:",
+    "man":
+        "man",
+    "woman":
+        "vrouw",
+    "I know everything I need to coach you well. Something changed? Just tell me.":
+        "Ik weet alles wat ik nodig heb om je goed te coachen. Is er iets veranderd? Zeg het gewoon.",
+    "From intervals.icu":
+        "Uit intervals.icu",
+    "What I don't know yet:":
+        "Wat ik nog niet weet:",
+    "No profile yet. Send /profile followed by your goals, availability, background, injuries and food preferences, or do the intake with /intake.":
+        "Nog geen profiel. Stuur /profiel met je doelen, beschikbaarheid, achtergrond, blessures en voedingsvoorkeuren, of doe de intake met /intake.",
+    "Threshold test run":
+        "Drempeltest lopen",
+    "FTP test bike":
+        "FTP-test fietsen",
+    "CSS test swim":
+        "CSS-test zwemmen",
+    "The average pace of the 20 minutes gives your threshold pace, and with it all your pace zones.":
+        "Het gemiddelde tempo van de 20 minuten geeft je drempeltempo, en daarmee al je tempozones.",
+    "The average power of the 20 minutes gives your FTP, and with it all your power zones.":
+        "Het gemiddelde vermogen van de 20 minuten geeft je FTP, en daarmee al je vermogenszones.",
+    "Your times for 400 and 200 metres give your threshold pace in the water.":
+        "Je tijden op 400 en 200 meter geven je drempeltempo in het water.",
+    "Start calmly, on a flat course, and only when you feel well and rested. Not a good day? Tell me and we move it.":
+        "Begin rustig, op een vlak parcours, en alleen als je je fit en uitgerust voelt. Geen goede dag? Zeg het, dan verplaatsen we hem.",
+    "Easy run":
+        "Rustige duurloop",
+    "Easy ride":
+        "Rustige rit",
+    "Easy swim":
+        "Rustig zwemmen",
+    "Easy session":
+        "Rustige training",
+    "Week of {day}: from {was} to {now} hours. You trained about {usual} hours a week lately.":
+        "Week van {day}: van {was} naar {now} uur. Je trainde de laatste weken zo'n {usual} uur per week.",
+    "Running in the week of {day}: from {was} to {now} hours. You ran about {usual} hours a week lately.":
+        "Lopen in de week van {day}: van {was} naar {now} uur. Je liep de laatste weken zo'n {usual} uur per week.",
+    "Week of {day}: a lighter week, from {was} to {now} hours, after four weeks in a row without one.":
+        "Week van {day}: een rustigere week, van {was} naar {now} uur, na vier weken zonder.",
+    "{name} on {day} is out: you're ill then.":
+        "{name} op {day} is eruit: je bent dan ziek.",
+    "{name} on {day} is short and easy: you're only just getting over being ill.":
+        "{name} op {day} is kort en rustig: je bent net ziek geweest.",
+    "{name} on {day} is easy: your profile says \"{medical}\" and I don't see a doctor's OK. Do you have that? Tell me.":
+        "{name} op {day} is rustig: in je profiel staat \"{medical}\" en ik zie geen akkoord van een arts. Heb je dat wel? Zeg het me.",
+    "{name} on {day} is easy: it was right next to another hard day.":
+        "{name} op {day} is rustig: hij viel direct naast een andere zware dag.",
+    "{name} on {day} is easy: there were more than three hard sessions that week.":
+        "{name} op {day} is rustig: er zaten meer dan drie zware trainingen in die week.",
+    "{name} on {day}: {limit} instead of {was} minutes. Your longest lately was {usual}.":
+        "{name} op {day}: {limit} in plaats van {was} minuten. Je langste was de laatste tijd {usual}.",
+    "{name} on {day}: {limit} instead of {was} minutes.":
+        "{name} op {day}: {limit} in plaats van {was} minuten.",
+    "you're ill on {day}":
+        "je bent ziek op {day}",
+    "you've only just been ill":
+        "je bent net ziek geweest",
+    "I don't see a doctor's OK for hard sessions in your profile":
+        "ik zie in je profiel geen akkoord van een arts voor zware trainingen",
+    "{name} on {day} is right next to another hard day":
+        "{name} op {day} valt direct naast een andere zware dag",
+    "there are more than three hard sessions in the week of {day}":
+        "er zitten meer dan drie zware trainingen in de week van {day}",
+    "{name} is {was} minutes, and your longest lately was {usual}":
+        "{name} duurt {was} minuten, en je langste was de laatste tijd {usual}",
+    "you'd run {hours} hours in the week of {day}, and about {average} is what you're used to":
+        "je loopt dan {hours} uur in de week van {day}, en je bent zo'n {average} gewend",
+    "you'd train {hours} hours in the week of {day}, and about {average} is what you're used to":
+        "je traint dan {hours} uur in de week van {day}, en je bent zo'n {average} gewend",
+    "the week of {day} should have been a lighter one":
+        "de week van {day} had een rustigere week moeten zijn",
+    "the 7 health questions":
+        "de 7 gezondheidsvragen",
+    "medical conditions":
+        "medische aandoeningen",
+    "medication you use":
+        "medicijnen die je gebruikt",
+    "injuries and pains, also earlier ones":
+        "blessures en pijntjes, ook van vroeger",
+    "your age, sex and height":
+        "je leeftijd, geslacht en lengte",
+    "why your goals matter to you":
+        "waarom je doelen belangrijk voor je zijn",
+    "what worked and didn't work in earlier training":
+        "wat eerder wel en niet werkte in je training",
+    "your sport history and best results":
+        "je sportverleden en beste prestaties",
+    "how much you train now":
+        "hoeveel je nu traint",
+    "what kind of training you like and dislike":
+        "welke trainingen je leuk vindt en welke niet",
+    "your work: sitting or physical":
+        "je werk: zittend of lichamelijk",
+    "how much and how well you sleep":
+        "hoeveel en hoe goed je slaapt",
+    "how busy or stressful life is now":
+        "hoe druk of stressvol je leven nu is",
+    "how you eat and drink around training":
+        "hoe je eet en drinkt rond je training",
+    "allergies and what you don't eat":
+        "allergieën en wat je niet eet",
+    "which days you can train and for how long":
+        "op welke dagen je kunt trainen en hoe lang",
+    "where you train and with what":
+        "waar je traint en waarmee",
+    "how often and how directly you want to hear from me":
+        "hoe vaak en hoe direct je van me wilt horen",
 }
 
 
@@ -517,6 +692,13 @@ class Texts:
         nl = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
         i = keys.index(key) if key in keys else 0
         return (nl if self.nl else en)[i]
+
+    def number(self, x: float) -> str:
+        """6.5 -> '6.5' / '6,5'; whole numbers without a decimal."""
+        return f"{x:g}".replace(".", "," if self.nl else ".")
+
+    def hours(self, minutes: float) -> str:
+        return self.number(round(minutes / 60, 1))
 
     def day(self, iso: str) -> str:
         d = date.fromisoformat(iso[:10])

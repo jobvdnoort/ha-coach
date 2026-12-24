@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0
+- **Safety limits on every plan** ⭐: because the sessions go into your calendar by themselves, they're now held against fixed rules first. Plain arithmetic against what you really did, no AI: a week (and your running hours) grows only so much, the longest session grows in steps, no hard days in a row and at most three a week, a lighter week after at most four, and short and easy sessions in the days after an illness. A plan that goes over is sent back to the head coach once; what's still too much is made lighter. You see what and why (🛡️). Asked for it yourself? Then it happens, with a word of warning
+- **Threshold tests** ⭐: every six to eight weeks the coach plans a test (20 minutes running or cycling, 400 + 200 metres swimming) instead of a hard session, not around a race, an injury or an illness. It reads the result, tells you how much you gained and asks whether the new threshold may go into intervals.icu, so your zones and targets are right again. Can't it be read from your watch, then the coach asks for your average
+- **Your profile, complete** ⭐: the coach reads back everything you ever wrote to it and adds the lasting facts that were missing from your profile (days you can't train, allergies, equipment…), only with your own words as proof. You see in the morning message what was added. After that once a week
+  - **`/profile` also shows what the coach doesn't know yet**, and your age, height and weight from intervals.icu. The coaches now know those too, and your heart-rate and power zones (never your date of birth, name or e-mail address)
+  - **Nothing disappears unnoticed**: an update, a second intake or tidying up could drop lines from your profile. Those are now put back, unless you asked for it or the coach says why
+  - A lasting fact you mention in a check-in or write in intervals.icu now reaches your profile as well
+  - A heart condition or heart medication in your profile without a doctor's OK keeps hard sessions and tests out of your plan
+- **Fix: minutes that didn't match the workout**: a session of "60 minutes" with steps of 100 minutes on your watch. The steps now decide. A swim step written as `400m` (400 minutes in intervals.icu) becomes metres
+
 ## 1.7.0
 - **The coach sees what you do in intervals.icu yourself** ⭐: with every check for new activities it also looks at your calendar and at what you wrote. In the morning it goes in the one morning message
   - **A race** you put in your calendar becomes a goal right away, and the road to it is worked out. Moved it? The coach moves along. Gone from the calendar? The coach asks whether it's off

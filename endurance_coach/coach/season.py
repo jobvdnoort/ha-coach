@@ -272,7 +272,8 @@ class SeasonMixin:
             limit = (today + timedelta(days=1)).isoformat()
             result = {"message": self.t("You're ill, so first rest. I'll look at the days after that later."),
                       "changes": [{"id": w["id"], "action": "remove"} for w in rows if w["date"] <= limit]}
-        ops, lines, errors = await self._apply_changes(result.get("changes"), rows, today, until)
+        changes, note = await self.safe_changes(result.get("changes"), rows, today, until, asked)
+        ops, lines, errors = await self._apply_changes(changes, rows, today, until)
         adjustment_id = 0
         if ops:
             journal = self.store.get("adjustments", [])
@@ -280,7 +281,7 @@ class SeasonMixin:
             journal.append({"id": adjustment_id, "ts": time.time(), "date": today.isoformat(), "reason": reason, "ops": ops})
             self.store.set("adjustments", journal[-30:])
         return {"message": str(result.get("message") or "").strip(), "lines": lines, "errors": errors,
-                "id": adjustment_id}
+                "id": adjustment_id, "note": note if ops else ""}
 
     async def _apply_changes(self, changes, rows: list, today: date, until: date) -> tuple[list, list[str], list[str]]:
         """Checks and carries out the changes one by one. Returns (what was done, so it can be undone; the lines for the
