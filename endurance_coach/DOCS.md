@@ -225,7 +225,7 @@ A plan that goes over gets back to the head coach once. What's still too much is
 ### Threshold tests
 Zones and targets are only right when your threshold is. Every six to eight weeks the coach plans a test for a sport you train at least once a week: 20 minutes as hard as you can hold evenly (running or cycling with a power meter), or 400 and 200 metres (swimming). Not around a race, and not when you're injured or just ill; a race of that sport counts as a test.
 
-Afterwards the coach reads the result and tells you how it compares. **✅ Yes, change it** puts the new threshold in intervals.icu, and sessions ahead are adjusted to it. Not a good day? **Leave it**. Can't the coach read it, then it asks for your average (e.g. `4:45` or `245 watt`). If intervals.icu doesn't accept the new value, the coach tells you where to fill it in.
+Afterwards the coach reads the result and tells you how it compares. **✅ Yes, change it** puts the new threshold in intervals.icu, and sessions ahead are adjusted to it. Not a good day? **Leave it**. Had to stop early? Just say so in the check-in: the coach weighs what you did and what you told, knowing that the test wasn't complete, and uses that for the coming sessions. Your threshold stays as it is, and a new test can follow soon. Can't the coach tell from the data or from your words how it went, then it asks for your average (e.g. `4:45` or `245 watt`). If intervals.icu doesn't accept the new value, the coach tells you where to fill it in.
 
 ### What you put in intervals.icu yourself
 The coach looks at your intervals.icu calendar and notes as often as it checks for new activities (default every 25 minutes; not at night, and in the morning it's part of the morning message).

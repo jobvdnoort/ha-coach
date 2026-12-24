@@ -90,7 +90,7 @@ class Calendar:
 class LLM:
     def __init__(self):
         self.asked, self.changes, self.message, self.fail = [], [], "Ik pas het aan.", False
-        self.chat, self.check, self.season = {}, {}, None
+        self.chat, self.check, self.season, self.judge = {}, {}, None, {}
 
     async def text(self, system, messages, **kw):
         return "Hoe voel je je vanochtend?"
@@ -113,6 +113,8 @@ class LLM:
         if schema is prompts.CHECK_PLANS_SCHEMA:
             return {"report": "Goede week.", "change_summary": "", "change_request": "", "memory_notes": "",
                     "follow_up": {"question": "", "when": "none"}, **self.check}
+        if schema is prompts.TEST_JUDGE_SCHEMA:
+            return {"outcome": "unclear", "average": "", "analysis": "", "change_request": "", **self.judge}
         if schema is prompts.OUTLINE_SCHEMA:
             return {"report": "Blok.", "week_focus": "opbouw", "memory_notes": "", "weeks": []}
         if schema is prompts.PLAN_SCHEMA:

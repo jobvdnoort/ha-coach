@@ -659,6 +659,53 @@ or after two easy days, with an easy day after it, instead of that week's hard {
 minutes; the system fills in the protocol. In the report, say in one sentence why: it keeps the zones and targets right and
 shows the progress."""
 
+TEST_JUDGE_TASK = """The athlete did a threshold test for {sport} on {date} (20 minutes as hard as they can hold evenly; for swimming 400
+and 200 metres), but the system found no complete, evenly held test in the recording. Judge the test like a sports scientist.
+Weigh the recording together with what the athlete said about it; what they said they did and why goes before a guess from the data.
+The threshold in use: {old}.
+
+outcome:
+- cut_short: they stopped early, held it for only a part, or eased off so far that it isn't a test. Also when only the data show it.
+- complete: the whole test was done after all (e.g. a pause, or a gap in the recording) and the average over all of it is
+  known, from the data or from the athlete's words. Never for an average over a shorter part.
+- unclear: neither the data nor the athlete's words tell. Not when they already told that they stopped.
+
+average: only with complete, written as "245 watt", "4:45" (per km) or "6:40 and 3:05" (400 and 200 metres). Else empty. Never work out
+or estimate a threshold: the system does the sum, and a test that was cut short never gives a new one.
+
+analysis: only with cut_short, for the coaching staff, in {language}, 2-4 sentences: how long and at what level they held it, why they
+stopped (their own words, illness, fatigue, food, started too fast, target too high), and what it does and doesn't say. Keep in mind
+that they didn't finish: what someone holds for 8 minutes is more than they hold for 20, so if it was all they had, it's an upper limit
+and the threshold in use may be on the high side; just after an illness or on a bad day it says little about their real level. Then what
+it means for the intensity of the coming sessions and for the next test (when, and how to start it). Only what the data and the
+conversation support; say so when something isn't known.
+
+change_request: only with cut_short, and only when sessions ahead really have to change because of this (e.g. targets that are clearly
+too high now, or no new test in the calendar while one makes sense): what should change and why, in one or two sentences. Usually empty; always
+empty when it has been arranged in the conversation. Tests of this sport already in the calendar: {ahead}.
+
+The session (with "intervals" when there are any, and "planned"):
+{session}
+
+The recording:
+{recording}
+
+What the athlete said in the check-in after it, as noted:
+{checkin}
+
+The conversation since that day:
+{conversation}"""
+
+TEST_JUDGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "outcome": {"type": "string", "enum": ["cut_short", "complete", "unclear"]},
+        "average": {"type": "string"}, "analysis": {"type": "string"}, "change_request": {"type": "string"},
+    },
+    "required": ["outcome", "average", "analysis", "change_request"],
+    "additionalProperties": False,
+}
+
 ATHLETE_WISHES = """What the athlete asked for, or agreed on with you, for this plan. Plan it like this, with the same days,
 durations and paces, unless it is clearly unsafe (then say why in the report):
 {wishes}"""

@@ -280,6 +280,13 @@ class CoachingMixin:
             log.warning("Reading a threshold test failed", exc_info=True)
             return
         for test in done:
+            if test["state"] == "cut_short":
+                # Talked about in the check-in already; the coaches have the analysis, and it may change what's ahead.
+                if test.get("change"):
+                    self.staff.queue_adapt(f"The threshold test for {test['sport']} on {test['date']} was cut short. "
+                                           f"{test.get('analysis', '')} {test['change']}")
+                    await self.run_adapt(bot)
+                continue
             await self.tell_test(bot, test)
 
     async def tell_test(self, bot, test: dict) -> None:
