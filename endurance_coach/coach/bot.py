@@ -1831,10 +1831,18 @@ class CoachBot(CoachingMixin):
 
             pending = self.store.pending_checkin()
             if pending:
+                await self.follow_calendar()
                 reply, done = await self.staff.handle_checkin(pending["id"], text, pending["state"] == "followup")
                 await self.send(bot, reply + ("\n\n" + self.t("📝 Saved to your training log.") if done else ""))
                 await self.run_consults(bot)
-                await self.run_adapt(bot)
+                change = self.store.get("checkin_change")
+                self.store.delete("checkin_change")
+                if change and self.cfg.coach_plans:
+                    await self.change_sessions(bot, change)
+                else:
+                    await self.run_adapt(bot)
+                    if change:
+                        await self.change_plan(bot, change, None)
                 if done:
                     await self.after_checkin(bot, pending)
                 return
@@ -1845,6 +1853,7 @@ class CoachBot(CoachingMixin):
                     return
                 self.store.delete_last_chat("user")  # staff.chat saves it itself
 
+            await self.follow_calendar()
             result = await self.staff.chat(text, self.today())
             await self.send(bot, result["reply"])
             for p in result.get("saved_progress") or []:
@@ -2378,6 +2387,7 @@ class CoachBot(CoachingMixin):
         if self.is_block(self.store.plan(plan_id)):
             until = plan_window(today)[1] if coming else today + timedelta(days=6 - today.weekday())
         async with self.meeting_lock:
+            await self.staff.follow_calendar(today)
             if self.cfg.coach_plans:
                 await self.send(bot, self.t("🧑‍🤝‍🧑 The head coach is looking back at your week and at whether what's ahead still "
                                             "fits you and your goal."))

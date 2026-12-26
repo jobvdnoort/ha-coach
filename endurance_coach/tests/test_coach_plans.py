@@ -316,7 +316,7 @@ def test_nonsense_from_the_model_changes_nothing(c):
                            change(1, "dance"), change(1, "move", date=day(-3)), change(1, "move", date=day(200)),
                            change(0, "add", name="", date=day(2))]
     run(c.change_sessions(c.bot, "iets"))
-    assert c.iv.cal == before and texts(c)[-1] == "Ik pas het aan." and not last_buttons(c)
+    assert c.iv.cal == before and "er verandert niets in je kalender" in texts(c)[-1] and not last_buttons(c)
     c.staff.llm.changes = None
     run(c.change_sessions(c.bot, "iets"))
     assert c.iv.cal == before

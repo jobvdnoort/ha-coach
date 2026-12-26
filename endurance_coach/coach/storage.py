@@ -405,11 +405,6 @@ class Store:
         return self.db.execute("SELECT * FROM workouts WHERE removed_by IS NOT NULL AND event_id IS NULL AND date>=? "
                                "ORDER BY date, id", (from_day,)).fetchall()
 
-    def forget_events(self, event_ids: list[str]) -> None:
-        """These calendar events are gone (removed by hand in intervals.icu)."""
-        self.db.executemany("UPDATE workouts SET event_id=NULL WHERE event_id=?", [(e,) for e in event_ids])
-        self.db.commit()
-
     def flexible_on(self, day: str, until_at_least: str) -> list[sqlite3.Row]:
         """Calendar workouts scheduled on `day` whose window runs until `until_at_least` or later."""
         return self.db.execute(

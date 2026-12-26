@@ -1683,8 +1683,11 @@ class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
         day_of = {str(e.get("id")): (e.get("start_date_local") or "")[:10] for e in events}
         gone = [r["event_id"] for r in rows if r["event_id"] not in day_of
                 and first.isoformat() <= r["date"] <= last.isoformat()]
-        if gone:
-            self.store.forget_events(gone)
+        if len(gone) > 1 and not events:
+            log.warning("The calendar came back empty; not reading that as %d deleted sessions", len(gone))
+            gone = []
+        for event_id in gone:  # no longer part of the plan either, or the coach keeps talking about it
+            self._set_by_event(event_id, approved=0, review_state="skipped", event_id=None)
         for r in rows:
             moved_to = day_of.get(r["event_id"])
             if moved_to and moved_to != r["date"]:
@@ -2042,6 +2045,7 @@ class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
             task = prompts.CHECKIN_OPENER_TASK.format(
                 language=self.language, session=json.dumps(session, ensure_ascii=False),
                 wellness=json.dumps(wellness, ensure_ascii=False) if wellness else "(none)",
+                schedule=await self.schedule_text(self.today()),
                 conversation=self.transcript(hours=30, limit=20))
             result = await self.llm.json(self.system(), [{"role": "user", "content": task}],
                                          prompts.CHECKIN_OPENER_SCHEMA, effort="low", max_tokens=2000)
@@ -2052,7 +2056,8 @@ class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
             return ""
 
     async def handle_checkin(self, act_id: str, message: str, is_followup: bool) -> tuple[str, bool]:
-        """Returns (reply text, done)."""
+        """Returns (reply text, done). A change to the sessions ahead that the athlete asked for along the way is kept in
+        `checkin_change` for the bot, which carries it out right after the reply."""
         row = self.store.activity(act_id)
         a = await self.activity_with_intervals(act_id)
         session = summarize_activity(a)
@@ -2071,12 +2076,16 @@ class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
             session=json.dumps(session, ensure_ascii=False), earlier=earlier, language=self.language,
             followup_rule="You already asked a follow-up, so this must be empty." if is_followup else "",
             log_rules=prompts.LOG_RULES, conversation=self.transcript(hours=24, limit=16),
+            schedule=await self.schedule_text(self.today()),
+            change_rule=prompts.CHECKIN_CHANGE_NOW if self.coach_plans else prompts.CHECKIN_CHANGE_APPROVE,
         )
         result = await self.llm.json(
             self.system(),
             [{"role": "user", "content": f"{task}\n\nAthlete's message:\n{message}"}],
             prompts.CHECKIN_SCHEMA, effort="low", max_tokens=4000,
         )
+        change = result.pop("change_request", "")
+        self.store.set("checkin_change", change.strip() if isinstance(change, str) else "")
         if is_followup and row["checkin_json"]:
             merged = json.loads(row["checkin_json"])
             for k, v in result.items():
@@ -2262,8 +2271,11 @@ class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
     async def chat(self, message: str, today: date) -> dict:
         """Returns {reply, change_request, profile_note}."""
         pack = await build_pack(self.iv, self.store, today, detail_days=7, trend_days=28)
-        plans = self.store.active_plans(today.isoformat()) or [p for p in [self.store.latest_plan()] if p]
-        plan_txt = "\n\n".join(self.plan_text(p) for p in plans) or "(no plan yet)"
+        plans = self.store.active_plans(today.isoformat())
+        plan_txt = "\n".join([await self.schedule_text(today, detail=True)]
+                             + [f"\nFocus of {p['start_date']}..{p['end_date']}: {p['week_focus']}" for p in plans
+                                if p["status"] == "written"]
+                             + [f"\n{prompts.SCHEDULE_DRAFT}\n{self.plan_text(p)}" for p in plans if p["status"] == "draft"])
         gaps = ""
         try:
             missing = await self.refresh_gaps()  # only asks the AI when the profile changed
@@ -2355,9 +2367,7 @@ class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
         pack = await build_pack(self.iv, self.store, today, detail_days=4, trend_days=14)
         data = {k: pack.get(k) for k in ("today", "weekday", "activities_last_14_days", "wellness_last_14_days",
                                          "already_on_calendar_in_plan_window")}
-        plan = self.store.plan_covering(today.isoformat()) or self.store.latest_plan()
-        plan_txt = "\n".join(f"{self.day_label(w['date'])} {w['name']} {w['duration_min']}min" for w in self.store.plan_sessions(plan)) \
-            if plan else "(no plan)"
+        plan_txt = await self.schedule_text(today, back=2)
         await self._refresh_gaps_quietly()  # the question of this morning doesn't depend on it
         gap, topic, profile_question = "", None, None
         planned = self.store.get("follow_up") if self.follow_up_due(self.now()) else None

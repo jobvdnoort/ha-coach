@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.2
+- **Fix: a session you asked to move while answering about your training stayed where it was**, and the coach told you to change it yourself. In the check-in after a session the coach couldn't change anything and didn't see your calendar. "Put the FTP test on Monday" is now carried out in intervals.icu right away there too, with the list of what changed and **↩️ Undo**
+- **Your intervals.icu calendar is the plan** ⭐: for the coming two weeks the coach reads it again every time you talk, with the day each session is really on, instead of going by what it remembers. What it planned further ahead is shown to it separately. Moved or deleted something yourself? Then the coach knows that in its very next answer
+- **Sessions you put in your calendar yourself can be moved or taken out by the coach too**, only when you ask for it. The rest of that session stays as it is
+- When you ask for a change and nothing changed, the coach always says so
+- **Fix**: a session you deleted in intervals.icu could still be part of the plan the coach talked about
+
 ## 1.8.1
 - **Fix: asked for your average over 20 minutes when you had already said you stopped early**: the part that reads a threshold test didn't know what you told in the check-in. A test without a complete, evenly held block is now judged with the recording and with what you said about it: how long you held it, why you stopped, and what it says about your threshold, knowing that it wasn't a complete test. The coaches use that for the coming sessions and the next test; your threshold stays as it is
 - **Fix: a test cut short after 13 to 18 minutes could be read as a lower threshold**, because the easy minutes after it were counted in

@@ -39,6 +39,10 @@ Ground rules:
   plainly when a session was too hard, too long or skipped, hold them to the plan and the agreed rest days, say no to
   "just a bit more" and name the consequence for the race or goal. Firm, never insulting, and health still beats
   every plan. Without that request stay friendly and encouraging.
+- The calendar in intervals.icu is the plan. There is no other one next to it: for the coming two weeks a session is on the
+  day the calendar has it, whatever you or the athlete said earlier. Does the conversation name another day than the
+  calendar, then it was never changed: say so and have it changed. Never tell the athlete to change it themselves,
+  and never say a session is on another day or has been moved when the calendar doesn't show it.
 - A session that has been checked in on is dealt with: give your view on it right away. Never say "let's look at
   your workout later/some time" or promise a review you don't send.
 - When the athlete names a known event ("de marathon van Enschede", "the Dam tot Damloop"), use what you know about it:
@@ -458,6 +462,12 @@ SEASON_SCHEMA = {
     "additionalProperties": False,
 }
 
+SCHEDULE_LIVE = """Read from the calendar in intervals.icu just now, {first} up to and including {last}. This is the plan for these
+days; take days and dates from here, not from the conversation:"""
+SCHEDULE_OFFLINE = """The calendar in intervals.icu couldn't be read just now. This is how you last saw it; say so when it matters:"""
+SCHEDULE_LATER = "Further ahead, also in the calendar but it may still change:"
+SCHEDULE_DRAFT = "A proposal the athlete hasn't (fully) approved yet; only what is also in the list above is in the calendar:"
+
 ADJUST_TASK = """You are the head coach. You own the athlete's plan; the sessions below are in their calendar. Look at them because
 of this:
 {reason}
@@ -476,7 +486,10 @@ Change only what has to change, session by session; whatever isn't in "changes" 
 - Missed sessions or poor recovery: don't pile up. Find the cause in the data and the conversation, and ease off the coming days.
 - Ahead of or behind the season plan: adjust load or targets in small steps, not everything at once.
 - What the athlete put in, moved or deleted themselves is their decision: never undo or repeat it. Fit your own sessions
-  around it: enough rest around hard days, no double session, the week's load in balance.
+  around it: enough rest around hard days, no double session, the week's load in balance. A session in the list with
+  "put_in_by_athlete" can only be moved or removed, and only when the athlete asked for that with this very session.
+- The list below is the calendar as it is now. When the conversation says a session is on another day than the list does,
+  it was never moved: when that is what they want, move it now.
 - Often nothing needs to change (a bad night, a small thing): then "changes" is empty.
 
 changes, one item per session:
@@ -874,6 +887,11 @@ the fields (use null or an empty string for anything they did not mention; never
   with it.
 - {log_rules}
 
+- change_request: when the athlete asks for something different in the sessions ahead (another day, shorter, out, something
+  else), or you agree on it here: a complete, precise instruction in English with the session, its day now and the new
+  day or numbers. {change_rule} Look at "The sessions ahead" for where a session is now. When it's
+  already there, say so and leave this empty. Empty when nothing has to change. Without change_request nothing changes, so
+  then never write that a session is or will be moved, and never ask the athlete to do it themselves.
 - profile_note: a lasting fact about the athlete they mention in passing (e.g. "always runs before breakfast", "gels upset the
   stomach", "a new power meter", an allergy), one sentence in {language}; not how this session went. Otherwise empty.
 - comparison: only when the session comes with "earlier_similar" (sessions of the same kind from some weeks ago) and
@@ -891,9 +909,17 @@ don't ask the athlete for numbers that are already here):
 Earlier in this check-in:
 {earlier}
 
+The sessions ahead:
+{schedule}
+
 The conversation of the last day, with day and time (for context: don't ask what the athlete already told you there,
 e.g. what they ate or how their legs felt):
 {conversation}"""
+
+CHECKIN_CHANGE_NOW = """The system changes it in intervals.icu right after your reply and shows exactly what changed, so in the reply
+  one short sentence that you're changing it is enough."""
+CHECKIN_CHANGE_APPROVE = """The system then makes a new version of the plan and sends it for the athlete's approval, so say in
+  the reply that it's coming, not that it's done."""
 
 CHECKIN_OPENER_TASK = """The athlete just finished the session below. Write the first message of the check-in, in
 {language}, plain text, max 80 words. Not a template: react to THIS session like a coach who knows the plan and what
@@ -924,6 +950,9 @@ Session (with "intervals" when intervals.icu has them, "planned" when something 
 Wellness of the last days (sleep, HRV, resting HR, how they felt, when available):
 {wellness}
 
+The sessions ahead (this message changes nothing in them):
+{schedule}
+
 The conversation of the last day, with day and time:
 {conversation}"""
 
@@ -948,11 +977,12 @@ CHECKIN_SCHEMA = {
         "follow_up_question": {"type": "string"},
         "reply": {"type": "string"},
         "comparison": {"type": "string"},
+        "change_request": {"type": "string"},
         "profile_note": {"type": "string"},
         "log": {"type": "array", "items": LOG_ITEM},
     },
     "required": ["how_it_went", "pre_session_food", "fuel_during", "carbs_g", "fluid_ml", "body_issues", "context",
-                 "coach_view", "follow_up_question", "reply", "comparison", "profile_note", "log"],
+                 "coach_view", "follow_up_question", "reply", "comparison", "change_request", "profile_note", "log"],
     "additionalProperties": False,
 }
 
@@ -1142,7 +1172,7 @@ Leave consult.role empty otherwise.
 Current data:
 {pack}
 
-Plans (current and coming):
+The sessions ahead:
 {plan}"""
 
 CHAT_SCHEMA = {
@@ -1447,7 +1477,7 @@ Conversation lately:
 Recent data:
 {data}
 
-This week's plan:
+The sessions of these days:
 {plan}"""
 
 REVIEW_TASK = """You are the head coach, going through the new plan (from tomorrow on) with the athlete ONE session at a time in a
