@@ -154,7 +154,9 @@ class CoachingMixin:
             result = {**result, "lines": result["lines"] + ["", failed]}
         if not result["lines"]:
             # Without a real change only an answer to the athlete is worth a message.
-            return (text or self.t("Your plan stays as it is; nothing changes in your calendar.")) if asked else "", []
+            # The athlete asked for one: then it's always said that nothing changed, whatever the coach's words suggest.
+            nothing = self.t("Your plan stays as it is; nothing changes in your calendar.")
+            return "\n\n".join(x for x in (text, f"📅 {nothing}") if x) if asked else "", []
         text = "\n\n".join(x for x in (text, self.t("📅 Changed in your calendar:") + "\n" + "\n".join(result["lines"]),
                                        result.get("note")) if x)
         rows = [[InlineKeyboardButton(self.t("↩️ Undo"), callback_data=f"u:{result['id']}")]] if result["id"] else []
@@ -218,6 +220,15 @@ class CoachingMixin:
         return not (self.staff.intake_active() or self.store.get("first_meeting_pending") or self.chat_lock.locked()
                     or self.meeting_lock.locked() or self.ahead_lock.locked() or self.adapt_lock.locked()
                     or self.look_lock.locked() or self.reviewing())
+
+    async def follow_calendar(self) -> None:
+        """Right before the coach answers: what the athlete moved or deleted in intervals.icu is known to him. Not while
+        sessions are being written, for the same reason as in can_look."""
+        if self.meeting_lock.locked() or self.ahead_lock.locked() or self.adapt_lock.locked() or self.look_lock.locked() \
+                or self.reviewing():
+            return
+        async with self.look_lock:
+            await self.staff.follow_calendar(self.today())
 
     async def look(self) -> tuple[str, list]:
         """What the athlete put, moved or wrote in intervals.icu. Returns what to say about it and the buttons."""

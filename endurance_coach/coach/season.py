@@ -9,7 +9,7 @@ from datetime import date, timedelta
 import httpx
 
 from . import prompts
-from .datapack import SPORT_GROUP, build_pack, pack_json
+from .datapack import SPORT_GROUP, build_pack, coach_event_ids, event_days, pack_json
 
 log = logging.getLogger(__name__)
 
@@ -234,12 +234,15 @@ class SeasonMixin:
         return next((e for e in reversed(self.store.log_entries(("active",)))
                      if e["kind"] == "illness" and self._still_ill(e, self.today())), None)
 
-    async def adjustable(self, today: date, until: date) -> list:
-        """The coach's own sessions in the calendar that can still change: one row per event, not what's done today."""
+    async def adjustable(self, today: date, until: date, asked: bool = False) -> list:
+        """The coach's own sessions in the calendar that can still change: one row per event, not what's done today. When
+        the athlete asks for a change, the sessions they put in themselves can be moved or taken out as well."""
         rows = self.store.db.execute(
             "SELECT * FROM workouts WHERE event_id IS NOT NULL AND date>=? AND date<=? ORDER BY date, id",
             (today.isoformat(), until.isoformat())).fetchall()
         newest = {w["event_id"]: w for w in rows}  # a fixed session can be in several plans, with the same event
+        if asked:
+            newest.update({w["event_id"]: w for w in await self.own_sessions(today, until)})
         done = await self.done_today(today) if any(w["date"] == today.isoformat() for w in newest.values()) else set()
         return [w for w in newest.values()
                 if w["date"] > today.isoformat() or SPORT_GROUP.get(w["sport"], w["sport"]) not in done]
@@ -250,12 +253,13 @@ class SeasonMixin:
         undo it with."""
         until = today + timedelta(days=self.ADJUST_DAYS)
         await self.sync_calendar(today, until)
-        rows = await self.adjustable(today, until)
+        rows = await self.adjustable(today, until, asked)
         try:
             pack = await build_pack(self.iv, self.store, today, detail_days=7, trend_days=28)
             sessions = [{"id": w["id"], "day": self.day_label(w["date"]), "sport": w["sport"], "name": w["name"],
                          "duration_minutes": w["duration_min"], "purpose": w["purpose"], "description": w["description"],
-                         **({"fixed": True} if w["fixed"] else {}), **({"optional": True} if w["optional"] else {})}
+                         **({"fixed": True} if w["fixed"] else {}), **({"optional": True} if w["optional"] else {}),
+                         **({"put_in_by_athlete": True} if self._is_own(w) else {})}
                         for w in rows]
             task = prompts.ADJUST_TASK.format(
                 reason=reason, language=self.language, until=until.isoformat(), syntax=self.syntax(),
@@ -271,7 +275,8 @@ class SeasonMixin:
             log.warning("Adjusting the plan failed; taking out today and tomorrow because of the illness", exc_info=True)
             limit = (today + timedelta(days=1)).isoformat()
             result = {"message": self.t("You're ill, so first rest. I'll look at the days after that later."),
-                      "changes": [{"id": w["id"], "action": "remove"} for w in rows if w["date"] <= limit]}
+                      "changes": [{"id": w["id"], "action": "remove"} for w in rows
+                                  if w["date"] <= limit and not self._is_own(w)]}
         changes, note = await self.safe_changes(result.get("changes"), rows, today, until, asked)
         ops, lines, errors = await self._apply_changes(changes, rows, today, until)
         adjustment_id = 0
@@ -297,13 +302,14 @@ class SeasonMixin:
                 continue
             try:
                 if action == "remove":
-                    await self._take_off(w)
+                    await (self._take_off_own(w) if self._is_own(w) else self._take_off(w))
                     line = f"❌ {self._session_line(w)}"
                 elif action in ("move", "change"):
-                    new = self._merged(c, w, today, until, move_only=action == "move")
+                    # A session of the athlete's own only gets another day; what's in it is theirs.
+                    new = self._merged(c, w, today, until, move_only=action == "move" or self._is_own(w))
                     if not new:
                         continue
-                    await self._change_session(w, new)
+                    await (self._move_own(w, new["date"]) if self._is_own(w) else self._change_session(w, new))
                     line = self._change_line(w, new)
                 elif action == "add":
                     w = await self._add_session(c, today, until)
@@ -334,11 +340,20 @@ class SeasonMixin:
 
     def _merged(self, c: dict, w, today: date, until: date, move_only: bool) -> dict | None:
         """The session as it becomes; empty fields stay as they were. None when nothing (usable) changes."""
+        if move_only:
+            try:
+                day = date.fromisoformat(str(c.get("date") or "").strip()[:10])
+            except ValueError:
+                return None
+            if not today <= day <= until or day.isoformat() == w["date"]:
+                return None
+            return {"date": day.isoformat(),
+                    **{k: w[k] for k in ("sport", "name", "duration_min", "purpose", "description")}}
         full = {"date": c.get("date") or w["date"], "flexible_until": "", "optional": w["optional"],
                 "optional_condition": w["condition"] or ""}
         for key, col in (("sport", "sport"), ("name", "name"), ("duration_minutes", "duration_min"),
                          ("purpose", "purpose"), ("description", "description")):
-            full[key] = w[col] if move_only or c.get(key) in (None, "", 0) else c[key]
+            full[key] = w[col] if c.get(key) in (None, "", 0) else c[key]
         ok = self._clean_workouts([full], today, until)
         if not ok:
             return None
@@ -374,6 +389,52 @@ class SeasonMixin:
             # Changed for once, so it no longer follows the fixed session (which would put the old content back).
             self._set_by_event(w["event_id"], fixed=0, **new)
 
+    # --- sessions the athlete put in the calendar: moved or taken out only when they ask for it ---
+    OWN_FIELDS = ("category", "start_date_local", "end_date_local", "type", "name", "description", "moving_time",
+                  "distance", "color", "indoor", "target")
+
+    OWN_IDS = 1_000_000  # numbers for the model that never meet those of the coach's sessions
+
+    @staticmethod
+    def _is_own(w) -> bool:
+        return isinstance(w, dict) and bool(w.get("own"))
+
+    async def own_sessions(self, today: date, until: date) -> list[dict]:
+        """The athlete's own workouts in the calendar, shaped like the coach's sessions. They aren't in the coach's
+        records and don't get there either, so a new plan never replaces them."""
+        mine, out = coach_event_ids(self.store), []
+        try:
+            events = await self.iv.events(today.isoformat(), until.isoformat())
+        except Exception:
+            log.warning("Could not read the athlete's own sessions", exc_info=True)
+            return []
+        for e in events:
+            eid = str(e.get("id"))
+            if e.get("category") != "WORKOUT" or eid in mine:
+                continue
+            out.append({"id": self.OWN_IDS + len(out), "event_id": eid, "own": True, "date": event_days(e)[0],
+                        "sport": e.get("type") or "", "name": e.get("name") or "", "duration_min": round((e.get("moving_time") or 0) / 60),
+                        "purpose": "", "description": e.get("description") or "", "fixed": 0, "optional": 0,
+                        "condition": None, "flex_until": None,
+                        "event": {k: e[k] for k in self.OWN_FIELDS if e.get(k) is not None}})
+        return out
+
+    async def _move_own(self, w: dict, day: str) -> None:
+        start = f"{day}T{w['event']['start_date_local'][11:] or '00:00:00'}"  # the time of day stays
+        await self.iv.update_event(w["event_id"], {"start_date_local": start})
+        self.own_seen(w["event_id"], {**w["event"], "start_date_local": start, "end_date_local": ""})
+
+    async def _take_off_own(self, w: dict) -> None:
+        await self._delete_event(w["event_id"])
+        self.own_seen(w["event_id"], None)
+
+    async def _own_back(self, before: dict, op: str) -> None:
+        if op == "remove":
+            ev = await self.iv.create_event(before["event"])
+            self.own_seen(str(ev.get("id", "")), before["event"])
+        else:
+            await self._move_own(before, before["date"])
+
     async def _add_session(self, c: dict, today: date, until: date):
         ok = self._clean_workouts([{**c, "optional": False, "flexible_until": ""}], today, until)
         plan = self.store.plan_covering(ok[0]["date"]) or self.store.latest_plan() if ok else None
@@ -403,6 +464,17 @@ class SeasonMixin:
         n, errors, left = 0, [], []
         for op in reversed(a["ops"]):
             before = op["before"]
+            if self._is_own(before):
+                if before["date"] < today.isoformat():
+                    continue
+                try:
+                    await self._own_back(before, op["op"])
+                    n += 1
+                except Exception as e:
+                    log.exception("Undoing an adjustment failed")
+                    errors.append(f"{before['date']} {before['name']}: {e}")
+                    left.append(op)
+                continue
             now = self.store.workout(before["id"])
             if not now or before["date"] < today.isoformat():
                 continue

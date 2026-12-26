@@ -659,7 +659,7 @@ class GuardMixin:
             if c.get("action") == "remove" and w:
                 after.pop(w["id"], None)
             elif c.get("action") in ("move", "change") and w and w["id"] in after:
-                new = self._merged(c, w, today, until, move_only=c["action"] == "move")
+                new = self._merged(c, w, today, until, move_only=c["action"] == "move" or self._is_own(w))
                 if new:
                     after[w["id"]] = {**self._as_session({**dict(w), **new}), "_change": n}
             elif c.get("action") == "add":
@@ -686,5 +686,7 @@ class GuardMixin:
         return out, self.safety_note(guard, found, sessions, fixed)
 
     def _event_of(self, s: dict) -> str | None:
+        if s.get("_event"):  # a session of the athlete's own
+            return s["_event"]
         row = self.store.workout(s["_id"]) if s.get("_id") else None
         return row["event_id"] if row else None

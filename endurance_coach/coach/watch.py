@@ -46,7 +46,7 @@ class WatchMixin:
                 continue
             start, end = event_days(e)
             category = str(e.get("category") or "")
-            facts = [category, start, end, e.get("name") or "", e.get("description") or "", e.get("type") or ""]
+            facts = self._facts(e)
             now[eid] = facts
             if known.get(eid) == facts:
                 continue
@@ -88,6 +88,74 @@ class WatchMixin:
             self.queue_adapt("\n".join(signals))
         await self._read_texts(today, out)
         return out
+
+    @staticmethod
+    def _facts(e: dict) -> list[str]:
+        """What is remembered of an item of the athlete, to see whether they changed it."""
+        return [str(e.get("category") or ""), *event_days(e), e.get("name") or "", e.get("description") or "", e.get("type") or ""]
+
+    def own_seen(self, event_id: str, event: dict | None) -> None:
+        """The coach moved or took out a session of the athlete's own because they asked: not news at the next look."""
+        known = self.store.get("seen_events")
+        if known is None:
+            return
+        known.pop(event_id, None)
+        if event:
+            known[event_id] = self._facts(event)
+        self.store.set("seen_events", known)
+
+    # --- the calendar is the plan ----------------------------------------------------------
+    LEAD_DAYS = 14  # for these days the calendar in intervals.icu is what counts, read again for every conversation
+
+    async def follow_calendar(self, today: date) -> None:
+        """Brings what the coach remembers of his sessions in line with intervals.icu before he talks about them. A session
+        the athlete moved or deleted is followed at once, and the days around it are looked at after the message."""
+        try:
+            events = await self.iv.events((today - timedelta(days=self.WATCH_BACK)).isoformat(),
+                                          (today + timedelta(days=self.WATCH_AHEAD)).isoformat())
+        except Exception:
+            log.warning("Could not read the calendar before answering", exc_info=True)
+            return
+        signals: list[str] = []
+        await self._own_sessions({str(e["id"]): e for e in events if e.get("id") is not None}, today, signals)
+        if signals:
+            self.queue_adapt("\n".join(signals))
+
+    async def schedule_text(self, today: date, back: int = 0, detail: bool = False) -> str:
+        """The sessions ahead for the coach. The coming two weeks come from intervals.icu itself, never from what the coach
+        remembers; after that what he planned further ahead. `back`: also this many days before today."""
+        first, last = (today - timedelta(days=back)).isoformat(), (today + timedelta(days=self.LEAD_DAYS)).isoformat()
+
+        def line(day, sport, name, minutes, text, tag=""):
+            steps = " | ".join(x.strip() for x in (text or "").split("\n") if x.strip())[:800] if detail else ""
+            return " ".join(x for x in ("-", self.day_label(day), sport, name, f"{minutes} min" if minutes else "", tag) if x) \
+                + (f": {steps}" if steps else "")
+        rows = self.store.db.execute("SELECT * FROM workouts WHERE event_id IS NOT NULL AND date>=? ORDER BY date, id",
+                                     (first,)).fetchall()
+        mine = {w["event_id"]: w for w in rows}  # a fixed session can be in several plans, with the same event
+        remembered = lambda ws: [line(w["date"], w["sport"], w["name"], w["duration_min"], w["description"],  # noqa: E731
+                                      "(fixed)" if w["fixed"] else "") for w in ws]
+        try:
+            coach, near = coach_event_ids(self.store), []
+            for e in sorted(await self.iv.events(first, last), key=lambda e: str(e.get("start_date_local") or "")):
+                category, (start, end) = str(e.get("category") or ""), event_days(e)
+                if category != "WORKOUT" and not category.startswith("RACE") and category not in self.AWAY:
+                    continue
+                w = mine.get(str(e.get("id")))
+                tags = [category.lower() if category != "WORKOUT" else "", f"up to and including {end}" if end > start else "",
+                        "fixed" if w and w["fixed"] else "", "" if str(e.get("id")) in coach else "put in by the athlete"]
+                tag = ", ".join(x for x in tags if x)
+                near.append(line(start, e.get("type") or "", e.get("name") or "", round((e.get("moving_time") or 0) / 60),
+                                 e.get("description"), f"({tag})" if tag else ""))
+            head = prompts.SCHEDULE_LIVE.format(first=self.day_label(first), last=self.day_label(last))
+        except Exception:
+            log.warning("Could not read the calendar for the sessions ahead", exc_info=True)
+            near, head = remembered(w for w in mine.values() if w["date"] <= last), prompts.SCHEDULE_OFFLINE
+        text = head + "\n" + ("\n".join(near) or "(no sessions)")
+        later = remembered(w for w in mine.values() if w["date"] > last)
+        if later:
+            text += "\n\n" + prompts.SCHEDULE_LATER + "\n" + "\n".join(later)
+        return text
 
     def _coach_wrote(self, e: dict) -> bool:
         """Something of the coach whose number isn't stored (yet): recognised by its mark, or by day and name."""
