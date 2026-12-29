@@ -12,7 +12,7 @@ from . import prompts, roles
 from .datapack import (NOTE_MARKER, GOAL_METRICS, SPORT_GROUP, build_pack, metrics_snapshot, history_overview, pack_json, pace_str,
                        summarize_activity, summarize_wellness, weekly_totals)
 from .intervals import Intervals
-from .llm import CACHE_SPLIT, LLM, LLMError
+from .llm import CACHE_SPLIT, INCOMPLETE, LLM, LLMError
 from .fitness import FitnessMixin
 from .guard import GuardMixin, match_duration, monday
 from .profile import OLDER, ProfileMixin
@@ -2076,13 +2076,13 @@ class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
             session=json.dumps(session, ensure_ascii=False), earlier=earlier, language=self.language,
             followup_rule="You already asked a follow-up, so this must be empty." if is_followup else "",
             log_rules=prompts.LOG_RULES, conversation=self.transcript(hours=24, limit=16),
-            schedule=await self.schedule_text(self.today()),
+            schedule=await self.schedule_text(self.today()) + await self.missed_text(self.today()),
             change_rule=prompts.CHECKIN_CHANGE_NOW if self.coach_plans else prompts.CHECKIN_CHANGE_APPROVE,
         )
-        result = await self.llm.json(
+        result = await self._with_reply(
             self.system(),
             [{"role": "user", "content": f"{task}\n\nAthlete's message:\n{message}"}],
-            prompts.CHECKIN_SCHEMA, effort="low", max_tokens=4000,
+            prompts.CHECKIN_SCHEMA, effort="low", max_tokens=8000,
         )
         change = result.pop("change_request", "")
         self.store.set("checkin_change", change.strip() if isinstance(change, str) else "")
@@ -2268,11 +2268,21 @@ class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
         return self.store_team_proposal(result)
 
     # --- chat & profile ----------------------------------------------------------
+    async def _with_reply(self, system: str, messages: list[dict], schema: dict, **kw) -> dict:
+        """An answer that has something to say to the athlete. Not every provider holds to the schema: without a reply it's
+        asked once more, before the athlete gets an error."""
+        for attempt in (1, 2):
+            result = await self.llm.json(system, messages, schema, **kw)
+            if isinstance(result.get("reply"), str) and result["reply"].strip():
+                return result
+            log.warning("The answer had no reply in it (attempt %s; fields: %s)", attempt, ", ".join(map(str, result)))
+        raise LLMError(INCOMPLETE)
+
     async def chat(self, message: str, today: date) -> dict:
         """Returns {reply, change_request, profile_note}."""
         pack = await build_pack(self.iv, self.store, today, detail_days=7, trend_days=28)
         plans = self.store.active_plans(today.isoformat())
-        plan_txt = "\n".join([await self.schedule_text(today, detail=True)]
+        plan_txt = "\n".join([await self.schedule_text(today, detail=True) + await self.missed_text(today)]
                              + [f"\nFocus of {p['start_date']}..{p['end_date']}: {p['week_focus']}" for p in plans
                                 if p["status"] == "written"]
                              + [f"\n{prompts.SCHEDULE_DRAFT}\n{self.plan_text(p)}" for p in plans if p["status"] == "draft"])
@@ -2309,9 +2319,9 @@ class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
             system += "\n\n" + prompts.CHAT_COACH_PLANS
         stamp = self._when(self.now().timestamp())
         messages = self._conversation(self.dated_chat() + [{"role": "user", "content": f"[{stamp}] {message}"}])
-        result = await self.llm.json(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=4000)
+        result = await self._with_reply(system, messages, prompts.CHAT_SCHEMA, effort="medium", max_tokens=8000)
         # Not every provider holds to the schema strictly: fill in what's missing so nothing below trips over it.
-        for key, default in (("reply", ""), ("change_request", ""), ("plan_start", ""), ("plan_end", ""),
+        for key, default in (("change_request", ""), ("plan_start", ""), ("plan_end", ""),
                              ("fixed_change", ""), ("team_note", ""),
                              ("profile_note", ""), ("diary_note", ""), ("new_goal", ""), ("asked_about", "")):
             if not isinstance(result.get(key), str):
@@ -2323,7 +2333,7 @@ class Staff(SeasonMixin, WatchMixin, GuardMixin, FitnessMixin, ProfileMixin):
             result["consult"] = {}
         result["reply"] = re.sub(r"^\s*\[\w{2,3} \d\d-\d\d \d\d:\d\d\]\s*", "", result["reply"])
         if not result["reply"].strip():
-            raise LLMError("The coach returned an incomplete answer, please try again.")
+            raise LLMError(INCOMPLETE)
         self.store.add_chat("user", message)
         self.store.add_chat("assistant", result["reply"])
         self.add_team_note(result.get("team_note", ""), today)

@@ -90,6 +90,7 @@ def test_nothing_changed_is_always_said(c):
     c.staff.llm.message, c.staff.llm.changes = "Ik heb de test verplaatst.", []
     run(c.change_sessions(c.bot, "Move the test"))
     assert "er verandert niets in je kalender" in texts(c)[-1]
+    assert "Ik heb de test verplaatst" not in "\n".join(texts(c))  # never next to a claim that it was done
 
 
 def test_the_chat_sees_the_calendar_and_not_its_memory(c):

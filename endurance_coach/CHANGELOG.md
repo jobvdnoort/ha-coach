@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.3
+- **Fix: "I didn't run yesterday, I want to run today" moved nothing**, while the coach said it did. The coach could only change sessions from today on, so a missed one was out of reach. A session you missed in the last seven days can now be moved to today or later, only when you ask for it, with **↩️ Undo**
+- **The coach no longer says something was moved when it wasn't**: when a change comes to nothing it's tried once more by itself. If it still doesn't work, or there's a reason not to do it, you get that instead of "done"
+- **No more telling the same thing twice**: after the coach's reply you only see what really changed in your calendar, and why when it's different from what you asked
+- **Fix: "The coach returned an incomplete answer, please try again"**: an unreadable or cut-off answer from the AI is now asked again automatically, with more room. If you do still get this message, it's in your own language
+
 ## 1.8.2
 - **Fix: a session you asked to move while answering about your training stayed where it was**, and the coach told you to change it yourself. In the check-in after a session the coach couldn't change anything and didn't see your calendar. "Put the FTP test on Monday" is now carried out in intervals.icu right away there too, with the list of what changed and **↩️ Undo**
 - **Your intervals.icu calendar is the plan** ⭐: for the coming two weeks the coach reads it again every time you talk, with the day each session is really on, instead of going by what it remembers. What it planned further ahead is shown to it separately. Moved or deleted something yourself? Then the coach knows that in its very next answer

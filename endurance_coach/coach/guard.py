@@ -651,14 +651,16 @@ class GuardMixin:
         ids = {w["event_id"] for w in rows}
         around = [s for s in await self._around(today, until, set())
                   if s.get("_id") not in by_id and self._event_of(s) not in ids]
-        before = around + [self._as_session(w, locked=False) for w in rows]
-        after = {w["id"]: self._as_session(w, locked=True) for w in rows}
+        ahead = [w for w in rows if w["date"] >= today.isoformat()]  # a missed session counts only once it's caught up
+        missed = {w["id"] for w in rows} - {w["id"] for w in ahead}
+        before = around + [self._as_session(w, locked=False) for w in ahead]
+        after = {w["id"]: self._as_session(w, locked=True) for w in ahead}
         added = []
         for n, c in enumerate(changes):
             w = by_id.get(self._entry_id(c.get("id")))
             if c.get("action") == "remove" and w:
                 after.pop(w["id"], None)
-            elif c.get("action") in ("move", "change") and w and w["id"] in after:
+            elif c.get("action") in ("move", "change") and w and (w["id"] in after or w["id"] in missed):
                 new = self._merged(c, w, today, until, move_only=c["action"] == "move" or self._is_own(w))
                 if new:
                     after[w["id"]] = {**self._as_session({**dict(w), **new}), "_change": n}

@@ -26,12 +26,15 @@ def system_blocks(system: str) -> list[dict]:
         [{"type": "text", "text": p} for p in parts[2:]]
 
 
+INCOMPLETE = "The coach returned an incomplete answer, please try again."
+
+
 class LLMError(RuntimeError):
     pass
 
 
 class _Transient(LLMError):
-    """A failure that's worth one more try: an empty answer, a server error or a timeout."""
+    """A failure that's worth one more try: an empty or unreadable answer, a server error or a timeout."""
 
     def __init__(self, message: str, cut: bool = False):
         super().__init__(message)
@@ -39,6 +42,8 @@ class _Transient(LLMError):
 
 
 class LLM:
+    MAX_ROOM = 21000  # above this the SDK only accepts streaming requests
+
     def __init__(self, api_key: str, model: str):
         self.client = anthropic.AsyncAnthropic(api_key=api_key)
         self.model = model
@@ -87,11 +92,17 @@ class LLM:
 
     async def json(self, system: str, messages: list[dict], schema: dict, effort: str = "medium",
                    max_tokens: int = 16000) -> dict:
-        resp = await self._create(system, messages, effort, max_tokens, {"type": "json_schema", "schema": schema})
-        try:
-            return _as_object(json.loads(self._text(resp)))
-        except json.JSONDecodeError as e:
-            raise LLMError("The coach returned an incomplete answer, please try again.") from e
+        for attempt in (1, 2):
+            resp = await self._create(system, messages, effort, max_tokens, {"type": "json_schema", "schema": schema})
+            try:
+                return parse_object(self._text(resp))
+            except LLMError as e:
+                cut = resp.stop_reason == "max_tokens"
+                log.warning("Unreadable answer (stop reason %s, attempt %s): %s", resp.stop_reason, attempt, e.__cause__ or e)
+                if attempt == 2:
+                    raise
+                if cut:  # thinking counts towards the limit too
+                    max_tokens = max(max_tokens, min(max_tokens * 2 + 4000, self.MAX_ROOM))
 
 
 class OpenAICompatibleLLM:
@@ -113,7 +124,8 @@ class OpenAICompatibleLLM:
 
     async def _complete(self, system: str, messages: list[dict], effort: str, max_tokens: int,
                         response_format: dict | None = None) -> str:
-        # Mistral in particular now and then answers with nothing or a passing server error: try once more.
+        # Mistral in particular now and then answers with nothing, with half a JSON object or with a passing server
+        # error: try once more.
         for attempt in (1, 2):
             try:
                 return await self._complete_once(system, messages, effort, max_tokens, response_format)
@@ -168,6 +180,13 @@ class OpenAICompatibleLLM:
         if not content:
             raise _Transient(f"{self.name} returned an empty answer, please try again.",
                              cut=choice.get("finish_reason") == "length")
+        if response_format:
+            try:
+                parse_object(content)
+            except LLMError as e:
+                log.warning("Unreadable answer (finish reason %s, %s characters): %s", choice.get("finish_reason"),
+                            len(content), e.__cause__ or e)
+                raise _Transient(INCOMPLETE, cut=choice.get("finish_reason") == "length") from e
         return content.strip()
 
     async def text(self, system: str, messages: list[dict], effort: str = "medium", max_tokens: int = 8000) -> str:
@@ -179,18 +198,31 @@ class OpenAICompatibleLLM:
         try:
             text = await self._complete(system, messages, effort, max_tokens, fmt)
         except LLMError as e:
-            if "API error 400" not in str(e) and "empty answer" not in str(e):
+            if "API error 400" not in str(e) and "empty answer" not in str(e) and str(e) != INCOMPLETE:
                 raise
-            # Some models don't accept every schema keyword, or now and then answer a schema with nothing:
-            # ask for plain JSON with the schema in the prompt.
+            # Some models don't accept every schema keyword, or now and then answer a schema with nothing or with
+            # something unreadable: ask for plain JSON with the schema in the prompt.
             log.warning("Structured output failed (%s); asking for plain JSON instead", e)
             hint = ("\n\nAnswer with only a JSON object that matches this JSON schema, no other text:\n"
                     + json.dumps(schema))
             text = await self._complete(system + hint, messages, effort, max_tokens, {"type": "json_object"})
-        try:
-            return _as_object(json.loads(_strip_fence(text)))
-        except json.JSONDecodeError as e:
-            raise LLMError("The coach returned an incomplete answer, please try again.") from e
+        return parse_object(text)
+
+
+def parse_object(text: str) -> dict:
+    """The JSON object in an answer. Small slips are forgiven: a real line break inside a text, words around the object.
+    Anything else is an LLMError, without the text itself (it's about the athlete, and this ends up in the log)."""
+    text = _strip_fence(text)
+    try:
+        return _as_object(json.loads(text, strict=False))
+    except json.JSONDecodeError as e:
+        start = text.find("{")
+        if start >= 0:
+            try:
+                return _as_object(json.JSONDecoder(strict=False).raw_decode(text, start)[0])
+            except json.JSONDecodeError:
+                pass
+        raise LLMError(INCOMPLETE) from e
 
 
 def _as_object(value) -> dict:
@@ -199,7 +231,7 @@ def _as_object(value) -> dict:
     if isinstance(value, list) and value and isinstance(value[0], dict):
         value = value[0]
     if not isinstance(value, dict):
-        raise LLMError("The coach returned an incomplete answer, please try again.")
+        raise LLMError(INCOMPLETE)
     return value
 
 

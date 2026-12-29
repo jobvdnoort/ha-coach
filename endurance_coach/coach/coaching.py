@@ -153,10 +153,14 @@ class CoachingMixin:
                 return failed, []
             result = {**result, "lines": result["lines"] + ["", failed]}
         if not result["lines"]:
-            # Without a real change only an answer to the athlete is worth a message.
-            # The athlete asked for one: then it's always said that nothing changed, whatever the coach's words suggest.
-            nothing = self.t("Your plan stays as it is; nothing changes in your calendar.")
-            return "\n\n".join(x for x in (text, f"📅 {nothing}") if x) if asked else "", []
+            # Without a real change only an answer to the athlete is worth a message. The coach's words for a change
+            # ("I've moved it") are left out then: only the reason why nothing changed, or that it didn't work.
+            if not asked:
+                return "", []
+            if not result.get("why"):
+                return self.t("⚠️ I couldn't get this done after all: nothing changes in your calendar. Tell me once more which "
+                              "session it's about and which day you want it on."), []
+            return f"{result['why']}\n\n📅 " + self.t("Your plan stays as it is; nothing changes in your calendar."), []
         text = "\n\n".join(x for x in (text, self.t("📅 Changed in your calendar:") + "\n" + "\n".join(result["lines"]),
                                        result.get("note")) if x)
         rows = [[InlineKeyboardButton(self.t("↩️ Undo"), callback_data=f"u:{result['id']}")]] if result["id"] else []
@@ -192,7 +196,7 @@ class CoachingMixin:
             log.exception("Adjusting the plan failed")
             if asked:
                 await self.tell(bot, self.t("⚠️ Changing your plan didn't work: {e}\nNothing changed in your calendar. Ask me "
-                                            "again in a moment.", e=e))
+                                            "again in a moment.", e=self.t(str(e))))
             return
         if text:
             await self.tell(bot, text, InlineKeyboardMarkup(rows) if rows else None)
