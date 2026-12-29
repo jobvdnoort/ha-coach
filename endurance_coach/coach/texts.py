@@ -350,6 +350,11 @@ NL = {
     "(photo or video)": "(foto of video)",
     "📌 Fixed every {day}: {name} · {min} min": "📌 Vast elke {day}: {name} · {min} min",
     "Updated in your calendar: {n}×.": "Bijgewerkt in je kalender: {n}×.",
+    "The coach returned an incomplete answer, please try again.":
+        "De coach gaf een onvolledig antwoord, probeer het nog eens.",
+    "⚠️ I couldn't get this done after all: nothing changes in your calendar. Tell me once more which session it's about and which day you want it on.":
+        "⚠️ Dit is me toch niet gelukt: er verandert niets in je kalender. Zeg nog eens om welke training het gaat en op welke "
+        "dag je die wilt.",
     "Your plan stays as it is; nothing changes in your calendar.":
         "Je plan blijft zoals het is; er verandert niets in je kalender.",
     "Your plan is in your calendar; there's nothing new to approve.":

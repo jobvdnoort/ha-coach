@@ -8,6 +8,13 @@ import pytest
 
 from coach.llm import LLM, LLMError, OpenAICompatibleLLM, make_llm
 
+@pytest.fixture
+def no_wait(monkeypatch):
+    async def at_once(seconds):
+        pass
+    monkeypatch.setattr("coach.llm.asyncio.sleep", at_once)
+
+
 SCHEMA = {"type": "object", "properties": {"reply": {"type": "string"}}, "required": ["reply"]}
 
 
@@ -120,7 +127,56 @@ def test_answer_wrapped_in_a_list_is_unwrapped():
     assert asyncio.run(llm.json("sys", [{"role": "user", "content": "x"}], SCHEMA)) == {"reply": "hoi"}
 
 
-def test_answer_that_is_no_object_is_a_clear_error():
+def test_answer_that_is_no_object_is_a_clear_error(no_wait):
     llm = fake("mistral", lambda r: answer('["hoi"]'))
     with pytest.raises(LLMError, match="incomplete answer"):
         asyncio.run(llm.json("sys", [{"role": "user", "content": "x"}], SCHEMA))
+
+
+HALF = '{"reply": "Lekker gelopen, en nu'
+
+
+def test_half_an_answer_is_asked_again_with_more_room(no_wait):
+    """This reached the athlete as 'The coach returned an incomplete answer' the first time it happened."""
+    limits = []
+
+    def handler(request):
+        limits.append(json.loads(request.content)["max_tokens"])
+        return answer(HALF, "length") if len(limits) == 1 else answer('{"reply": "hoi"}')
+    assert asyncio.run(fake("mistral", handler).json("sys", [{"role": "user", "content": "x"}], SCHEMA, max_tokens=1000)) \
+        == {"reply": "hoi"}
+    assert limits == [17000, 34000]
+
+
+def test_an_unreadable_answer_falls_back_to_plain_json(no_wait, caplog):
+    formats = []
+
+    def handler(request):
+        formats.append(json.loads(request.content)["response_format"]["type"])
+        return answer(HALF) if formats[-1] == "json_schema" else answer('{"reply": "hoi"}')
+    assert asyncio.run(fake("mistral", handler).json("sys", [{"role": "user", "content": "x"}], SCHEMA)) == {"reply": "hoi"}
+    assert formats == ["json_schema", "json_schema", "json_object"]
+    assert "Unreadable answer" in caplog.text and "Lekker" not in caplog.text  # what was said stays out of the log
+
+
+@pytest.mark.parametrize("text", ['{"reply": "een\ntwee"}', 'Here it is:\n{"reply": "een\\ntwee"}\nDone.',
+                                  '```json\n{"reply": "een\\ntwee"}\n```'])
+def test_small_slips_in_the_json_are_forgiven(text):
+    calls = []
+    llm = fake("mistral", lambda r: calls.append(1) or answer(text))
+    assert asyncio.run(llm.json("sys", [{"role": "user", "content": "x"}], SCHEMA)) == {"reply": "een\ntwee"} and len(calls) == 1
+
+
+def test_claude_gets_a_second_try_too():
+    from types import SimpleNamespace as NS
+    llm, rooms = LLM("key", "claude-haiku-5-5"), []
+
+    async def create(system, messages, effort, max_tokens, output_format=None):
+        rooms.append(max_tokens)
+        text, stop = (HALF, "max_tokens") if len(rooms) == 1 else ('{"reply": "hoi"}', "end_turn")
+        return NS(content=[NS(type="text", text=text)], stop_reason=stop)
+    llm._create = create
+    assert asyncio.run(llm.json("sys", [], SCHEMA, max_tokens=8000)) == {"reply": "hoi"} and rooms == [8000, 20000]
+    rooms.clear()
+    asyncio.run(llm.json("sys", [], SCHEMA, max_tokens=20000))
+    assert rooms == [20000, LLM.MAX_ROOM]

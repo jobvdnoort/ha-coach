@@ -214,6 +214,7 @@ class SeasonMixin:
     ADJUST_DAYS = 35
     ADAPT_KINDS = ("illness", "injury", "availability")
     ADAPT_TRIES = 3
+    MISSED_BACK = 7  # a session that wasn't done can be caught up for this many days
 
     def queue_adapt(self, reason: str, asked: bool = False) -> None:
         """Something that may change the sessions ahead; looked at right after the current message. `asked`: the athlete
@@ -234,9 +235,49 @@ class SeasonMixin:
         return next((e for e in reversed(self.store.log_entries(("active",)))
                      if e["kind"] == "illness" and self._still_ill(e, self.today())), None)
 
+    async def missed_sessions(self, today: date) -> list:
+        """Sessions of the last days without an activity: still in the calendar on their old day. The athlete can ask to
+        catch one up."""
+        first, last = today - timedelta(days=self.MISSED_BACK), today - timedelta(days=1)
+        rows = self.store.db.execute(
+            "SELECT * FROM workouts WHERE event_id IS NOT NULL AND date>=? AND date<=? AND COALESCE(missed_asked, 0)<>2 "
+            "ORDER BY date, id", (first.isoformat(), last.isoformat())).fetchall()  # 2: came in later after all
+        sessions = list({w["event_id"]: w for w in rows}.values()) + await self.own_sessions(first, last, self.OWN_MISSED)
+        if not sessions:
+            return []
+        try:
+            acts = await self.iv.activities(first.isoformat(), last.isoformat())
+        except Exception:
+            log.warning("Could not read which sessions were missed", exc_info=True)
+            return []
+        paired = {str(a["paired_event_id"]) for a in acts if a.get("paired_event_id")}
+        sessions = [w for w in sessions if w["event_id"] not in paired]
+        slot = lambda day, sport: (day, SPORT_GROUP.get(sport or "", sport))  # noqa: E731
+        known = {w["event_id"] for w in sessions}
+        done: dict[tuple, int] = {}
+        for a in acts:
+            if not a.get("paired_event_id") or str(a["paired_event_id"]) in known:
+                key = slot((a.get("start_date_local") or "")[:10], a.get("type"))
+                done[key] = done.get(key, 0) + 1
+        out = []
+        for w in sessions:
+            key = slot(w["date"], w["sport"])
+            if done.get(key, 0) > 0:
+                done[key] -= 1
+            else:
+                out.append(w)
+        return sorted(out, key=lambda w: w["date"])
+
+    async def missed_text(self, today: date) -> str:
+        """The sessions that weren't done, for the conversation; empty when there are none."""
+        rows = await self.missed_sessions(today)
+        return "\n\n" + prompts.SCHEDULE_MISSED + "\n" + "\n".join(
+            f"- {self.day_label(w['date'])} {w['sport']} {w['name']} {w['duration_min']} min" for w in rows) if rows else ""
+
     async def adjustable(self, today: date, until: date, asked: bool = False) -> list:
         """The coach's own sessions in the calendar that can still change: one row per event, not what's done today. When
-        the athlete asks for a change, the sessions they put in themselves can be moved or taken out as well."""
+        the athlete asks for a change, the sessions they put in themselves can be moved or taken out as well, and a session
+        they missed can be caught up."""
         rows = self.store.db.execute(
             "SELECT * FROM workouts WHERE event_id IS NOT NULL AND date>=? AND date<=? ORDER BY date, id",
             (today.isoformat(), until.isoformat())).fetchall()
@@ -244,41 +285,61 @@ class SeasonMixin:
         if asked:
             newest.update({w["event_id"]: w for w in await self.own_sessions(today, until)})
         done = await self.done_today(today) if any(w["date"] == today.isoformat() for w in newest.values()) else set()
-        return [w for w in newest.values()
-                if w["date"] > today.isoformat() or SPORT_GROUP.get(w["sport"], w["sport"]) not in done]
+        missed = await self.missed_sessions(today) if asked else []
+        return missed + [w for w in newest.values()
+                         if w["date"] > today.isoformat() or SPORT_GROUP.get(w["sport"], w["sport"]) not in done]
 
     async def adapt(self, today: date, reason: str, asked: bool = False) -> dict:
         """Looks at the sessions ahead because of `reason` and changes only what has to change, directly in the calendar.
-        Returns {message, lines, errors, id}: the coach's words, what really changed, what failed, and the number to
-        undo it with."""
-        until = today + timedelta(days=self.ADJUST_DAYS)
-        await self.sync_calendar(today, until)
+        Returns {message, lines, errors, id, why}: the coach's words, what really changed, what failed, the number to
+        undo it with, and why nothing changed when the athlete did ask."""
+        until, iso = today + timedelta(days=self.ADJUST_DAYS), today.isoformat()
+        await self.sync_calendar(today - timedelta(days=self.MISSED_BACK) if asked else today, until)
         rows = await self.adjustable(today, until, asked)
+        messages = []
         try:
             pack = await build_pack(self.iv, self.store, today, detail_days=7, trend_days=28)
             sessions = [{"id": w["id"], "day": self.day_label(w["date"]), "sport": w["sport"], "name": w["name"],
                          "duration_minutes": w["duration_min"], "purpose": w["purpose"], "description": w["description"],
                          **({"fixed": True} if w["fixed"] else {}), **({"optional": True} if w["optional"] else {}),
-                         **({"put_in_by_athlete": True} if self._is_own(w) else {})}
+                         **({"put_in_by_athlete": True} if self._is_own(w) else {}),
+                         **({"not_done": True} if w["date"] < iso else {})}
                         for w in rows]
             task = prompts.ADJUST_TASK.format(
                 reason=reason, language=self.language, until=until.isoformat(), syntax=self.syntax(),
                 asked=prompts.ADJUST_ASKED if asked else prompts.ADJUST_SIGNAL, conversation=self.transcript(hours=48),
                 sessions=json.dumps(sessions, ensure_ascii=False) if sessions else "(none)")
             content = [{"type": "text", "text": f"Data pack (JSON):\n{pack_json(pack)}"}, {"type": "text", "text": task}]
-            result = await self.llm.json(self.system(), [{"role": "user", "content": content}], prompts.ADJUST_SCHEMA,
-                                         effort="high", max_tokens=12000)
+            messages = [{"role": "user", "content": content}]
+            result = await self.llm.json(self.system(), messages, prompts.ADJUST_SCHEMA, effort="high", max_tokens=12000)
         except Exception:
             if not self.active_illness():
                 raise
             # Being ill can't wait for the AI: today and tomorrow become rest.
             log.warning("Adjusting the plan failed; taking out today and tomorrow because of the illness", exc_info=True)
+            messages = []
             limit = (today + timedelta(days=1)).isoformat()
             result = {"message": self.t("You're ill, so first rest. I'll look at the days after that later."),
                       "changes": [{"id": w["id"], "action": "remove"} for w in rows
-                                  if w["date"] <= limit and not self._is_own(w)]}
+                                  if iso <= w["date"] <= limit and not self._is_own(w)]}
         changes, note = await self.safe_changes(result.get("changes"), rows, today, until, asked)
-        ops, lines, errors = await self._apply_changes(changes, rows, today, until)
+        ops, lines, errors, refused = await self._apply_changes(changes, rows, today, until)
+        why = str(result.get("why_nothing") or "").strip()
+        if asked and messages and not ops and not errors and (refused or not why):
+            # Asked for, and nothing came of it: once more, with what was wrong. Otherwise the athlete has to do it by hand.
+            log.warning("A change the athlete asked for came to nothing (%s); asking once more", "; ".join(refused) or "no changes")
+            messages = messages + [
+                {"role": "assistant", "content": json.dumps(result, ensure_ascii=False)},
+                {"role": "user", "content": prompts.ADJUST_AGAIN.format(
+                    wrong="\n".join(f"- {x}" for x in refused) or '- "changes" was empty, without a reason in "why_nothing".')}]
+            try:
+                result = await self.llm.json(self.system(), messages, prompts.ADJUST_SCHEMA, effort="high", max_tokens=12000)
+                changes, note = await self.safe_changes(result.get("changes"), rows, today, until, asked)
+                ops, lines, errors, refused = await self._apply_changes(changes, rows, today, until)
+                why = str(result.get("why_nothing") or "").strip()
+            except Exception:
+                log.warning("Asking once more for the change failed", exc_info=True)
+            why = "" if refused else why
         adjustment_id = 0
         if ops:
             journal = self.store.get("adjustments", [])
@@ -286,21 +347,28 @@ class SeasonMixin:
             journal.append({"id": adjustment_id, "ts": time.time(), "date": today.isoformat(), "reason": reason, "ops": ops})
             self.store.set("adjustments", journal[-30:])
         return {"message": str(result.get("message") or "").strip(), "lines": lines, "errors": errors,
-                "id": adjustment_id, "note": note if ops else ""}
+                "id": adjustment_id, "note": note if ops else "", "why": "" if ops else why}
 
-    async def _apply_changes(self, changes, rows: list, today: date, until: date) -> tuple[list, list[str], list[str]]:
+    async def _apply_changes(self, changes, rows: list, today: date, until: date) \
+            -> tuple[list, list[str], list[str], list[str]]:
         """Checks and carries out the changes one by one. Returns (what was done, so it can be undone; the lines for the
-        athlete; what failed)."""
+        athlete; what failed; what couldn't be used, for the model)."""
         by_id = {w["id"]: w for w in rows}
-        ops, lines, errors, touched = [], [], [], set()
+        ops, lines, errors, refused, touched = [], [], [], [], set()
         for c in changes if isinstance(changes, list) else []:
             if not isinstance(c, dict):
                 continue
             action, w = c.get("action"), by_id.get(self._entry_id(c.get("id")))
             if action != "add" and (not w or w["id"] in touched):
                 log.warning("Adjustment for an unknown session: %s", c)
+                refused.append(f"{action} id {c.get('id')}: " + ("this session was already changed" if w else
+                                                                 "there is no session with this id in the list"))
                 continue
+            to = ""
             try:
+                if action == "remove" and w["date"] < today.isoformat():
+                    refused.append(f"remove id {w['id']}: this day is over; it can only be moved to today or later")
+                    continue
                 if action == "remove":
                     await (self._take_off_own(w) if self._is_own(w) else self._take_off(w))
                     line = f"❌ {self._session_line(w)}"
@@ -308,24 +376,30 @@ class SeasonMixin:
                     # A session of the athlete's own only gets another day; what's in it is theirs.
                     new = self._merged(c, w, today, until, move_only=action == "move" or self._is_own(w))
                     if not new:
+                        refused.append(f"{action} id {w['id']} ({w['name']}, now on {w['date']}) to {c.get('date') or 'no date'}: "
+                                       f"no different day between {today} and {until}, and nothing else that changes")
                         continue
+                    to = new["date"]
                     await (self._move_own(w, new["date"]) if self._is_own(w) else self._change_session(w, new))
                     line = self._change_line(w, new)
                 elif action == "add":
                     w = await self._add_session(c, today, until)
                     if not w:
+                        refused.append(f"add {c.get('name') or '(no name)'} on {c.get('date') or 'no date'}: a field is missing, "
+                                       "the day can't be used, or it's already there")
                         continue
                     line = f"➕ {self._session_line(w)}"
                 else:
+                    refused.append(f"unknown action {action}")
                     continue
             except Exception as e:
                 log.exception("Adjusting a session failed")
                 errors.append(f"• {self._session_line(w) if w else c.get('name', '')}: {e}")
                 continue
             touched.add(w["id"])
-            ops.append({"op": action, "before": dict(w)})
+            ops.append({"op": action, "before": dict(w), "to": to})
             lines.append(line)
-        return ops, lines, errors
+        return ops, lines, errors, refused
 
     def _session_line(self, w) -> str:
         return f"{self.t.day(w['date'])} {SPORT_EMOJI.get(w['sport'], '💪')} {w['name']} · {w['duration_min']} min"
@@ -382,7 +456,8 @@ class SeasonMixin:
     async def _change_session(self, w, new: dict) -> None:
         if new["date"] != w["date"]:
             await self.iv.move_event(w["event_id"], new["date"])
-            self._set_by_event(w["event_id"], date=new["date"], flex_until=None)
+            caught_up = {"missed_asked": 0} if w["date"] < self.today().isoformat() else {}  # it gets a new chance
+            self._set_by_event(w["event_id"], date=new["date"], flex_until=None, **caught_up)
         if any(new[k] != w[k] for k in new if k != "date"):
             name, desc = self.event_text({**dict(w), **new, "flex_until": None})
             await self.iv.update_workout_event(w["event_id"], new["sport"], name, desc, new["duration_min"])
@@ -394,12 +469,13 @@ class SeasonMixin:
                   "distance", "color", "indoor", "target")
 
     OWN_IDS = 1_000_000  # numbers for the model that never meet those of the coach's sessions
+    OWN_MISSED = 2_000_000  # the same, for those of the days before today
 
     @staticmethod
     def _is_own(w) -> bool:
         return isinstance(w, dict) and bool(w.get("own"))
 
-    async def own_sessions(self, today: date, until: date) -> list[dict]:
+    async def own_sessions(self, today: date, until: date, ids: int = OWN_IDS) -> list[dict]:
         """The athlete's own workouts in the calendar, shaped like the coach's sessions. They aren't in the coach's
         records and don't get there either, so a new plan never replaces them."""
         mine, out = coach_event_ids(self.store), []
@@ -412,7 +488,7 @@ class SeasonMixin:
             eid = str(e.get("id"))
             if e.get("category") != "WORKOUT" or eid in mine:
                 continue
-            out.append({"id": self.OWN_IDS + len(out), "event_id": eid, "own": True, "date": event_days(e)[0],
+            out.append({"id": ids + len(out), "event_id": eid, "own": True, "date": event_days(e)[0],
                         "sport": e.get("type") or "", "name": e.get("name") or "", "duration_min": round((e.get("moving_time") or 0) / 60),
                         "purpose": "", "description": e.get("description") or "", "fixed": 0, "optional": 0,
                         "condition": None, "flex_until": None,
@@ -464,8 +540,11 @@ class SeasonMixin:
         n, errors, left = 0, [], []
         for op in reversed(a["ops"]):
             before = op["before"]
+            # A missed session that was caught up goes back to its old day, as long as its new day isn't over.
+            caught_up = before["date"] < a["date"] and op.get("to", "") >= today.isoformat()
+            over = before["date"] < today.isoformat() and not caught_up
             if self._is_own(before):
-                if before["date"] < today.isoformat():
+                if over:
                     continue
                 try:
                     await self._own_back(before, op["op"])
@@ -476,7 +555,7 @@ class SeasonMixin:
                     left.append(op)
                 continue
             now = self.store.workout(before["id"])
-            if not now or before["date"] < today.isoformat():
+            if not now or over:
                 continue
             try:
                 if op["op"] == "add":
@@ -488,7 +567,8 @@ class SeasonMixin:
                 elif now["event_id"]:
                     fields = ("date", "sport", "name", "duration_min", "purpose", "description")
                     await self._change_session(now, {k: before[k] for k in fields})
-                    self._set_by_event(now["event_id"], fixed=before["fixed"], flex_until=before["flex_until"])
+                    self._set_by_event(now["event_id"], fixed=before["fixed"], flex_until=before["flex_until"],
+                                       missed_asked=before.get("missed_asked") or 0)
                 n += 1
             except Exception as e:
                 log.exception("Undoing an adjustment failed")

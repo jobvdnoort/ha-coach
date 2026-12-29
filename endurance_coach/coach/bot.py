@@ -893,7 +893,7 @@ class CoachBot(CoachingMixin):
         try:
             proposal = await self.staff.propose_team(self.today())
         except LLMError as e:
-            await self.send(bot, f"⚠️ {e}")
+            await self.send(bot, f"⚠️ {self.t(str(e))}")
             return
         if proposal:
             await self.present_team(bot, proposal)
@@ -1882,7 +1882,7 @@ class CoachBot(CoachingMixin):
                 await self.change_plan(bot, change or "Plan these days as usual.", period)
         except LLMError as e:
             self.keep_unanswered(text)
-            await self.send(bot, f"⚠️ {e}")
+            await self.send(bot, f"⚠️ {self.t(str(e))}")
         except Exception as e:
             log.exception("Handling message failed")
             self.keep_unanswered(text)
@@ -1992,7 +1992,7 @@ class CoachBot(CoachingMixin):
         try:
             await self.revise_and_send(ctx.bot, plan["id"], text)
         except LLMError as e:
-            await self.send(ctx.bot, f"⚠️ {e}")
+            await self.send(ctx.bot, f"⚠️ {self.t(str(e))}")
 
     async def unknown_command(self, update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         await self.send(ctx.bot, self.t("I don't know that command. To change the plan: /change <what you want>, "
@@ -2166,7 +2166,7 @@ class CoachBot(CoachingMixin):
             try:
                 await self.add_goals_from_text(bot, arg)
             except LLMError as e:
-                await self.send(bot, f"⚠️ {e}")
+                await self.send(bot, f"⚠️ {self.t(str(e))}")
                 return
         await self.send_goals(bot)
 
@@ -2267,7 +2267,7 @@ class CoachBot(CoachingMixin):
             try:
                 saved = await self.staff.add_log_from_text(arg, self.today())
             except LLMError as e:
-                await self.send(bot, f"⚠️ {e}")
+                await self.send(bot, f"⚠️ {self.t(str(e))}")
                 return
             if saved:
                 await self.send(bot, self.staff.log_confirmation(saved))
@@ -2312,7 +2312,7 @@ class CoachBot(CoachingMixin):
                 await self.send(bot, self.t("🔎 Looking for races in your profile…"))
                 self.staff.store_races(await self.staff.parse_races(self.store.get("profile"), today))
         except LLMError as e:
-            await self.send(bot, f"⚠️ {e}")
+            await self.send(bot, f"⚠️ {self.t(str(e))}")
             return
         await self.sync_goal_calendar()
         await self.send_races(bot)
@@ -2332,7 +2332,7 @@ class CoachBot(CoachingMixin):
             try:
                 await self.apply_fixed_change(bot, arg)
             except LLMError as e:
-                await self.send(bot, f"⚠️ {e}")
+                await self.send(bot, f"⚠️ {self.t(str(e))}")
             return
         items = self.staff.fixed_sessions()
         if not items:
@@ -2479,7 +2479,7 @@ class CoachBot(CoachingMixin):
         try:
             profile = await self.staff.update_profile(text)
         except LLMError as e:
-            await self.send(ctx.bot, f"⚠️ {e}")
+            await self.send(ctx.bot, f"⚠️ {self.t(str(e))}")
             return
         await self.send(ctx.bot, self.t("✅ Profile updated:") + "\n\n" + profile)
 
